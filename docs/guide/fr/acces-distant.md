@@ -33,9 +33,11 @@ Les noms Bonjour/mDNS (`Zendure-….local`) ne se résolvent que sur le réseau 
 
 L'énergie du jour et l'historique sont normalement accumulés par l'application : si le Mac est éteint ou en veille, ces heures manquent. Pour un historique complet, un petit **collecteur** (dossier `Scripts/collector` du projet) peut tourner sur une machine toujours allumée :
 
-- un script Python (bibliothèque standard uniquement, Python 3.9+) lancé en LaunchAgent, qui interroge la batterie en continu, intègre l'énergie quotidienne dans une base SQLite et sert une petite API JSON (port 8899 par défaut) ;
-- dans **Réglages → Distant**, renseignez **Serveur d'historique 24/7** au format `hôte:port` (par exemple `minicorse.local:8899`) ;
-- l'application affiche alors l'historique du collecteur (badge vert « collecteur 24/7 » sur la carte Historique du tableau de bord) et garde le meilleur des deux comptages pour chaque jour.
+- un script Python (bibliothèque standard uniquement, Python 3.9+) qui interroge **tous les SolarFlow et le Smart CT** en continu, enregistre l'énergie quotidienne **et les courbes 5 min de la journée** dans une base SQLite, et sert une petite API JSON en lecture seule ;
+- **sur un Raspberry Pi** (nouveau en 2.4, recommandé) : `Scripts/collector/deploy-raspberry.sh <pi>` l'installe comme service systemd — copiez `zendure-collector.env.example` pour y mettre vos adresses et le port (par exemple 8897). Le Pi doit être sur le même réseau local que les batteries ; pour le lire à distance, ouvrez son port dans votre VPN (pour Tailscale, dans l'ACL) et utilisez son **nom MagicDNS** (`pi.votre-tailnet.ts.net:8897`) : macOS refuse le HTTP en clair vers une adresse Tailscale `100.x`, mais l'app l'autorise pour `*.ts.net`, dont le trafic est déjà chiffré par le tunnel ;
+- **sur un Mac toujours allumé** : le LaunchAgent `fr.lauriat.zendure-collector.plist` fait le même travail ;
+- dans **Réglages → Distant**, renseignez **Serveur d'historique 24/7** au format `hôte:port` (par exemple `raspberrypi.local:8897`) ;
+- l'application affiche alors l'historique du collecteur (badge vert « collecteur 24/7 » sur la carte Historique du tableau de bord), garde le meilleur des deux comptages pour chaque jour, et comble les trous des courbes de l'onglet **Jour** de la fenêtre Historique avec les mesures du collecteur.
 
 ## Et si le VPN tombe ?
 

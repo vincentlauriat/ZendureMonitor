@@ -33,6 +33,20 @@ struct DayCurves: Codable, Equatable {
         }
 
         var isEmpty: Bool { !count.contains { $0 > 0 } }
+
+        /// Bien formée : exactement `bucketCount` tranches (un JSON venu du
+        /// collecteur est vérifié avant usage).
+        var isValid: Bool { sum.count == DayCurves.bucketCount && count.count == DayCurves.bucketCount }
+
+        /// Par tranche, la source qui a le plus d'échantillons.
+        func merging(_ other: Series) -> Series {
+            var result = self
+            for bucket in 0..<DayCurves.bucketCount where other.count[bucket] > count[bucket] {
+                result.sum[bucket] = other.sum[bucket]
+                result.count[bucket] = other.count[bucket]
+            }
+            return result
+        }
     }
 
     /// Un échantillon de flux, en W (SOC en %).
@@ -92,6 +106,31 @@ struct DayCurves: Codable, Equatable {
         battery.add(sample.battery, at: bucket)
         if let level = sample.soc { soc.add(level, at: bucket) }
         if let gridToHome = sample.gridToHome { grid.add(gridToHome, at: bucket) }
+    }
+
+    /// Toutes les séries ont la bonne longueur.
+    var isValid: Bool {
+        [solar, home, battery, soc, grid].allSatisfy(\.isValid)
+    }
+
+    /// Fusion avec les courbes du même jour venues d'une autre source (le
+    /// collecteur 24/7) : par tranche, la source la mieux fournie ; pour les
+    /// totaux, le plus grand — chaque source ne voit que ses propres périodes
+    /// de mesure, aucune ne surestime.
+    func merging(_ other: DayCurves) -> DayCurves {
+        guard other.day == day, other.isValid else { return self }
+        var result = self
+        result.solar = solar.merging(other.solar)
+        result.home = home.merging(other.home)
+        result.battery = battery.merging(other.battery)
+        result.soc = soc.merging(other.soc)
+        result.grid = grid.merging(other.grid)
+        result.solarWh = max(solarWh, other.solarWh)
+        result.homeWh = max(homeWh, other.homeWh)
+        result.chargedWh = max(chargedWh, other.chargedWh)
+        result.dischargedWh = max(dischargedWh, other.dischargedWh)
+        result.gridToHomeWh = max(gridToHomeWh, other.gridToHomeWh)
+        return result
     }
 
     /// À appeler après un trou de mesure : le prochain échantillon ne crédite

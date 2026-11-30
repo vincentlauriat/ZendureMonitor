@@ -255,7 +255,7 @@ open build/Build/Products/Debug/ZendureMonitor.app
 - [x] v2.3 — multi-device: several SolarFlow units aggregated into one installation (parallel polling, address list, per-device card, partial-total warnings, per-device outage and battery alerts, cloud aggregation, per-device battery control)
 - [x] v2.3.1 — reserve, maximum charge and surplus feed-in controls (one device or all), with confirmations for feed-in and for a reserve that would trigger grid charging
 - [x] v2.3.2 — menu bar icon tinted by grid status (green self-consumption, orange grid draw, Smart CT)
-- [ ] v2.4 — **day curves** in the History window (battery power, battery level, consumption, grid draw, 24 h solar forecast — merged, unreleased), SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
+- [ ] v2.4 — **day curves** in the History window (battery power, battery level, consumption, grid draw, 24 h solar forecast — merged, unreleased), **Raspberry Pi collector** (multi-device + Smart CT, day curves, systemd deploy script — merged, unreleased), SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
 - [ ] v2.5 — off-peak/peak-hours optimizer (local scheduler via `POST /properties/write`)
 
 ## Acknowledgements

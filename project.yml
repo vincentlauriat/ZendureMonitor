@@ -42,6 +42,14 @@ targets:
           - _http._tcp
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+          # Tailscale (MagicDNS *.ts.net) : le collecteur 24/7 et l'hôte de secours
+          # sont joints en HTTP à travers le tunnel WireGuard, déjà chiffré. Les
+          # adresses 100.64.0.0/10 ne comptent pas comme réseau local pour l'ATS
+          # (erreur -1022) : passer par le nom MagicDNS.
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
         SUFeedURL: https://raw.githubusercontent.com/vincentlauriat/ZendureMonitor/main/appcast.xml
         SUPublicEDKey: 14HExMrwENK/Pg8quUbjfXG1szAT3ojoOGPLBgpgx2g=
         SUEnableAutomaticChecks: true

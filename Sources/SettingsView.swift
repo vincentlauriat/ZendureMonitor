@@ -837,10 +837,10 @@ private struct NetworkSettingsTab: View {
                 }
             }
             Section("Historique 24/7 (optionnel)") {
-                TextField("Serveur d'historique", text: $monitor.historyServer, prompt: Text(verbatim: "minicorse.local:8899"))
+                TextField("Serveur d'historique", text: $monitor.historyServer, prompt: Text(verbatim: "raspberrypi.local:8897"))
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
-                Text("Collecteur optionnel sur un Mac toujours allumé (voir Scripts/collector) : l'app affiche alors un historique complet, même quand ce Mac-ci est éteint.")
+                Text("Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

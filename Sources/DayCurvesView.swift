@@ -43,13 +43,22 @@ struct DayCurvesView: View {
             if isToday {
                 forecastCard
             }
-            Text("Courbes enregistrées par Zendure Monitor, en moyenne par tranche de 5 min. Les interruptions correspondent aux périodes où le Mac ne mesurait pas.")
+            Group {
+                if monitor.historyServer.isEmpty {
+                    Text("Courbes enregistrées par Zendure Monitor, en moyenne par tranche de 5 min. Les interruptions correspondent aux périodes où le Mac ne mesurait pas.")
+                } else {
+                    Text("Courbes enregistrées par Zendure Monitor et le collecteur 24/7, en moyenne par tranche de 5 min. Les interruptions correspondent aux périodes où ni l'un ni l'autre ne mesurait.")
+                }
+            }
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .task(id: "\(latitude),\(longitude)") {
             weather.refresh(latitude: latitude, longitude: longitude)
+        }
+        .task(id: day) {
+            await monitor.loadServerCurves(day: day)
         }
     }
 

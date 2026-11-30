@@ -1,16 +1,31 @@
 #!/usr/bin/env python3
 """Zendure SolarFlow 24/7 collector.
 
-Polls the device's local zenSDK API (GET /properties/report), integrates daily
-solar energy into SQLite, and serves a tiny JSON API for the ZendureMonitor app:
+Polls the local zenSDK API of one or more SolarFlow units (GET /properties/report)
+and, optionally, a Zendure Smart CT meter, then records into SQLite:
 
-    GET /health          -> {"ok": true, "device": "...", "lastSample": ts}
-    GET /today           -> {"day": "2026-08-04", "wh": 5123}
-    GET /daily?days=90   -> [{"day": "...", "wh": ...}, ...] oldest first
-    GET /recent?minutes=60 -> [{"ts": ..., "solar": ..., "home": ..., "soc": ...}, ...]
+- today's energy totals (solar, home, battery charged/discharged, grid draw);
+- 5-minute curves (sum and sample count per slot), the same model as the app's
+  `DayCurves`, so the app's "Day" tab stays complete while the Mac is off.
 
-Designed to run as a LaunchAgent on an always-on Mac (stdlib only, Python 3.9+).
-Config via environment: ZENDURE_HOST, COLLECTOR_PORT (8899), COLLECTOR_DB.
+It serves a tiny read-only JSON API for ZendureMonitor:
+
+    GET /health            -> {"ok": true, "devices": [...], "lastSample": ts}
+    GET /today             -> {"day": "2026-08-04", "wh": 5123}
+    GET /daily?days=90     -> [{"day": "...", "wh": ...}, ...] oldest first
+    GET /days              -> ["2026-11-29", "2026-11-30"] days with curves
+    GET /curves?day=YYYY-MM-DD -> DayCurves JSON (404 if nothing recorded)
+
+Stdlib only, Python 3.9+. Runs as a systemd service on a Raspberry Pi
+(deploy-raspberry.sh) or as a LaunchAgent on an always-on Mac.
+
+Configuration (environment):
+    ZENDURE_HOSTS     comma-separated SolarFlow addresses (ZENDURE_HOST still accepted)
+    ZENDURE_CT_HOST   Smart CT address (optional)
+    COLLECTOR_PORT    default 8899
+    COLLECTOR_BIND    default 0.0.0.0
+    COLLECTOR_DB      SQLite path
+    POLL_SECONDS      default 15
 """
 
 import json
@@ -19,84 +34,214 @@ import sqlite3
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import parse_qs, urlparse
 
-DEVICE_HOST = os.environ.get("ZENDURE_HOST", "192.168.68.46")
+DEVICE_HOSTS = [h.strip() for h in os.environ.get(
+    "ZENDURE_HOSTS", os.environ.get("ZENDURE_HOST", "")).split(",") if h.strip()]
+CT_HOST = os.environ.get("ZENDURE_CT_HOST", "").strip()
 PORT = int(os.environ.get("COLLECTOR_PORT", "8899"))
+BIND = os.environ.get("COLLECTOR_BIND", "0.0.0.0")
 DB_PATH = os.environ.get(
     "COLLECTOR_DB",
     os.path.expanduser("~/Library/Application Support/ZendureCollector/data.sqlite"),
 )
-POLL_SECONDS = 30
-SAMPLE_RETENTION_DAYS = 7
+POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "15"))
+CURVE_RETENTION_DAYS = 400
 DAILY_RETENTION_DAYS = 730
 
-_lock = threading.Lock()
+BUCKET_MINUTES = 5
+BUCKET_COUNT = 24 * 60 // BUCKET_MINUTES
+SERIES = ("solar", "home", "battery", "soc", "grid")
+TOTALS = ("solarWh", "homeWh", "chargedWh", "dischargedWh", "gridToHomeWh")
 
+_lock = threading.Lock()
+_status = {"lastSample": None, "lastError": None}
+# Dernière requête servie hors /health — pour vérifier qu'une app lit bien le collecteur.
+_last_request = {"lastRequestAt": None, "lastRequestFrom": None, "lastRequestPath": None}
+
+
+# ---------------------------------------------------------------- calcul (pur)
+
+def _num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_device(payload):
+    """Champs utiles d'un rapport SolarFlow (mêmes clés que DeviceState.swift)."""
+    props = payload.get("properties", payload)
+    level = _num(props.get("electricLevel"))
+    if level is None:
+        level = _num(props.get("socLevel"))
+    return {
+        "solar": _num(props.get("solarInputPower")) or 0.0,
+        "outputHome": _num(props.get("outputHomePower")) or 0.0,
+        "gridIn": _num(props.get("gridInputPower")) or 0.0,
+        "packIn": _num(props.get("packInputPower")) or 0.0,
+        "packOut": _num(props.get("outputPackPower")) or 0.0,
+        "soc": level,
+        "packs": len(payload.get("packData") or []),
+    }
+
+
+def parse_ct(payload):
+    """Puissance totale au point de comptage (SmartCT.swift)."""
+    props = payload.get("properties", payload)
+    total = _num(props.get("total_power"))
+    if total is None:
+        phases = [_num(props.get(k)) for k in ("a_aprt_power", "b_aprt_power", "c_aprt_power")]
+        phases = [p for p in phases if p is not None]
+        total = sum(phases) if phases else None
+    return total
+
+
+def combine(devices, ct_total):
+    """Un échantillon de l'installation, avec les règles de l'app :
+    puissances additionnées, SOC pondéré par le nombre de packs, maison =
+    soutirage CT (hors charge secteur) + injection, batterie signée
+    (décharge > 0, charge < 0), réseau absent sans compteur."""
+    solar = sum(d["solar"] for d in devices)
+    output_home = sum(d["outputHome"] for d in devices)
+    grid_in = sum(d["gridIn"] for d in devices)
+    battery = sum(d["packIn"] - d["packOut"] for d in devices)
+    weighted = [(d["soc"], max(d["packs"], 1)) for d in devices if d["soc"] is not None]
+    soc = (sum(l * w for l, w in weighted) / sum(w for _, w in weighted)) if weighted else None
+    grid_to_home = max(0.0, ct_total - grid_in) if ct_total is not None else None
+    home = output_home + (grid_to_home or 0.0)
+    return {"solar": solar, "home": home, "battery": battery, "soc": soc, "grid": grid_to_home}
+
+
+def bucket_of(moment):
+    return min((moment.hour * 60 + moment.minute) // BUCKET_MINUTES, BUCKET_COUNT - 1)
+
+
+def energy_increments(sample, dt):
+    """Wh crédités pour un pas `dt` (s) au niveau de `sample`."""
+    hours = dt / 3600.0
+    battery = sample["battery"]
+    return {
+        "solarWh": sample["solar"] * hours,
+        "homeWh": sample["home"] * hours,
+        "dischargedWh": max(battery, 0.0) * hours,
+        "chargedWh": max(-battery, 0.0) * hours,
+        "gridToHomeWh": (sample["grid"] or 0.0) * hours,
+    }
+
+
+# ---------------------------------------------------------------- stockage
 
 def db():
     conn = sqlite3.connect(DB_PATH)
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS samples (ts INTEGER PRIMARY KEY, solar REAL, home REAL,"
-        " grid REAL, pack_in REAL, pack_out REAL, soc REAL)"
-    )
     conn.execute("CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, wh REAL)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS slots (day TEXT, bucket INTEGER, series TEXT,"
+        " sum REAL, count INTEGER, PRIMARY KEY (day, bucket, series))")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS totals (day TEXT PRIMARY KEY, solarWh REAL DEFAULT 0,"
+        " homeWh REAL DEFAULT 0, chargedWh REAL DEFAULT 0, dischargedWh REAL DEFAULT 0,"
+        " gridToHomeWh REAL DEFAULT 0)")
     return conn
 
 
-def fetch_report():
-    url = "http://%s/properties/report" % DEVICE_HOST
-    with urllib.request.urlopen(url, timeout=8) as resp:
-        data = json.load(resp)
-    props = data.get("properties", data)
-    return {
-        "solar": float(props.get("solarInputPower", 0) or 0),
-        "home": float(props.get("outputHomePower", 0) or 0),
-        "grid": float(props.get("gridInputPower", 0) or 0),
-        "pack_in": float(props.get("packInputPower", 0) or 0),
-        "pack_out": float(props.get("outputPackPower", 0) or 0),
-        "soc": float(props.get("electricLevel", 0) or 0),
-    }
+def record(conn, sample, moment, dt):
+    day = moment.strftime("%Y-%m-%d")
+    bucket = bucket_of(moment)
+    for series in SERIES:
+        value = sample[series]
+        if value is None:
+            continue
+        conn.execute(
+            "INSERT INTO slots VALUES (?, ?, ?, ?, 1) ON CONFLICT(day, bucket, series)"
+            " DO UPDATE SET sum = sum + excluded.sum, count = count + 1",
+            (day, bucket, series, value))
+    if dt is not None and dt > 0:
+        inc = energy_increments(sample, dt)
+        conn.execute("INSERT OR IGNORE INTO totals (day) VALUES (?)", (day,))
+        conn.execute(
+            "UPDATE totals SET " + ", ".join("%s = %s + ?" % (k, k) for k in TOTALS)
+            + " WHERE day = ?", tuple(inc[k] for k in TOTALS) + (day,))
+        conn.execute(
+            "INSERT INTO daily VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET wh = wh + excluded.wh",
+            (day, inc["solarWh"]))
+
+
+def curves(conn, day):
+    """Courbes d'un jour au format JSON de `DayCurves` (Swift, Codable)."""
+    rows = conn.execute("SELECT bucket, series, sum, count FROM slots WHERE day = ?", (day,)).fetchall()
+    if not rows:
+        return None
+    result = {"day": day}
+    for series in SERIES:
+        result[series] = {"sum": [0.0] * BUCKET_COUNT, "count": [0] * BUCKET_COUNT}
+    for bucket, series, total, count in rows:
+        if series in result and 0 <= bucket < BUCKET_COUNT:
+            result[series]["sum"][bucket] = total
+            result[series]["count"][bucket] = count
+    row = conn.execute("SELECT " + ", ".join(TOTALS) + " FROM totals WHERE day = ?", (day,)).fetchone()
+    for key, value in zip(TOTALS, row or [0.0] * len(TOTALS)):
+        result[key] = value or 0.0
+    return result
+
+
+def prune(conn, now):
+    conn.execute("DELETE FROM slots WHERE day < ?",
+                 ((now - timedelta(days=CURVE_RETENTION_DAYS)).strftime("%Y-%m-%d"),))
+    conn.execute("DELETE FROM totals WHERE day < ?",
+                 ((now - timedelta(days=CURVE_RETENTION_DAYS)).strftime("%Y-%m-%d"),))
+    conn.execute("DELETE FROM daily WHERE day < ?",
+                 ((now - timedelta(days=DAILY_RETENTION_DAYS)).strftime("%Y-%m-%d"),))
+
+
+# ---------------------------------------------------------------- collecte
+
+def fetch_json(host):
+    with urllib.request.urlopen("http://%s/properties/report" % host, timeout=8) as resp:
+        return json.load(resp)
+
+
+def poll_once(pool):
+    """Un échantillon complet, ou une exception si un appareil ne répond pas :
+    une installation partielle n'est pas enregistrée (trou plutôt que faux total)."""
+    devices = [parse_device(p) for p in pool.map(fetch_json, DEVICE_HOSTS)]
+    ct_total = None
+    if CT_HOST:
+        try:
+            ct_total = parse_ct(fetch_json(CT_HOST))
+        except Exception as exc:  # compteur facultatif : le réseau reste « non mesuré »
+            print("ct error: %r" % exc, flush=True)
+    return combine(devices, ct_total)
 
 
 def poll_loop():
     last_ts = None
-    while True:
-        try:
-            sample = fetch_report()
-            now = time.time()
-            day = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
-            with _lock:
-                conn = db()
-                conn.execute(
-                    "INSERT OR REPLACE INTO samples VALUES (?,?,?,?,?,?,?)",
-                    (int(now), sample["solar"], sample["home"], sample["grid"],
-                     sample["pack_in"], sample["pack_out"], sample["soc"]),
-                )
-                if last_ts is not None:
-                    dt = min(now - last_ts, POLL_SECONDS * 3)
-                    if dt > 0:
-                        wh = sample["solar"] * dt / 3600.0
-                        conn.execute(
-                            "INSERT INTO daily VALUES (?, ?) ON CONFLICT(day)"
-                            " DO UPDATE SET wh = wh + excluded.wh",
-                            (day, wh),
-                        )
-                # Pruning
-                conn.execute("DELETE FROM samples WHERE ts < ?",
-                             (int(now - SAMPLE_RETENTION_DAYS * 86400),))
-                conn.execute("DELETE FROM daily WHERE day < ?",
-                             ((datetime.now() - timedelta(days=DAILY_RETENTION_DAYS)).strftime("%Y-%m-%d"),))
-                conn.commit()
-                conn.close()
-            last_ts = now
-        except Exception as exc:
-            last_ts = None  # gap: don't credit energy across the outage
-            print("poll error: %r" % exc, flush=True)
-        time.sleep(POLL_SECONDS)
+    with ThreadPoolExecutor(max_workers=max(len(DEVICE_HOSTS), 1) + 1) as pool:
+        while True:
+            try:
+                sample = poll_once(pool)
+                now_ts = time.time()
+                moment = datetime.fromtimestamp(now_ts)
+                dt = min(now_ts - last_ts, POLL_SECONDS * 3) if last_ts is not None else None
+                with _lock:
+                    conn = db()
+                    record(conn, sample, moment, dt)
+                    prune(conn, moment)
+                    conn.commit()
+                    conn.close()
+                last_ts = now_ts
+                _status.update(lastSample=int(now_ts), lastError=None)
+            except Exception as exc:
+                last_ts = None  # trou : pas de crédit d'énergie à travers la panne
+                _status["lastError"] = repr(exc)
+                print("poll error: %r" % exc, flush=True)
+            time.sleep(POLL_SECONDS)
 
+
+# ---------------------------------------------------------------- API
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -107,48 +252,60 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
-        with _lock:
-            conn = db()
-            try:
-                if parsed.path == "/health":
-                    row = conn.execute("SELECT MAX(ts) FROM samples").fetchone()
-                    self._json({"ok": True, "device": DEVICE_HOST, "lastSample": row[0]})
-                elif parsed.path == "/today":
-                    day = datetime.now().strftime("%Y-%m-%d")
-                    row = conn.execute("SELECT wh FROM daily WHERE day = ?", (day,)).fetchone()
-                    self._json({"day": day, "wh": round(row[0], 1) if row else 0})
-                elif parsed.path == "/daily":
-                    days = int(query.get("days", ["90"])[0])
-                    since = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
-                    rows = conn.execute(
-                        "SELECT day, wh FROM daily WHERE day >= ? ORDER BY day", (since,)
-                    ).fetchall()
-                    self._json([{"day": d, "wh": round(w, 1)} for d, w in rows])
-                elif parsed.path == "/recent":
-                    minutes = int(query.get("minutes", ["60"])[0])
-                    since = int(time.time() - minutes * 60)
-                    rows = conn.execute(
-                        "SELECT ts, solar, home, soc FROM samples WHERE ts >= ? ORDER BY ts",
-                        (since,),
-                    ).fetchall()
-                    self._json([{"ts": t, "solar": s, "home": h, "soc": c} for t, s, h, c in rows])
-                else:
-                    self._json({"error": "not found"}, 404)
-            finally:
-                conn.close()
+        if parsed.path != "/health":
+            _last_request.update(lastRequestAt=int(time.time()),
+                                 lastRequestFrom=self.client_address[0],
+                                 lastRequestPath=parsed.path)
+        try:
+            with _lock:
+                conn = db()
+                try:
+                    if parsed.path == "/health":
+                        self._json({"ok": True, "devices": DEVICE_HOSTS, "ct": CT_HOST or None,
+                                    **_status, **_last_request})
+                    elif parsed.path == "/today":
+                        day = datetime.now().strftime("%Y-%m-%d")
+                        row = conn.execute("SELECT wh FROM daily WHERE day = ?", (day,)).fetchone()
+                        self._json({"day": day, "wh": row[0] if row else 0})
+                    elif parsed.path == "/daily":
+                        days = int(query.get("days", ["90"])[0])
+                        since = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+                        rows = conn.execute(
+                            "SELECT day, wh FROM daily WHERE day >= ? ORDER BY day", (since,)).fetchall()
+                        self._json([{"day": d, "wh": w} for d, w in rows])
+                    elif parsed.path == "/days":
+                        rows = conn.execute("SELECT DISTINCT day FROM slots ORDER BY day").fetchall()
+                        self._json([d for (d,) in rows])
+                    elif parsed.path == "/curves":
+                        day = query.get("day", [datetime.now().strftime("%Y-%m-%d")])[0]
+                        result = curves(conn, day)
+                        if result is None:
+                            self._json({"error": "no data"}, 404)
+                        else:
+                            self._json(result)
+                    else:
+                        self._json({"error": "not found"}, 404)
+                finally:
+                    conn.close()
+        except Exception as exc:
+            self._json({"error": repr(exc)}, 500)
 
 
 def main():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    if not DEVICE_HOSTS:
+        raise SystemExit("ZENDURE_HOSTS is not set")
+    os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
+    db().close()
     threading.Thread(target=poll_loop, daemon=True).start()
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    print("zendure-collector: devices %s, ct %s, http://%s:%d" % (
+        ",".join(DEVICE_HOSTS), CT_HOST or "-", BIND, PORT), flush=True)
+    ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
 
 
 if __name__ == "__main__":

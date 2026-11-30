@@ -86,6 +86,11 @@ final class Monitor: ObservableObject {
     /// Courbes 5 min du jour (moyennes, trous conservés) pour la vue « Jour »
     /// de l'Historique. Persistées en JSON (`dayCurves-<day>`).
     @Published private(set) var todayCurves: DayCurves
+    /// Courbes reçues du collecteur 24/7 (par jour) et jours qu'il connaît :
+    /// fusionnées avec les courbes locales pour combler les heures où ce Mac
+    /// était éteint.
+    @Published private(set) var serverCurves: [String: DayCurves] = [:]
+    @Published private(set) var serverCurveDays: [String] = []
     /// Part de la production du jour partie charger la batterie (Wh),
     /// persistée (`storedWh-<day>`) — voir EnergyMath.solarToBattery.
     @Published var storedTodayWh: Double = 0
@@ -891,6 +896,7 @@ final class Monitor: ObservableObject {
             accumulator.mergeSolarWh(today.wh)
             energyTodayWh = accumulator.solarWh
             historyFromServer = true
+            await loadServerCurves(day: todayCurves.day, force: true)
         } catch {
             historyFromServer = false
         }
@@ -1104,18 +1110,47 @@ final class Monitor: ObservableObject {
         UserDefaults.standard.set(data, forKey: "dayCurves-\(curves.day)")
     }
 
-    /// Courbes d'un jour (`yyyy-MM-dd`) : celles en cours pour aujourd'hui,
-    /// sinon celles persistées — nil si l'app n'a rien enregistré ce jour-là.
+    /// Courbes d'un jour (`yyyy-MM-dd`) : celles de l'app (en cours pour
+    /// aujourd'hui, persistées sinon), fusionnées avec celles du collecteur
+    /// 24/7 quand il en a — nil si personne n'a rien enregistré ce jour-là.
     func dayCurves(for day: String) -> DayCurves? {
-        day == todayCurves.day ? todayCurves : Self.loadDayCurves(day)
+        let local = day == todayCurves.day ? todayCurves : Self.loadDayCurves(day)
+        switch (local, serverCurves[day]) {
+        case let (local?, remote?): return local.merging(remote)
+        case let (local?, nil): return local
+        case let (nil, remote?): return remote
+        case (nil, nil): return nil
+        }
     }
 
-    /// Jours disposant de courbes enregistrées, du plus ancien au plus récent.
+    /// Jours disposant de courbes (app ou collecteur), du plus ancien au plus récent.
     var dayCurvesDays: [String] {
         let stored = UserDefaults.standard.dictionaryRepresentation().keys
             .filter { $0.hasPrefix("dayCurves-") }
             .map { String($0.dropFirst("dayCurves-".count)) }
-        return Array(Set(stored + [todayCurves.day])).sorted()
+        return Array(Set(stored + serverCurveDays + [todayCurves.day])).sorted()
+    }
+
+    /// Charge les courbes d'un jour depuis le collecteur (s'il est configuré).
+    /// Un jour passé ne change plus : il n'est téléchargé qu'une fois ;
+    /// aujourd'hui est rechargé à chaque rafraîchissement (`force`). Un
+    /// collecteur ancien, sans `/curves`, est simplement ignoré.
+    func loadServerCurves(day: String, force: Bool = false) async {
+        let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !server.isEmpty else { return }
+        if !force, serverCurves[day] != nil { return }
+        guard let curvesURL = URL(string: "http://\(server)/curves?day=\(day)"),
+              let daysURL = URL(string: "http://\(server)/days") else { return }
+        if let (data, response) = try? await session.data(from: curvesURL),
+           (response as? HTTPURLResponse)?.statusCode == 200,
+           let curves = try? JSONDecoder().decode(DayCurves.self, from: data),
+           curves.day == day, curves.isValid {
+            serverCurves[day] = curves
+        }
+        if let (data, _) = try? await session.data(from: daysURL),
+           let days = try? JSONDecoder().decode([String].self, from: data) {
+            serverCurveDays = days
+        }
     }
 
     /// Purge les clés auxiliaires par jour sorties de l'historique.
