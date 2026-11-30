@@ -15,6 +15,11 @@ It serves a tiny read-only JSON API for ZendureMonitor:
     GET /daily?days=90     -> [{"day": "...", "wh": ...}, ...] oldest first
     GET /days              -> ["2026-11-29", "2026-11-30"] days with curves
     GET /curves?day=YYYY-MM-DD -> DayCurves JSON (404 if nothing recorded)
+    GET /totals?from=YYYY-MM-DD&to=YYYY-MM-DD
+                           -> [{"day", solarWh, homeWh, chargedWh, dischargedWh,
+                               gridToHomeWh, homeSlots, gridSamples}, ...] oldest first;
+                              homeSlots = 5-min slots measured, gridSamples = 0
+                              when no Smart CT answered (grid energy unknown)
 
 Stdlib only, Python 3.9+. Runs as a systemd service on a Raspberry Pi
 (deploy-raspberry.sh) or as a LaunchAgent on an always-on Mac.
@@ -188,6 +193,29 @@ def curves(conn, day):
     return result
 
 
+def period_totals(conn, start, end):
+    """Énergies par jour entre `start` et `end` inclus, avec leur couverture :
+    le nombre de tranches 5 min mesurées et d'échantillons Smart CT — un total
+    nul ne dit pas, seul, si rien n'a été consommé ou si rien n'a été mesuré."""
+    coverage = {}
+    for day, series, value in conn.execute(
+            "SELECT day, series, CASE series WHEN 'home' THEN SUM(count > 0) ELSE SUM(count) END"
+            " FROM slots WHERE day BETWEEN ? AND ? AND series IN ('home', 'grid')"
+            " GROUP BY day, series", (start, end)):
+        coverage.setdefault(day, {})[series] = int(value or 0)
+    energies = {row[0]: row[1:] for row in conn.execute(
+        "SELECT day, " + ", ".join(TOTALS) + " FROM totals WHERE day BETWEEN ? AND ?", (start, end))}
+    result = []
+    for day in sorted(set(coverage) | set(energies)):
+        row = {"day": day}
+        for key, value in zip(TOTALS, energies.get(day, [0.0] * len(TOTALS))):
+            row[key] = value or 0.0
+        row["homeSlots"] = coverage.get(day, {}).get("home", 0)
+        row["gridSamples"] = coverage.get(day, {}).get("grid", 0)
+        result.append(row)
+    return result
+
+
 def prune(conn, now):
     conn.execute("DELETE FROM slots WHERE day < ?",
                  ((now - timedelta(days=CURVE_RETENTION_DAYS)).strftime("%Y-%m-%d"),))
@@ -282,6 +310,11 @@ class Handler(BaseHTTPRequestHandler):
                     elif parsed.path == "/days":
                         rows = conn.execute("SELECT DISTINCT day FROM slots ORDER BY day").fetchall()
                         self._json([d for (d,) in rows])
+                    elif parsed.path == "/totals":
+                        today = datetime.now().strftime("%Y-%m-%d")
+                        start = query.get("from", [today])[0]
+                        end = query.get("to", [today])[0]
+                        self._json(period_totals(conn, start, end))
                     elif parsed.path == "/curves":
                         day = query.get("day", [datetime.now().strftime("%Y-%m-%d")])[0]
                         result = curves(conn, day)

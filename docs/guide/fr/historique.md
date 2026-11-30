@@ -6,9 +6,13 @@ Jusqu'ici, l'app ne connaissait que ce qu'elle avait vu elle-même (ou via le co
 
 Ouvrez-la avec l'**horloge violette** dans l'en-tête du panneau.
 
-## L'onglet Jour — les courbes de la journée
+## L'onglet Mesures — courbes du jour et totaux par période
 
-*Arrive en 2.4.* La fenêtre s'ouvre sur un onglet **Jour** (l'historique quotidien décrit plus bas passe dans l'onglet **Historique**). Les flèches ‹ › parcourent les jours enregistrés (les 15 derniers). Une carte par courbe, en moyenne par tranche de 5 min :
+*Depuis la 2.4.* La fenêtre s'ouvre sur l'onglet **Mesures** (l'historique quotidien des serveurs Zendure, décrit plus bas, est dans l'onglet **Historique**). Un sélecteur **Jour | Semaine | Mois | Année** choisit l'échelle.
+
+### Jour
+
+Les flèches ‹ › passent au jour mesuré précédent ou suivant ; un clic sur la date (icône calendrier) ouvre un **calendrier** pour aller directement à un jour. Une carte par courbe, en moyenne par tranche de 5 min :
 
 - **Batterie** — décharge au-dessus de zéro, charge en dessous, avec les totaux *Déchargé* et *Chargé* du jour ;
 - **Niveau de batterie** — de 0 à 100 %, avec le minimum et le maximum du jour ;
@@ -16,7 +20,17 @@ Ouvrez-la avec l'**horloge violette** dans l'en-tête du panneau.
 - **Réseau** — ce que la maison tire du réseau (Smart CT requis ; la charge secteur du SolarFlow n'est pas comptée) ;
 - **Prévision solaire** (aujourd'hui seulement) — la production mesurée jusqu'à *Maintenant*, puis la prévision en pointillés, et les kWh attendus sur les prochaines 24 h. La prévision est le productible ciel clair de vos champs de panneaux (réglages SunRoad) atténué par la nébulosité horaire d'Open-Meteo : tenez les champs à jour, elle ne vaut que ce qu'ils valent.
 
-Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent tant qu'elle tourne. Quand le Mac dort, la courbe s'interrompt — une coupure, jamais un faux zéro.
+Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent tant qu'elle tourne (15 derniers jours conservés sur le Mac). Avec un [collecteur 24/7](acces-distant.md) (un Raspberry Pi, par exemple), les trous sont comblés par ses mesures et ses jours — jusqu'à 400 — s'ajoutent au calendrier. Quand personne ne mesurait, la courbe s'interrompt — une coupure, jamais un faux zéro.
+
+### Semaine, Mois, Année
+
+*Arrive en 2.5.* Une barre par jour (par mois sur l'année), avec le total de la période en gros : **Batterie** (déchargé au-dessus, chargé en dessous), **Consommation**, **Réseau** (Smart CT) et **Production solaire**. Les flèches ‹ › changent de période ; les semaines vont du lundi au dimanche.
+
+- Un jour sans mesure n'a **pas de barre** : il n'est jamais compté comme un zéro.
+- La ligne « *N* jours mesurés sur *M* · dont *P* partiels » dit ce que valent les totaux : un jour **partiel** a été mesuré sur moins de 90 % de la journée (Mac en veille, collecteur arrêté…).
+- Les jours sans Smart CT joignable n'ont pas de barre Réseau.
+
+Les totaux combinent ceux de l'app et ceux du collecteur : pour chaque jour, la plus grande valeur de chaque source.
 
 ## Connexion au compte Zendure
 

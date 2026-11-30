@@ -6,9 +6,13 @@ Until now the app only knew what it had seen itself (or through the 24/7 collect
 
 Open it with the **purple clock** in the panel header.
 
-## The Day tab — curves of the day
+## The Measurements tab — day curves and period totals
 
-*Coming in 2.4.* The window opens on a **Day** tab (the daily history below moves to the **History** tab). Use ‹ › to move between the days recorded (the last 15). One card per curve, averaged over 5-minute slots:
+*Since 2.4.* The window opens on the **Measurements** tab (the daily history from Zendure's servers, described below, is in the **History** tab). A **Day | Week | Month | Year** picker sets the scale.
+
+### Day
+
+‹ › move to the previous or next measured day; click the date (calendar icon) to open a **calendar** and jump straight to a day. One card per curve, averaged over 5-minute slots:
 
 - **Battery** — discharge above zero, charge below, with the day's *Discharged* and *Charged* totals;
 - **Battery level** — 0–100 %, with the day's minimum and maximum;
@@ -16,7 +20,17 @@ Open it with the **purple clock** in the panel header.
 - **Grid** — what the home draws from the grid (Smart CT required; the SolarFlow's own AC charging is not counted);
 - **Solar forecast** (today only) — measured production up to *Now*, then the forecast as a dotted line, and the kWh expected over the next 24 h. The forecast is the clear-sky output of your panel arrays (SunRoad settings) attenuated by the hourly cloud cover from Open-Meteo: keep the arrays up to date, it is only as good as they are.
 
-These curves are **recorded by the app itself**: they fill in while it runs. When the Mac sleeps the curve simply stops — a break, never a fake zero.
+These curves are **recorded by the app itself**: they fill in while it runs (the last 15 days are kept on the Mac). With a [24/7 collector](remote-access.md) (a Raspberry Pi, for example), its measurements fill the gaps and its days — up to 400 — join the calendar. When nothing was measuring, the curve simply stops — a break, never a fake zero.
+
+### Week, Month, Year
+
+*Coming in 2.5.* One bar per day (per month over a year), with the period's total on top: **Battery** (discharged above, charged below), **Consumption**, **Grid** (Smart CT) and **Solar production**. ‹ › move between periods; weeks run Monday to Sunday.
+
+- A day without measurements has **no bar**: it is never counted as zero.
+- The line "*N* days measured out of *M* · *P* partial" tells you what the totals are worth: a **partial** day was measured over less than 90% of the day (Mac asleep, collector stopped…).
+- Days without a reachable Smart CT have no Grid bar.
+
+Totals combine the app's and the collector's: for each day, the larger value of each source.
 
 ## Signing in with your Zendure account
 
