@@ -83,6 +83,9 @@ final class Monitor: ObservableObject {
     /// SolarFlow seule sinon. Persistée (`homeCurve-<day>`/`homePeakW-<day>`).
     @Published var todayHomeCurve: [Double] = []
     @Published var homePeakTodayW: Double = 0
+    /// Courbes 5 min du jour (moyennes, trous conservés) pour la vue « Jour »
+    /// de l'Historique. Persistées en JSON (`dayCurves-<day>`).
+    @Published private(set) var todayCurves: DayCurves
     /// Part de la production du jour partie charger la batterie (Wh),
     /// persistée (`storedWh-<day>`) — voir EnergyMath.solarToBattery.
     @Published var storedTodayWh: Double = 0
@@ -326,6 +329,7 @@ final class Monitor: ObservableObject {
             homeCurve: defaults.array(forKey: "homeCurve-\(energyDay)") as? [Double] ?? [],
             homePeakW: defaults.double(forKey: "homePeakW-\(energyDay)")
         )
+        todayCurves = Self.loadDayCurves(energyDay, from: defaults) ?? DayCurves(day: energyDay)
         energyTodayWh = accumulator.solarWh
         todayCurve = accumulator.curve
         peakTodayW = accumulator.peakW
@@ -448,6 +452,7 @@ final class Monitor: ObservableObject {
             lastError = error.localizedDescription
             partialMessage = nil
             accumulator.resetSampleClock()
+            todayCurves.resetSampleClock()
             localNetworkDenied = connectionMode == .local && Self.looksLikeLocalNetworkDenial(error)
             if connectionMode == .local {
                 localFailureStreak += 1
@@ -910,6 +915,22 @@ final class Monitor: ObservableObject {
                                  outputHome: state.outputHomePower)
         } ?? state.outputHomePower
         let homePeakBefore = accumulator.homePeakW
+        if todayCurves.day != day {
+            Self.saveDayCurves(todayCurves)
+            todayCurves = DayCurves(day: day)
+        }
+        todayCurves.ingest(DayCurves.Sample(
+                               solar: state.solarInputPower,
+                               home: home,
+                               battery: -state.batteryFlow,
+                               soc: state.electricLevel,
+                               gridToHome: ctReport.map {
+                                   EnergyMath.gridToHome(ctTotal: $0.totalPower,
+                                                         gridIn: state.gridInputPower)
+                               }),
+                           at: date,
+                           minuteOfDay: (comps.hour ?? 0) * 60 + (comps.minute ?? 0),
+                           maxDt: maxDt)
         accumulator.ingest(solar: state.solarInputPower,
                            charge: state.outputPackPower,
                            gridIn: state.gridInputPower,
@@ -940,6 +961,7 @@ final class Monitor: ObservableObject {
             lastCurveSave = date
             UserDefaults.standard.set(todayCurve, forKey: "solarCurve-\(day)")
             UserDefaults.standard.set(todayHomeCurve, forKey: "homeCurve-\(day)")
+            Self.saveDayCurves(todayCurves)
         }
 
         // Keep today's bar in the history card live.
@@ -986,8 +1008,13 @@ final class Monitor: ObservableObject {
         return formatter
     }()
 
-    private static func dayKey(_ date: Date) -> String {
+    static func dayKey(_ date: Date) -> String {
         dayKeyFormatter.string(from: date)
+    }
+
+    /// Inverse de `dayKey` : minuit local du jour `yyyy-MM-dd`.
+    static func date(fromDayKey key: String) -> Date? {
+        dayKeyFormatter.date(from: key)
     }
 
     // MARK: - Alertes batterie (par appareil)
@@ -1064,6 +1091,33 @@ final class Monitor: ObservableObject {
         return wh > 0 ? wh : nil
     }
 
+    // MARK: - Courbes du jour
+
+    private static func loadDayCurves(_ day: String,
+                                      from defaults: UserDefaults = .standard) -> DayCurves? {
+        guard let data = defaults.data(forKey: "dayCurves-\(day)") else { return nil }
+        return try? JSONDecoder().decode(DayCurves.self, from: data)
+    }
+
+    private static func saveDayCurves(_ curves: DayCurves) {
+        guard let data = try? JSONEncoder().encode(curves) else { return }
+        UserDefaults.standard.set(data, forKey: "dayCurves-\(curves.day)")
+    }
+
+    /// Courbes d'un jour (`yyyy-MM-dd`) : celles en cours pour aujourd'hui,
+    /// sinon celles persistées — nil si l'app n'a rien enregistré ce jour-là.
+    func dayCurves(for day: String) -> DayCurves? {
+        day == todayCurves.day ? todayCurves : Self.loadDayCurves(day)
+    }
+
+    /// Jours disposant de courbes enregistrées, du plus ancien au plus récent.
+    var dayCurvesDays: [String] {
+        let stored = UserDefaults.standard.dictionaryRepresentation().keys
+            .filter { $0.hasPrefix("dayCurves-") }
+            .map { String($0.dropFirst("dayCurves-".count)) }
+        return Array(Set(stored + [todayCurves.day])).sorted()
+    }
+
     /// Purge les clés auxiliaires par jour sorties de l'historique.
     private func pruneAuxKeys() {
         let defaults = UserDefaults.standard
@@ -1071,7 +1125,8 @@ final class Monitor: ObservableObject {
         for key in defaults.dictionaryRepresentation().keys
         where key.hasPrefix("solarCurve-") || key.hasPrefix("peakW-")
             || key.hasPrefix("storedWh-") || key.hasPrefix("gridWh-")
-            || key.hasPrefix("homeCurve-") || key.hasPrefix("homePeakW-") {
+            || key.hasPrefix("homeCurve-") || key.hasPrefix("homePeakW-")
+            || key.hasPrefix("dayCurves-") {
             let day = String(key.split(separator: "-", maxSplits: 1)[1])
             if !keep.contains(day), day != energyDay {
                 defaults.removeObject(forKey: key)

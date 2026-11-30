@@ -82,6 +82,8 @@ targets:
       - path: Sources/Shared/Format.swift
       - path: Sources/Shared/EnergyMath.swift
       - path: Sources/Shared/DailyAccumulator.swift
+      - path: Sources/Shared/DayCurves.swift
+      - path: Sources/Shared/SolarForecast.swift
       - path: Sources/Shared/OutageWatchdog.swift
       - path: Sources/Shared/BatteryAlerts.swift
     settings:

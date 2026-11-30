@@ -1179,6 +1179,93 @@
     },
     "Flux mesurés par le SolarFlow. Le soutirage direct de la maison sur le réseau public (arc gris) n'est pas mesuré : renseignez le Smart CT dans Réglages → Réseau pour l'afficher en réel." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Flows measured by the SolarFlow. What the home draws directly from the public grid (grey arc) is not measured: set up the Smart CT in Settings → Network to display the real flow." } } }
+    },
+    "Vue" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "View" } } }
+    },
+    "Déchargé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Discharged" } } }
+    },
+    "Chargé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Charged" } } }
+    },
+    "↑ décharge" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "↑ discharge" } } }
+    },
+    "↓ charge" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "↓ charge" } } }
+    },
+    "Niveau de batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery level" } } }
+    },
+    "Minimum" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Minimum" } } }
+    },
+    "Maximum" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Maximum" } } }
+    },
+    "Consommation" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Consumption" } } }
+    },
+    "Consommation totale" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Total consumption" } } }
+    },
+    "Écart avec la veille" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Change from the previous day" } } }
+    },
+    "Du réseau" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "From the grid" } } }
+    },
+    "Soutirage de la maison, hors charge secteur du SolarFlow." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The home's grid draw, excluding the SolarFlow's own AC charging." } } }
+    },
+    "Aucune mesure du Smart CT ce jour-là (compteur injoignable, par exemple en mode Cloud loin de chez vous)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No Smart CT reading that day (meter out of reach, for example in Cloud mode away from home)." } } }
+    },
+    "Le soutirage réseau se mesure avec un Smart CT : configurez-le dans Réglages → Réseau." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid draw is measured with a Smart CT: set it up in Settings → Network." } } }
+    },
+    "Prévision solaire" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar forecast" } } }
+    },
+    "Renseignez la position de l'installation (SunRoad → réglages) pour obtenir une prévision." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the installation's location (SunRoad → settings) to get a forecast." } } }
+    },
+    "Renseignez vos champs de panneaux (SunRoad → réglages) pour obtenir une prévision." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter your panel arrays (SunRoad → settings) to get a forecast." } } }
+    },
+    "Prévision météo indisponible : %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Weather forecast unavailable: %@" } } }
+    },
+    "Chargement de la prévision météo…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Loading the weather forecast…" } } }
+    },
+    "Production attendue dans les prochaines 24 h" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production over the next 24 h" } } }
+    },
+    "Mesuré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured" } } }
+    },
+    "Prévu (ciel clair × nébulosité Open-Meteo)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Forecast (clear sky × Open-Meteo cloud cover)" } } }
+    },
+    "Maintenant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Now" } } }
+    },
+    "Jour précédent" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Previous day" } } }
+    },
+    "Jour suivant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Next day" } } }
+    },
+    "Aujourd'hui — %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today — %@" } } }
+    },
+    "Aucune mesure enregistrée ce jour-là : les courbes se remplissent quand l'app tourne." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No readings recorded that day: the curves fill in while the app is running." } } }
+    },
+    "Courbes enregistrées par Zendure Monitor, en moyenne par tranche de 5 min. Les interruptions correspondent aux périodes où le Mac ne mesurait pas." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Curves recorded by Zendure Monitor, averaged over 5-minute slots. Breaks are periods when the Mac was not measuring." } } }
     }
   },
   "version" : "1.0"

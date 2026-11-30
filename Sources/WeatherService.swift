@@ -10,6 +10,9 @@ final class WeatherService: ObservableObject {
         var cloudCover: Double         // % actuel
         var weatherCode: Int           // code WMO
         var sunshineForecastSec: Double?   // s d'ensoleillement prévu aujourd'hui
+        /// Nébulosité prévue heure par heure (aujourd'hui et demain) — alimente
+        /// la prévision solaire 24 h de la vue « Jour ».
+        var hourlyCloud: [SolarForecast.CloudCover] = []
         var fetchedAt: Date
     }
 
@@ -46,7 +49,10 @@ final class WeatherService: ObservableObject {
             .init(name: "longitude", value: String(format: "%.4f", longitude)),
             .init(name: "current", value: "temperature_2m,cloud_cover,weather_code"),
             .init(name: "daily", value: "sunshine_duration"),
-            .init(name: "forecast_days", value: "1"),
+            .init(name: "hourly", value: "cloud_cover"),
+            // Horodatage Unix : pas d'ambiguïté de fuseau sur les heures.
+            .init(name: "timeformat", value: "unixtime"),
+            .init(name: "forecast_days", value: "2"),
             .init(name: "timezone", value: "auto"),
         ]
         struct Response: Decodable {
@@ -56,8 +62,13 @@ final class WeatherService: ObservableObject {
                 let weather_code: Int
             }
             struct Daily: Decodable { let sunshine_duration: [Double?] }
+            struct Hourly: Decodable {
+                let time: [Double]
+                let cloud_cover: [Double?]
+            }
             let current: Current
             let daily: Daily?
+            let hourly: Hourly?
         }
         let (data, response) = try await URLSession.shared.data(from: components.url!)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
@@ -69,6 +80,12 @@ final class WeatherService: ObservableObject {
             cloudCover: decoded.current.cloud_cover,
             weatherCode: decoded.current.weather_code,
             sunshineForecastSec: decoded.daily?.sunshine_duration.first ?? nil,
+            hourlyCloud: decoded.hourly.map { hourly in
+                zip(hourly.time, hourly.cloud_cover).compactMap { time, cover in
+                    cover.map { SolarForecast.CloudCover(hourStart: Date(timeIntervalSince1970: time),
+                                                          percent: $0) }
+                }
+            } ?? [],
             fetchedAt: .now
         )
     }

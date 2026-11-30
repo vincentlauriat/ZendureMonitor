@@ -1,0 +1,477 @@
+import Charts
+import SwiftUI
+
+/// Vue « Jour » de la fenêtre Historique : les courbes 5 min enregistrées par
+/// l'app (batterie, niveau, consommation, réseau) et la prévision solaire 24 h.
+///
+/// Les tranches sans mesure (Mac en veille) sont des coupures de la courbe,
+/// jamais des zéros : on montre ce qui a été mesuré, pas une interpolation.
+struct DayCurvesView: View {
+    @EnvironmentObject private var monitor: Monitor
+    @StateObject private var weather = WeatherService()
+    @AppStorage("sunLatitude") private var latitude: Double = 0
+    @AppStorage("sunLongitude") private var longitude: Double = 0
+    /// Jour affiché (`yyyy-MM-dd`) — nil = aujourd'hui.
+    @State private var selectedDay: String?
+
+    private let batteryColor = Color.green
+    private let socColor = Color.teal
+    private let homeColor = Color.indigo
+    private let gridColor = Color.orange
+    private let solarColor = Color.orange
+
+    private var today: String { monitor.todayCurves.day }
+    private var day: String { selectedDay ?? today }
+    private var curves: DayCurves? { monitor.dayCurves(for: day) }
+    private var isToday: Bool { day == today }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            dayNavigator
+            if let curves, !curves.home.isEmpty || !curves.battery.isEmpty {
+                batteryCard(curves)
+                socCard(curves)
+                consumptionCard(curves)
+                gridCard(curves)
+            } else {
+                Text("Aucune mesure enregistrée ce jour-là : les courbes se remplissent quand l'app tourne.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 24)
+            }
+            if isToday {
+                forecastCard
+            }
+            Text("Courbes enregistrées par Zendure Monitor, en moyenne par tranche de 5 min. Les interruptions correspondent aux périodes où le Mac ne mesurait pas.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .task(id: "\(latitude),\(longitude)") {
+            weather.refresh(latitude: latitude, longitude: longitude)
+        }
+    }
+
+    // MARK: - Navigation
+
+    private var dayNavigator: some View {
+        let days = monitor.dayCurvesDays
+        let index = days.firstIndex(of: day)
+        return HStack {
+            Button {
+                if let index, index > 0 { selectedDay = days[index - 1] }
+            } label: { Image(systemName: "chevron.left") }
+            .disabled(index.map { $0 == 0 } ?? true)
+            .help("Jour précédent")
+
+            Spacer()
+            Text(Self.title(for: day, isToday: isToday))
+                .font(.headline)
+                .monospacedDigit()
+            Spacer()
+
+            Button {
+                if let index, index + 1 < days.count {
+                    let next = days[index + 1]
+                    selectedDay = next == today ? nil : next
+                }
+            } label: { Image(systemName: "chevron.right") }
+            .disabled(index.map { $0 + 1 >= days.count } ?? true)
+            .help("Jour suivant")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+    }
+
+    // MARK: - Cartes
+
+    private func batteryCard(_ curves: DayCurves) -> some View {
+        MetricCard(title: "Batterie", systemImage: "battery.75percent") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    total("Déchargé", Format.kilowattHours(curves.dischargedWh))
+                    Spacer()
+                    total("Chargé", Format.kilowattHours(curves.chargedWh), alignment: .trailing)
+                }
+                DayCurveChart(day: day, runs: Self.runs(curves.battery.means, scale: 1 / 1000),
+                              color: batteryColor, unit: "kW", signedAxis: true)
+                HStack {
+                    Text("↑ décharge").font(.caption2).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("↓ charge").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func socCard(_ curves: DayCurves) -> some View {
+        let levels = curves.soc.means.compactMap { $0 }
+        return MetricCard(title: "Niveau de batterie", systemImage: "gauge.with.dots.needle.50percent") {
+            VStack(alignment: .leading, spacing: 10) {
+                if let low = levels.min(), let high = levels.max() {
+                    HStack(alignment: .firstTextBaseline) {
+                        total("Minimum", "\(Int(low.rounded())) %")
+                        Spacer()
+                        total("Maximum", "\(Int(high.rounded())) %", alignment: .trailing)
+                    }
+                }
+                DayCurveChart(day: day, runs: Self.runs(curves.soc.means),
+                              color: socColor, unit: "%", fixedDomain: 0...100)
+            }
+        }
+    }
+
+    private func consumptionCard(_ curves: DayCurves) -> some View {
+        let yesterday = Self.previousDay(day).flatMap { monitor.dayCurves(for: $0) }
+        let change: Double? = yesterday.flatMap { previous in
+            previous.homeWh >= 100 ? (curves.homeWh - previous.homeWh) / previous.homeWh : nil
+        }
+        return MetricCard(title: "Consommation", systemImage: "house.fill") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    total("Consommation totale", Format.kilowattHours(curves.homeWh))
+                    if let change {
+                        Text("\(change < 0 ? "↓" : "↑") \(Int((change * 100).rounded())) %")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+                            .help("Écart avec la veille")
+                    }
+                }
+                DayCurveChart(day: day, runs: Self.runs(curves.home.means, scale: 1 / 1000),
+                              color: homeColor, unit: "kW")
+            }
+        }
+    }
+
+    private func gridCard(_ curves: DayCurves) -> some View {
+        MetricCard(title: "Réseau", systemImage: "bolt.horizontal.fill") {
+            VStack(alignment: .leading, spacing: 10) {
+                if curves.grid.isEmpty {
+                    Group {
+                        if monitor.ctConfigured {
+                            Text("Aucune mesure du Smart CT ce jour-là (compteur injoignable, par exemple en mode Cloud loin de chez vous).")
+                        } else {
+                            Text("Le soutirage réseau se mesure avec un Smart CT : configurez-le dans Réglages → Réseau.")
+                        }
+                    }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    total("Du réseau", Format.kilowattHours(curves.gridToHomeWh))
+                    DayCurveChart(day: day, runs: Self.runs(curves.grid.means),
+                                  color: gridColor, unit: "W")
+                    Text("Soutirage de la maison, hors charge secteur du SolarFlow.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var forecastCard: some View {
+        let arrays = PanelArrayStore.load()
+        let now = Date.now
+        let forecast = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
+                                           from: Self.quarterFloor(now), hours: 24,
+                                           cloudCover: weather.weather?.hourlyCloud ?? [])
+        let start = now.addingTimeInterval(-12 * 3600)
+        let measured = Self.measuredSolar(monitor.todayCurves, since: start)
+        return MetricCard(title: "Prévision solaire", systemImage: "sun.max.fill") {
+            VStack(alignment: .leading, spacing: 10) {
+                if latitude == 0 && longitude == 0 {
+                    Text("Renseignez la position de l'installation (SunRoad → réglages) pour obtenir une prévision.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if arrays.isEmpty {
+                    Text("Renseignez vos champs de panneaux (SunRoad → réglages) pour obtenir une prévision.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if forecast.isEmpty {
+                    HStack(spacing: 6) {
+                        if weather.lastError == nil { ProgressView().controlSize(.small) }
+                        Group {
+                            if let error = weather.lastError {
+                                Text("Prévision météo indisponible : \(error)")
+                            } else {
+                                Text("Chargement de la prévision météo…")
+                            }
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else {
+                    total("Production attendue dans les prochaines 24 h",
+                          Format.kilowattHours(SolarForecast.energyWh(forecast)))
+                    ForecastChart(measured: measured, forecast: forecast, now: now,
+                                  domain: start...now.addingTimeInterval(24 * 3600),
+                                  color: solarColor)
+                    HStack(spacing: 14) {
+                        legend("Mesuré", dashed: false)
+                        legend("Prévu (ciel clair × nébulosité Open-Meteo)", dashed: true)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Éléments
+
+    private func total(_ label: LocalizedStringKey, _ value: String,
+                       alignment: HorizontalAlignment = .leading) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(.title, design: .rounded).weight(.semibold))
+                .monospacedDigit()
+        }
+    }
+
+    private func legend(_ label: LocalizedStringKey, dashed: Bool) -> some View {
+        HStack(spacing: 5) {
+            Capsule()
+                .stroke(solarColor, style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 3] : []))
+                .frame(width: 18, height: 2)
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Données (pur)
+
+    /// Tranches contiguës mesurées, en points datés : une coupure par trou.
+    static func runs(_ means: [Double?], scale: Double = 1) -> [[Double?]] {
+        // Conservé sous forme de tableau aligné sur les tranches : le graphe
+        // retrouve l'heure par l'indice.
+        var result: [[Double?]] = []
+        var current = [Double?](repeating: nil, count: means.count)
+        var hasValue = false
+        for (index, value) in means.enumerated() {
+            if let value {
+                current[index] = value * scale
+                hasValue = true
+            } else if hasValue {
+                result.append(current)
+                current = [Double?](repeating: nil, count: means.count)
+                hasValue = false
+            }
+        }
+        if hasValue { result.append(current) }
+        return result
+    }
+
+    /// Production mesurée aujourd'hui, depuis `start`, en points datés.
+    private static func measuredSolar(_ curves: DayCurves, since start: Date) -> [SolarForecast.Point] {
+        guard let midnight = Monitor.date(fromDayKey: curves.day) else { return [] }
+        return curves.solar.means.enumerated().compactMap { index, value in
+            guard let value else { return nil }
+            let date = midnight.addingTimeInterval(Double(index * DayCurves.bucketMinutes * 60))
+            return date >= start ? SolarForecast.Point(date: date, watts: value) : nil
+        }
+    }
+
+    private static func quarterFloor(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 900).rounded(.down) * 900)
+    }
+
+    private static func previousDay(_ key: String) -> String? {
+        guard let date = Monitor.date(fromDayKey: key),
+              let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { return nil }
+        return Monitor.dayKey(previous)
+    }
+
+    private static func title(for key: String, isToday: Bool) -> String {
+        guard let date = Monitor.date(fromDayKey: key) else { return key }
+        let text = date.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+        return isToday ? String(localized: "Aujourd'hui — \(text)") : text
+    }
+}
+
+/// Courbe d'une journée sur 24 h : ligne fine + remplissage en dégradé,
+/// grille en pointillés, axe des valeurs à droite.
+private struct DayCurveChart: View {
+    let day: String
+    /// Une entrée par segment mesuré, alignée sur les 288 tranches.
+    let runs: [[Double?]]
+    let color: Color
+    let unit: String
+    var signedAxis = false
+    var fixedDomain: ClosedRange<Double>?
+
+    private var midnight: Date { Monitor.date(fromDayKey: day) ?? Calendar.current.startOfDay(for: .now) }
+
+    private struct Point: Identifiable {
+        let id: Int
+        let run: Int
+        let date: Date
+        let value: Double
+    }
+
+    private var points: [Point] {
+        runs.enumerated().flatMap { run, values in
+            values.enumerated().compactMap { index, value in
+                value.map {
+                    Point(id: run * 10_000 + index, run: run,
+                          date: midnight.addingTimeInterval(Double(index * DayCurves.bucketMinutes * 60)),
+                          value: $0)
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        let points = points
+        Chart(points) { point in
+            AreaMark(
+                x: .value("Heure", point.date),
+                yStart: .value("Zéro", 0),
+                yEnd: .value(unit, point.value),
+                series: .value("Segment", point.run)
+            )
+            .foregroundStyle(LinearGradient(
+                colors: [color.opacity(0.28), color.opacity(0.04)],
+                startPoint: .top, endPoint: .bottom))
+            LineMark(
+                x: .value("Heure", point.date),
+                y: .value(unit, point.value),
+                series: .value("Segment", point.run)
+            )
+            .foregroundStyle(color)
+            .lineStyle(StrokeStyle(lineWidth: 1.5))
+            if signedAxis {
+                RuleMark(y: .value("Zéro", 0))
+                    .foregroundStyle(Color.secondary.opacity(0.4))
+                    .lineStyle(StrokeStyle(lineWidth: 0.5))
+            }
+        }
+        .chartXScale(domain: midnight...midnight.addingTimeInterval(24 * 3600))
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 3)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        // Libellé posé tel quel (fixedSize) : le format par
+                        // défaut de Charts tronquait « 00:00 » en « 00:0 ».
+                        Text(HourLabel.text(date)).fixedSize()
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text("\(Self.format(number)) \(unit)")
+                    }
+                }
+            }
+        }
+        .modifier(OptionalYDomain(domain: fixedDomain))
+        .frame(height: 180)
+    }
+
+    private static func format(_ value: Double) -> String {
+        let magnitude = abs(value)
+        return magnitude < 10 && magnitude != magnitude.rounded()
+            ? value.formatted(.number.precision(.fractionLength(1)))
+            : value.formatted(.number.precision(.fractionLength(0)))
+    }
+}
+
+private struct OptionalYDomain: ViewModifier {
+    let domain: ClosedRange<Double>?
+    func body(content: Content) -> some View {
+        if let domain {
+            content.chartYScale(domain: domain)
+        } else {
+            content
+        }
+    }
+}
+
+/// Prévision 24 h : production mesurée en trait plein jusqu'à « maintenant »,
+/// prévision en pointillés ensuite.
+private struct ForecastChart: View {
+    let measured: [SolarForecast.Point]
+    let forecast: [SolarForecast.Point]
+    let now: Date
+    let domain: ClosedRange<Date>
+    let color: Color
+
+    private struct Point: Identifiable {
+        let id: String
+        let series: String
+        let date: Date
+        let kw: Double
+    }
+
+    var body: some View {
+        let points = measured.map { Point(id: "m\($0.date.timeIntervalSince1970)", series: "measured",
+                                          date: $0.date, kw: $0.watts / 1000) }
+            + forecast.map { Point(id: "f\($0.date.timeIntervalSince1970)", series: "forecast",
+                                   date: $0.date, kw: $0.watts / 1000) }
+        Chart {
+            ForEach(points) { point in
+                AreaMark(
+                    x: .value("Heure", point.date),
+                    yStart: .value("Zéro", 0),
+                    yEnd: .value("kW", point.kw),
+                    series: .value("Série", point.series)
+                )
+                .foregroundStyle(LinearGradient(
+                    colors: [color.opacity(point.series == "measured" ? 0.28 : 0.14), color.opacity(0.02)],
+                    startPoint: .top, endPoint: .bottom))
+                LineMark(
+                    x: .value("Heure", point.date),
+                    y: .value("kW", point.kw),
+                    series: .value("Série", point.series)
+                )
+                .foregroundStyle(color)
+                .lineStyle(StrokeStyle(lineWidth: 1.5, dash: point.series == "forecast" ? [3, 3] : []))
+            }
+            RuleMark(x: .value("Maintenant", now))
+                .foregroundStyle(Color.primary.opacity(0.6))
+                .lineStyle(StrokeStyle(lineWidth: 1))
+                .annotation(position: .top, alignment: .center) {
+                    Text("Maintenant")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.teal, in: Capsule())
+                }
+        }
+        .chartXScale(domain: domain)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 4)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        // Libellé posé tel quel (fixedSize) : le format par
+                        // défaut de Charts tronquait « 00:00 » en « 00:0 ».
+                        Text(HourLabel.text(date)).fixedSize()
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text("\(number.formatted(.number.precision(.fractionLength(0...1)))) kW")
+                    }
+                }
+            }
+        }
+        .frame(height: 200)
+    }
+}
+
+/// « HH:mm » en 24 h, quelle que soit la locale.
+private enum HourLabel {
+    private static let formatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    static func text(_ date: Date) -> String { formatter.string(from: date) }
+}

@@ -6,6 +6,18 @@ Jusqu'ici, l'app ne connaissait que ce qu'elle avait vu elle-même (ou via le co
 
 Ouvrez-la avec l'**horloge violette** dans l'en-tête du panneau.
 
+## L'onglet Jour — les courbes de la journée
+
+*Arrive en 2.4.* La fenêtre s'ouvre sur un onglet **Jour** (l'historique quotidien décrit plus bas passe dans l'onglet **Historique**). Les flèches ‹ › parcourent les jours enregistrés (les 15 derniers). Une carte par courbe, en moyenne par tranche de 5 min :
+
+- **Batterie** — décharge au-dessus de zéro, charge en dessous, avec les totaux *Déchargé* et *Chargé* du jour ;
+- **Niveau de batterie** — de 0 à 100 %, avec le minimum et le maximum du jour ;
+- **Consommation** — la consommation totale de la maison, avec l'écart par rapport à la veille ;
+- **Réseau** — ce que la maison tire du réseau (Smart CT requis ; la charge secteur du SolarFlow n'est pas comptée) ;
+- **Prévision solaire** (aujourd'hui seulement) — la production mesurée jusqu'à *Maintenant*, puis la prévision en pointillés, et les kWh attendus sur les prochaines 24 h. La prévision est le productible ciel clair de vos champs de panneaux (réglages SunRoad) atténué par la nébulosité horaire d'Open-Meteo : tenez les champs à jour, elle ne vaut que ce qu'ils valent.
+
+Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent tant qu'elle tourne. Quand le Mac dort, la courbe s'interrompt — une coupure, jamais un faux zéro.
+
 ## Connexion au compte Zendure
 
 L'historique passe par l'API privée de l'app mobile Zendure — la seule voie connue vers ces données. Elle exige l'**e-mail et le mot de passe du compte principal Zendure** (ceux de l'app sur votre téléphone) : le Cloud Key du [mode Cloud](cloud.md) ne suffit pas.
