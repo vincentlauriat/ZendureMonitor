@@ -6,16 +6,16 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v2.3.1</title>
-      <pubDate>Sat, 03 Oct 2026 22:08:43 +0200</pubDate>
-      <sparkle:version>24</sparkle:version>
-      <sparkle:shortVersionString>2.3.1</sparkle:shortVersionString>
+      <title>v2.3.2</title>
+      <pubDate>Mon, 30 Nov 2026 15:45:32 +0100</pubDate>
+      <sparkle:version>25</sparkle:version>
+      <sparkle:shortVersionString>2.3.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v2.3.1</sparkle:releaseNotesLink>
+      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v2.3.2</sparkle:releaseNotesLink>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v2.3.1/ZendureMonitor-2.3.1.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v2.3.2/ZendureMonitor-2.3.2.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="u2drfbfxqmu4UfmdfNE/LouhnJUpRgd9y+/AcV183PjM7KMiwFzOHFb2jzkFsH9PXaT87n/zgQygfVIXFUH1Dw==" length="5537154" />
+        sparkle:edSignature="thSZFDV/juW+ItKbNdWuPdgfFDQ7F50MLqrVMVrcdYq6Mp+e1iSKxe74mSATaZfI9hmnN9HxrmgcloFJ2hAeCw==" length="4465134" />
     </item>
   </channel>
 </rss>
