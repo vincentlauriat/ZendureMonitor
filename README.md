@@ -12,6 +12,8 @@ A tiny macOS menu bar app that shows the **live solar production of a Zendure So
 
 Click the icon for the details: battery state of charge, charge/discharge power, per-pack SOC/temperature, output to home, grid input, per-MPPT PV input, and today's solar energy.
 
+New in 2.4: a **Day** tab in the History window draws the day's curves — battery power, battery level, consumption, grid draw and a 24 h solar forecast — and a **Raspberry Pi collector** (`Scripts/collector/`, systemd) keeps those curves even while the Mac sleeps.
+
 New in 2.3.2: with a Smart CT configured, the menu bar sun is **tinted by where the house's power comes from**: green while the house runs on its own solar/battery, orange once it draws more than 50 W from the grid (the SolarFlow's own AC charging deducted); without a meter it stays monochrome.
 
 New in 2.3.1: the **Control** settings tab gains a **reserve** (minimum state of charge), a **maximum charge** and a **surplus feed-in** switch (let the excess go to the grid once the batteries are full instead of curtailing the panels), applicable to one device or **all at once**, with each device's current values shown. Two safeguards: enabling feed-in asks for confirmation, and so does a reserve set above a battery's current level — the firmware would otherwise immediately charge it **from the grid at full power** (about 2.4 kW per unit, learned the hard way).
@@ -255,7 +257,8 @@ open build/Build/Products/Debug/ZendureMonitor.app
 - [x] v2.3 — multi-device: several SolarFlow units aggregated into one installation (parallel polling, address list, per-device card, partial-total warnings, per-device outage and battery alerts, cloud aggregation, per-device battery control)
 - [x] v2.3.1 — reserve, maximum charge and surplus feed-in controls (one device or all), with confirmations for feed-in and for a reserve that would trigger grid charging
 - [x] v2.3.2 — menu bar icon tinted by grid status (green self-consumption, orange grid draw, Smart CT)
-- [ ] v2.4 — **day curves** in the History window (battery power, battery level, consumption, grid draw, 24 h solar forecast — merged, unreleased), **Raspberry Pi collector** (multi-device + Smart CT, day curves, systemd deploy script — merged, unreleased), SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
+- [x] v2.4.0 — **day curves** in the History window (battery power, battery level, consumption, grid draw, 24 h solar forecast), **Raspberry Pi collector** (multi-device + Smart CT, day curves, systemd deploy script), ATS exception for `*.ts.net`
+- [ ] Next — SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
 - [ ] v2.5 — off-peak/peak-hours optimizer (local scheduler via `POST /properties/write`)
 
 ## Acknowledgements
