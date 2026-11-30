@@ -12,6 +12,8 @@ A tiny macOS menu bar app that shows the **live solar production of a Zendure So
 
 Click the icon for the details: battery state of charge, charge/discharge power, per-pack SOC/temperature, output to home, grid input, per-MPPT PV input, and today's solar energy.
 
+New in 2.3.2: with a Smart CT configured, the menu bar sun is **tinted by where the house's power comes from**: green while the house runs on its own solar/battery, orange once it draws more than 50 W from the grid (the SolarFlow's own AC charging deducted); without a meter it stays monochrome.
+
 New in 2.3.1: the **Control** settings tab gains a **reserve** (minimum state of charge), a **maximum charge** and a **surplus feed-in** switch (let the excess go to the grid once the batteries are full instead of curtailing the panels), applicable to one device or **all at once**, with each device's current values shown. Two safeguards: enabling feed-in asks for confirmation, and so does a reserve set above a battery's current level — the firmware would otherwise immediately charge it **from the grid at full power** (about 2.4 kW per unit, learned the hard way).
 
 New in 2.3: **several SolarFlow units, one installation**. Add as many devices as you own (Settings → Device: an address list, prefilled by the network search); they are polled in parallel and the whole app — menu bar, energy flow, Sankey, widget, history, notifications — shows their **sum**, while a new **Devices** card gives each unit's share (solar, state of charge, battery flow, output; temperature, Wi-Fi, AC mode and limits in the dashboard). Cloud mode aggregates every device of the account the same way. If one unit stops answering, the totals are explicitly flagged as **partial** instead of silently shrinking; low/full-battery and zero-production alerts are evaluated **per device** (a flat unit next to a full one no longer hides behind a 55 % average); battery control always targets one named device, never the sum. Single-device setups see no change.
@@ -41,8 +43,6 @@ In 1.5: a redesigned panel (header with icon actions, period selector 15 min / d
 New in 1.4: a **dashboard window** and an optional **24/7 collector** (`Scripts/collector/`) for an always-on Mac, so daily history no longer depends on this Mac's uptime.
 
 New in 1.3: a **macOS widget** (small/medium), a **battery control tab** (AC mode, output/charge limits via `POST /properties/write`) and **CSV export** of the production history.
-
-With a Smart CT configured, the menu bar sun is **tinted by where the house's power comes from**: green while the house runs on its own solar/battery, orange once it draws more than 50 W from the grid (the SolarFlow's own AC charging deducted); without a meter it stays monochrome.
 
 Options: choose what the menu bar shows (solar W, battery %, home W — or icon only), launch at login, low-battery notification with a configurable threshold, theme override (auto/dark/light), and an optional fallback host for remote access over a VPN. UI localized in **French and English**.
 
@@ -254,6 +254,7 @@ open build/Build/Products/Debug/ZendureMonitor.app
 - [x] v2.2 — Sankey reading of the energy flow alongside the schematic (ribbon width = watts, explicit hub residual, non-proportional hatched band for the unmeasured grid→home draw), switchable and remembered
 - [x] v2.3 — multi-device: several SolarFlow units aggregated into one installation (parallel polling, address list, per-device card, partial-total warnings, per-device outage and battery alerts, cloud aggregation, per-device battery control)
 - [x] v2.3.1 — reserve, maximum charge and surplus feed-in controls (one device or all), with confirmations for feed-in and for a reserve that would trigger grid charging
+- [x] v2.3.2 — menu bar icon tinted by grid status (green self-consumption, orange grid draw, Smart CT)
 - [ ] v2.4 — SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
 - [ ] v2.5 — off-peak/peak-hours optimizer (local scheduler via `POST /properties/write`)
 

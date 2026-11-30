@@ -78,6 +78,8 @@ Dans **Réglages → Affichage**, choisissez ce que la barre de menu affiche à 
 - **Niveau de batterie (%)** ;
 - **Consommation maison (W)**.
 
+**Couleur de l'icône (2.3.2).** Avec un Smart CT configuré, le soleil est **vert** quand la maison vit sur son solaire et sa batterie, et **orange** dès qu'elle tire plus de 50 W du réseau (la charge secteur du SolarFlow n'est pas comptée). Sans compteur joignable, le soutirage réseau est inconnu : l'icône garde son aspect monochrome habituel.
+
 Tout décocher n'affiche que l'icône ☀️. Le même onglet propose la section **Cartes du panneau** (afficher ou masquer chacune des cinq cartes) et le **thème** : Auto (suit macOS), Sombre ou Clair.
 
 ---
