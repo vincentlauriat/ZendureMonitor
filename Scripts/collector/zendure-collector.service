@@ -1,0 +1,24 @@
+# systemd unit for the Zendure 24/7 collector on a Raspberry Pi (Linux).
+# Installed by deploy-raspberry.sh; configuration lives in /etc/zendure-collector.env.
+[Unit]
+Description=Zendure SolarFlow 24/7 collector (ZendureMonitor)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/zendure-collector.env
+Environment=COLLECTOR_DB=/var/lib/zendure-collector/data.sqlite
+ExecStart=/usr/bin/python3 /opt/zendure-collector/zendure-collector.py
+Restart=always
+RestartSec=10
+# Read-only data, no privileges needed: throwaway user, private state directory.
+DynamicUser=yes
+StateDirectory=zendure-collector
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

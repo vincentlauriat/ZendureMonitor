@@ -22,3 +22,4 @@ DerivedData/
 # OMC
 .omc/
 Info.plist
+__pycache__/

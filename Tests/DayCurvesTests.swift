@@ -88,4 +88,64 @@ final class DayCurvesTests: XCTestCase {
         curves.ingest(sample(solar: 10), at: t0, minuteOfDay: 1500, maxDt: 15)
         XCTAssertEqual(curves.solar.means.last!, 10)
     }
+
+    // MARK: - Fusion avec le collecteur
+
+    /// JSON au format exact du collecteur Python (`curves()`), sans `lastSampleAt`.
+    private func collectorJSON(day: String, solarBucket: Int, value: Double, count: Int,
+                               solarWh: Double) -> Data {
+        func series(_ bucket: Int?, _ v: Double, _ n: Int) -> [String: Any] {
+            var sums = [Double](repeating: 0, count: 288), counts = [Int](repeating: 0, count: 288)
+            if let bucket { sums[bucket] = v * Double(n); counts[bucket] = n }
+            return ["sum": sums, "count": counts]
+        }
+        let object: [String: Any] = [
+            "day": day,
+            "solar": series(solarBucket, value, count), "home": series(nil, 0, 0),
+            "battery": series(nil, 0, 0), "soc": series(nil, 0, 0), "grid": series(nil, 0, 0),
+            "solarWh": solarWh, "homeWh": 0, "chargedWh": 0, "dischargedWh": 0, "gridToHomeWh": 0,
+        ]
+        return try! JSONSerialization.data(withJSONObject: object)
+    }
+
+    func testDecodesCollectorJSON() throws {
+        let curves = try JSONDecoder().decode(
+            DayCurves.self, from: collectorJSON(day: day, solarBucket: 100, value: 500, count: 4, solarWh: 1234))
+        XCTAssertTrue(curves.isValid)
+        XCTAssertEqual(curves.solar.means[100], 500)
+        XCTAssertEqual(curves.solarWh, 1234)
+        XCTAssertNil(curves.lastSampleAt)
+    }
+
+    func testMergeFillsGapsFromCollectorAndKeepsBestTotals() throws {
+        var local = DayCurves(day: day)
+        local.ingest(sample(solar: 300), at: t0, minuteOfDay: 600, maxDt: 15)   // tranche 120
+        let remote = try JSONDecoder().decode(
+            DayCurves.self, from: collectorJSON(day: day, solarBucket: 100, value: 500, count: 4, solarWh: 1234))
+        let merged = local.merging(remote)
+        XCTAssertEqual(merged.solar.means[100], 500)   // trou local comblé par le collecteur
+        XCTAssertEqual(merged.solar.means[120], 300)   // tranche locale conservée
+        XCTAssertEqual(merged.solarWh, 1234)
+    }
+
+    func testMergePrefersBetterFilledBucket() throws {
+        var local = DayCurves(day: day)
+        local.ingest(sample(solar: 300), at: t0, minuteOfDay: 500, maxDt: 15)   // 1 échantillon, tranche 100
+        let remote = try JSONDecoder().decode(
+            DayCurves.self, from: collectorJSON(day: day, solarBucket: 100, value: 500, count: 4, solarWh: 0))
+        XCTAssertEqual(local.merging(remote).solar.means[100], 500)
+    }
+
+    func testMergeIgnoresOtherDayOrMalformedData() throws {
+        let local = DayCurves(day: day)
+        let otherDay = try JSONDecoder().decode(
+            DayCurves.self, from: collectorJSON(day: "2026-11-29", solarBucket: 1, value: 9, count: 1, solarWh: 9))
+        XCTAssertEqual(local.merging(otherDay), local)
+        var object = try JSONSerialization.jsonObject(
+            with: collectorJSON(day: day, solarBucket: 1, value: 9, count: 1, solarWh: 9)) as! [String: Any]
+        object["solar"] = ["sum": [1.0], "count": [1]]
+        let short = try JSONDecoder().decode(DayCurves.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertFalse(short.isValid)
+        XCTAssertEqual(local.merging(short), local)
+    }
 }

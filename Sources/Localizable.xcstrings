@@ -1174,9 +1174,6 @@
     "Serveur d'historique" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "History server" } } }
     },
-    "Collecteur optionnel sur un Mac toujours allumé (voir Scripts/collector) : l'app affiche alors un historique complet, même quand ce Mac-ci est éteint." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional collector on an always-on Mac (see Scripts/collector): the app then shows a complete history, even while this Mac is off." } } }
-    },
     "Flux mesurés par le SolarFlow. Le soutirage direct de la maison sur le réseau public (arc gris) n'est pas mesuré : renseignez le Smart CT dans Réglages → Réseau pour l'afficher en réel." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Flows measured by the SolarFlow. What the home draws directly from the public grid (grey arc) is not measured: set up the Smart CT in Settings → Network to display the real flow." } } }
     },
@@ -1266,6 +1263,12 @@
     },
     "Courbes enregistrées par Zendure Monitor, en moyenne par tranche de 5 min. Les interruptions correspondent aux périodes où le Mac ne mesurait pas." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Curves recorded by Zendure Monitor, averaged over 5-minute slots. Breaks are periods when the Mac was not measuring." } } }
+    },
+    "Courbes enregistrées par Zendure Monitor et le collecteur 24/7, en moyenne par tranche de 5 min. Les interruptions correspondent aux périodes où ni l'un ni l'autre ne mesurait." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Curves recorded by Zendure Monitor and the 24/7 collector, averaged over 5-minute slots. Breaks are periods when neither was measuring." } } }
+    },
+    "Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional collector on an always-on machine — a Raspberry Pi on the local network, for example (see Scripts/collector): the history and the day curves stay complete even when this Mac is off." } } }
     }
   },
   "version" : "1.0"
