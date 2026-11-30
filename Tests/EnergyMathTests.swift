@@ -63,4 +63,22 @@ final class EnergyMathTests: XCTestCase {
         XCTAssertEqual(EnergyMath.cloudFactor(coverPercent: -10), 1)
         XCTAssertEqual(EnergyMath.cloudFactor(coverPercent: 140), 0.25, accuracy: 0.0001)
     }
+
+    // MARK: - isDrawingFromGrid
+
+    func testSelfConsumptionWhenCTBelowThreshold() {
+        XCTAssertFalse(EnergyMath.isDrawingFromGrid(ctTotal: 0, gridIn: 0))
+        XCTAssertFalse(EnergyMath.isDrawingFromGrid(ctTotal: 50, gridIn: 0))
+    }
+
+    func testGridDrawWhenCTAboveThreshold() {
+        XCTAssertTrue(EnergyMath.isDrawingFromGrid(ctTotal: 51, gridIn: 0))
+        XCTAssertTrue(EnergyMath.isDrawingFromGrid(ctTotal: 2089, gridIn: 0))
+    }
+
+    func testAcChargingIsNotCountedAsHomeGridDraw() {
+        // Le CT voit 800 W, dont 780 W de charge secteur du SolarFlow.
+        XCTAssertFalse(EnergyMath.isDrawingFromGrid(ctTotal: 800, gridIn: 780))
+        XCTAssertTrue(EnergyMath.isDrawingFromGrid(ctTotal: 800, gridIn: 600))
+    }
 }

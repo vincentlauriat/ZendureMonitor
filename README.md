@@ -42,6 +42,8 @@ New in 1.4: a **dashboard window** and an optional **24/7 collector** (`Scripts/
 
 New in 1.3: a **macOS widget** (small/medium), a **battery control tab** (AC mode, output/charge limits via `POST /properties/write`) and **CSV export** of the production history.
 
+With a Smart CT configured, the menu bar sun is **tinted by where the house's power comes from**: green while the house runs on its own solar/battery, orange once it draws more than 50 W from the grid (the SolarFlow's own AC charging deducted); without a meter it stays monochrome.
+
 Options: choose what the menu bar shows (solar W, battery %, home W — or icon only), launch at login, low-battery notification with a configurable threshold, theme override (auto/dark/light), and an optional fallback host for remote access over a VPN. UI localized in **French and English**.
 
 ## Screenshots
@@ -184,7 +186,7 @@ Tests/                      unit tests (parser, SunCalc, SolarGeometry, Format) 
 
 Design choices:
 
-- **`MenuBarExtra` with `.window` style** — the label is plain `Text` with an interpolated SF Symbol, so the menu bar shows live wattage (`☀️ 842 W`, `— W` when unconfigured).
+- **`MenuBarExtra` with `.window` style** — the label is plain `Text` with an interpolated SF Symbol, so the menu bar shows live wattage (`☀️ 842 W`, `— W` when unconfigured). When the grid status is known (Smart CT), the label switches to an `HStack` with a non-template `NSImage` symbol (`SymbolConfiguration(paletteColors:)`): a template image would be recoloured by the system and lose its tint.
 - **Polling, not push.** The device has no local push channel; a 5 s `GET` of a ~2 KB JSON is negligible for both sides. The loop is a cancellable `Task` that restarts when host or interval changes.
 - **Stale-data policy:** on errors the last reading stays visible (with a warning row) for 60 s, then the display falls back to "no data" — avoids flapping on a single missed poll.
 - **Privacy/entitlements:** `NSLocalNetworkUsageDescription` + `NSBonjourServices` (macOS local-network privacy), `NSAllowsLocalNetworking` for cleartext HTTP to `.local` hosts. IP literals are ATS-exempt.
