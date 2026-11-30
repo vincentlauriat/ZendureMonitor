@@ -1,0 +1,55 @@
+import Foundation
+
+/// Prévision de production solaire, en logique pure : productible ciel clair
+/// des champs de panneaux (`SolarGeometry`) à la position réelle du soleil
+/// (`SunCalc`), atténué par la nébulosité horaire prévue (Kasten–Czeplak,
+/// `EnergyMath.cloudFactor`).
+enum SolarForecast {
+    struct Point: Equatable {
+        var date: Date
+        var watts: Double
+    }
+
+    /// Nébulosité prévue (%) pour l'heure commençant à `hourStart`.
+    struct CloudCover: Equatable {
+        var hourStart: Date
+        var percent: Double
+    }
+
+    /// Courbe prévue sur `hours` heures à partir de `start`, par pas de
+    /// `stepMinutes`. Les points s'arrêtent là où la météo n'est plus connue :
+    /// sans nébulosité, aucun chiffre n'est avancé (vide sans champs ni météo).
+    static func curve(calendar: Calendar = .current,
+                      arrays: [PanelArray], latitude: Double, longitude: Double,
+                      from start: Date, hours: Double = 24, stepMinutes: Int = 15,
+                      cloudCover: [CloudCover]) -> [Point] {
+        guard !arrays.isEmpty, !cloudCover.isEmpty, stepMinutes > 0 else { return [] }
+        let step = TimeInterval(stepMinutes * 60)
+        let steps = Int((hours * 3600 / step).rounded(.down))
+        var points: [Point] = []
+        for index in 0..<steps {
+            let date = start.addingTimeInterval(Double(index) * step)
+            guard let cover = cover(at: date, in: cloudCover) else { break }
+            let sun = SunCalc.compute(at: date, latitude: latitude, longitude: longitude,
+                                      calendar: calendar)
+            let clearSky = sun.elevation > 0
+                ? SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
+                                              sunAzimuth: sun.azimuth)
+                : 0
+            points.append(Point(date: date,
+                                watts: clearSky * EnergyMath.cloudFactor(coverPercent: cover)))
+        }
+        return points
+    }
+
+    /// Énergie de la courbe (Wh) : chaque point vaut pour le pas qui le suit.
+    static func energyWh(_ points: [Point]) -> Double {
+        guard points.count > 1 else { return 0 }
+        let stepHours = points[1].date.timeIntervalSince(points[0].date) / 3600
+        return points.reduce(0) { $0 + $1.watts * stepHours }
+    }
+
+    private static func cover(at date: Date, in hourly: [CloudCover]) -> Double? {
+        hourly.first { date >= $0.hourStart && date < $0.hourStart.addingTimeInterval(3600) }?.percent
+    }
+}

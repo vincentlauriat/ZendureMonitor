@@ -28,6 +28,7 @@ struct ZendureMonitorApp: App {
         Window("Historique", id: "history") {
             HistoryView()
                 .environmentObject(history)
+                .environmentObject(monitor)
         }
         .defaultSize(width: 820, height: 720)
 

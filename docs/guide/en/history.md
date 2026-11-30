@@ -6,6 +6,18 @@ Until now the app only knew what it had seen itself (or through the 24/7 collect
 
 Open it with the **purple clock** in the panel header.
 
+## The Day tab — curves of the day
+
+*Coming in 2.4.* The window opens on a **Day** tab (the daily history below moves to the **History** tab). Use ‹ › to move between the days recorded (the last 15). One card per curve, averaged over 5-minute slots:
+
+- **Battery** — discharge above zero, charge below, with the day's *Discharged* and *Charged* totals;
+- **Battery level** — 0–100 %, with the day's minimum and maximum;
+- **Consumption** — the home's total draw, with the change from the previous day;
+- **Grid** — what the home draws from the grid (Smart CT required; the SolarFlow's own AC charging is not counted);
+- **Solar forecast** (today only) — measured production up to *Now*, then the forecast as a dotted line, and the kWh expected over the next 24 h. The forecast is the clear-sky output of your panel arrays (SunRoad settings) attenuated by the hourly cloud cover from Open-Meteo: keep the arrays up to date, it is only as good as they are.
+
+These curves are **recorded by the app itself**: they fill in while it runs. When the Mac sleeps the curve simply stops — a break, never a fake zero.
+
 ## Signing in with your Zendure account
 
 The history comes from the private API of the Zendure mobile app — the only known path to this data. It requires the **e-mail and password of your main Zendure account** (the ones you use in the phone app): the Cloud Key from [Cloud mode](cloud.md) is not enough.

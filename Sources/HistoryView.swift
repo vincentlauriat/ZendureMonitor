@@ -13,10 +13,45 @@ struct HistoryView: View {
     /// Métrique choisie par appareil (id → clé) — chaque source renvoie sa
     /// propre liste de champs (Hub 2000 : 4, Hyper : 5…).
     @State private var metricByDevice: [String: String] = [:]
+    /// Onglet affiché : courbes du jour (enregistrées par l'app) ou historique
+    /// quotidien du compte Zendure.
+    @AppStorage("historyTab") private var tab: Tab = .day
+
+    enum Tab: String {
+        case day, history
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Picker("Vue", selection: $tab) {
+                    Text("Jour").tag(Tab.day)
+                    Text("Historique").tag(Tab.history)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 260)
+                .frame(maxWidth: .infinity)
+
+                if tab == .day {
+                    DayCurvesView()
+                } else {
+                    cloudHistory
+                }
+            }
+            .padding(20)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear {
+            WindowPolicy.retain()
+            loadIfNeeded()
+        }
+        .onDisappear { WindowPolicy.release() }
+    }
+
+    @ViewBuilder
+    private var cloudHistory: some View {
                 if history.isConfigured {
                     controls
                     statusBanner
@@ -40,16 +75,6 @@ struct HistoryView: View {
                         HistoryDebugCard()
                     }
                 }
-            }
-            .padding(20)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear {
-            WindowPolicy.retain()
-            loadIfNeeded()
-        }
-        .onDisappear { WindowPolicy.release() }
     }
 
     // MARK: - Contrôles
