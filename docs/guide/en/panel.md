@@ -78,6 +78,8 @@ In **Settings → Display**, choose what the menu bar shows next to the icon:
 - **Battery level (%)**;
 - **Home consumption (W)**.
 
+**Icon colour (2.3.2).** With a Smart CT configured, the sun is **green** while the house runs on its own solar and battery, and **orange** once it draws more than 50 W from the grid (the SolarFlow's own AC charging is not counted). Without a reachable meter the grid draw is unknown, so the icon keeps its usual monochrome look.
+
 Unchecking everything shows only the ☀️ icon. The same tab offers the **Panel cards** section (show or hide each of the five cards) and the **theme**: Auto (follows macOS), Dark or Light.
 
 ---
