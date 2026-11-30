@@ -72,13 +72,42 @@ struct MenuBarLabel: View {
             let image = Image(systemName: "exclamationmark.triangle.fill")
             Text("\(image) \(String(localized: "hors ligne"))")
         } else if let state = monitor.state {
-            let image = Image(systemName: state.solarInputPower > 0 ? "sun.max.fill" : "sun.min")
+            let symbol = state.solarInputPower > 0 ? "sun.max.fill" : "sun.min"
             let text = segments(state).joined(separator: "  ")
-            Text(text.isEmpty ? "\(image)" : "\(image) \(text)")
+            if let color = gridStatusColor(state), let tinted = Self.tintedSymbol(symbol, color: color) {
+                // Icône colorée : vert en autoconsommation, orange quand la
+                // maison tire du réseau. Une image non-template est la seule
+                // façon de garder la couleur dans la barre de menu.
+                HStack(spacing: 4) {
+                    Image(nsImage: tinted)
+                    if !text.isEmpty { Text(text) }
+                }
+            } else {
+                let image = Image(systemName: symbol)
+                Text(text.isEmpty ? "\(image)" : "\(image) \(text)")
+            }
         } else {
             let image = Image(systemName: "sun.max.trianglebadge.exclamationmark")
             Text("\(image) — W")
         }
+    }
+
+    /// Couleur de l'icône selon l'origine de l'électricité de la maison —
+    /// nil sans Smart CT : sans compteur, le soutirage réseau est inconnu et
+    /// l'icône reste monochrome.
+    private func gridStatusColor(_ state: DeviceState) -> NSColor? {
+        guard let ct = monitor.ctReport else { return nil }
+        return EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
+            ? .systemOrange : .systemGreen
+    }
+
+    private static func tintedSymbol(_ name: String, color: NSColor) -> NSImage? {
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(config) else { return nil }
+        image.isTemplate = false
+        return image
     }
 
     /// Menu bar segments per the visibility settings ("Barre de menu" section).

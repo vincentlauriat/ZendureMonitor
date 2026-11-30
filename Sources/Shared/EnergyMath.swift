@@ -31,6 +31,17 @@ enum EnergyMath {
         gridToHome(ctTotal: ctTotal, gridIn: gridIn) + outputHome
     }
 
+    /// Seuil de soutirage réseau (W) en dessous duquel la maison est
+    /// considérée en autoconsommation : absorbe le bruit de mesure du Smart CT
+    /// et les quelques watts que la régulation zéro-injection laisse passer.
+    static let gridDrawThreshold: Double = 50
+
+    /// Vrai quand la maison (hors charge secteur du SolarFlow) tire du réseau
+    /// au-delà du seuil ; faux quand elle est en autoconsommation.
+    static func isDrawingFromGrid(ctTotal: Double, gridIn: Double) -> Bool {
+        gridToHome(ctTotal: ctTotal, gridIn: gridIn) > gridDrawThreshold
+    }
+
     /// Facteur d'atténuation nuageuse de Kasten–Czeplak (1980) :
     /// G = G_clair × (1 − 0,75 × (C/8)^3,4), C en octas — ici la couverture
     /// arrive en % (0–100). Plancher naturel : 0,25 à ciel entièrement couvert.
