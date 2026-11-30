@@ -90,6 +90,8 @@ final class Monitor: ObservableObject {
     /// fusionnées avec les courbes locales pour combler les heures où ce Mac
     /// était éteint.
     @Published private(set) var serverCurves: [String: DayCurves] = [:]
+    /// Totaux quotidiens du collecteur 24/7 (vue Semaine / Mois / Année).
+    @Published private(set) var serverTotals: [String: DayTotals] = [:]
     @Published private(set) var serverCurveDays: [String] = []
     /// Part de la production du jour partie charger la batterie (Wh),
     /// persistée (`storedWh-<day>`) — voir EnergyMath.solarToBattery.
@@ -1150,6 +1152,43 @@ final class Monitor: ObservableObject {
         if let (data, _) = try? await session.data(from: daysURL),
            let days = try? JSONDecoder().decode([String].self, from: data) {
             serverCurveDays = days
+        }
+    }
+
+    /// Totaux par jour pour `days` : ceux de l'app (jour en cours et courbes
+    /// conservées) fusionnés avec ceux du collecteur déjà chargés.
+    func dayTotals(for days: [String]) -> [String: DayTotals] {
+        var result: [String: DayTotals] = [:]
+        for day in days {
+            let local = (day == todayCurves.day ? todayCurves : Self.loadDayCurves(day))
+                .map(DayTotals.init(curves:))
+            switch (local, serverTotals[day]) {
+            case let (local?, remote?): result[day] = local.merging(remote)
+            case let (local?, nil): result[day] = local
+            case let (nil, remote?): result[day] = remote
+            case (nil, nil): break
+            }
+        }
+        return result
+    }
+
+    /// Charge les totaux du collecteur pour `days`. Les jours passés ne
+    /// changent plus : seuls ceux qui manquent sont demandés, plus aujourd'hui.
+    /// Un collecteur ancien, sans `/totals`, est ignoré (données du Mac seules).
+    func loadServerTotals(for days: [String]) async {
+        let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !server.isEmpty, let first = days.first, let last = days.last else { return }
+        let today = todayCurves.day
+        guard first <= today else { return }
+        let end = min(last, today)
+        let missing = days.filter { $0 <= end && ($0 == today || serverTotals[$0] == nil) }
+        guard !missing.isEmpty,
+              let url = URL(string: "http://\(server)/totals?from=\(missing.first!)&to=\(missing.last!)"),
+              let (data, response) = try? await session.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let rows = try? JSONDecoder().decode([DayTotals].self, from: data) else { return }
+        for row in rows where days.contains(row.day) {
+            serverTotals[row.day] = row
         }
     }
 

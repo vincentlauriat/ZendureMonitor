@@ -25,7 +25,7 @@ struct HistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Picker("Vue", selection: $tab) {
-                    Text("Jour").tag(Tab.day)
+                    Text("Mesures").tag(Tab.day)
                     Text("Historique").tag(Tab.history)
                 }
                 .pickerStyle(.segmented)

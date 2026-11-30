@@ -88,6 +88,30 @@ class StorageTests(unittest.TestCase):
     def test_unknown_day_returns_none(self):
         self.assertIsNone(collector.curves(self.conn, "2026-01-01"))
 
+    def test_period_totals_carry_energies_and_coverage(self):
+        with_ct = collector.combine([device(solar=600, home=300, pack_out=100)], 50)
+        collector.record(self.conn, with_ct, datetime(2026, 11, 29, 10, 0), None)
+        collector.record(self.conn, with_ct, datetime(2026, 11, 29, 10, 1), 60)
+        collector.record(self.conn, with_ct, datetime(2026, 11, 29, 10, 7), 60)
+        no_ct = collector.combine([device(solar=10, home=20)], None)
+        collector.record(self.conn, no_ct, datetime(2026, 11, 30, 20, 0), None)
+        collector.record(self.conn, no_ct, datetime(2026, 11, 30, 20, 1), 60)
+        collector.record(self.conn, no_ct, datetime(2026, 12, 2, 8, 0), None)
+
+        rows = collector.period_totals(self.conn, "2026-11-29", "2026-11-30")
+        self.assertEqual([r["day"] for r in rows], ["2026-11-29", "2026-11-30"])
+        first, second = rows
+        self.assertEqual(set(first), {"day", *collector.TOTALS, "homeSlots", "gridSamples"})
+        self.assertAlmostEqual(first["solarWh"], 600 * 2 * 60 / 3600)
+        self.assertAlmostEqual(first["chargedWh"], 100 * 2 * 60 / 3600)
+        self.assertEqual(first["homeSlots"], 2)     # tranches 120 et 121
+        self.assertEqual(first["gridSamples"], 3)
+        self.assertEqual(second["gridSamples"], 0)  # pas de Smart CT : réseau inconnu
+        self.assertEqual(second["homeSlots"], 1)
+
+    def test_period_totals_empty_range(self):
+        self.assertEqual(collector.period_totals(self.conn, "2025-01-01", "2025-01-31"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

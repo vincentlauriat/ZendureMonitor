@@ -1269,6 +1269,57 @@
     },
     "Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional collector on an always-on machine — a Raspberry Pi on the local network, for example (see Scripts/collector): the history and the day curves stay complete even when this Mac is off." } } }
+    },
+    "Mesures" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measurements" } } }
+    },
+    "Semaine" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Week" } } }
+    },
+    "Mois" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Month" } } }
+    },
+    "Année" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Year" } } }
+    },
+    "Période" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Period" } } }
+    },
+    "Jour mesuré précédent" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Previous measured day" } } }
+    },
+    "Jour mesuré suivant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Next measured day" } } }
+    },
+    "Choisir une date" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose a date" } } }
+    },
+    "Date" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Date" } } }
+    },
+    "Période précédente" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Previous period" } } }
+    },
+    "Période suivante" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Next period" } } }
+    },
+    "%lld jours mesurés sur %lld" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld days measured out of %2$lld" } } }
+    },
+    "· dont %lld partiels" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "· %lld partial" } } }
+    },
+    "Jours mesurés sur moins de 90 % de la journée (Mac en veille, collecteur arrêté…)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Days measured over less than 90% of the day (Mac asleep, collector stopped…)" } } }
+    },
+    "Aucune mesure sur cette période : les totaux viennent de l'app et du collecteur 24/7." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No measurements in this period: totals come from the app and the 24/7 collector." } } }
+    },
+    "Soutirage de la maison, hors charge secteur du SolarFlow. Les jours sans Smart CT joignable n'ont pas de barre." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The home's grid draw, excluding the SolarFlow's AC charging. Days without a reachable Smart CT have no bar." } } }
+    },
+    "Aucune mesure du Smart CT sur cette période." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No Smart CT measurements in this period." } } }
     }
   },
   "version" : "1.0"

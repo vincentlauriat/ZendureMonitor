@@ -13,6 +13,14 @@ struct DayCurvesView: View {
     @AppStorage("sunLongitude") private var longitude: Double = 0
     /// Jour affiché (`yyyy-MM-dd`) — nil = aujourd'hui.
     @State private var selectedDay: String?
+    @AppStorage("measuresScale") private var scale: Scale = .day
+    /// Un jour de la période affichée en Semaine / Mois / Année.
+    @State private var periodAnchor = Date.now
+    @State private var showsDatePicker = false
+
+    enum Scale: String, CaseIterable {
+        case day, week, month, year
+    }
 
     private let batteryColor = Color.green
     private let socColor = Color.teal
@@ -26,6 +34,31 @@ struct DayCurvesView: View {
     private var isToday: Bool { day == today }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Picker("Période", selection: $scale) {
+                Text("Jour").tag(Scale.day)
+                Text("Semaine").tag(Scale.week)
+                Text("Mois").tag(Scale.month)
+                Text("Année").tag(Scale.year)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 340)
+            .frame(maxWidth: .infinity)
+
+            switch scale {
+            case .day: dayContent
+            case .week: PeriodTotalsView(kind: .week, anchor: $periodAnchor)
+            case .month: PeriodTotalsView(kind: .month, anchor: $periodAnchor)
+            case .year: PeriodTotalsView(kind: .year, anchor: $periodAnchor)
+            }
+        }
+        .task(id: "\(latitude),\(longitude)") {
+            weather.refresh(latitude: latitude, longitude: longitude)
+        }
+    }
+
+    private var dayContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             dayNavigator
             if let curves, !curves.home.isEmpty || !curves.battery.isEmpty {
@@ -54,9 +87,6 @@ struct DayCurvesView: View {
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .task(id: "\(latitude),\(longitude)") {
-            weather.refresh(latitude: latitude, longitude: longitude)
-        }
         .task(id: day) {
             await monitor.loadServerCurves(day: day)
         }
@@ -65,32 +95,62 @@ struct DayCurvesView: View {
     // MARK: - Navigation
 
     private var dayNavigator: some View {
+        // Voisins par comparaison, pas par position : un jour choisi au
+        // calendrier peut ne pas figurer dans la liste des jours mesurés.
         let days = monitor.dayCurvesDays
-        let index = days.firstIndex(of: day)
+        let previous = days.last { $0 < day }
+        let next = days.first { $0 > day && $0 <= today }
         return HStack {
             Button {
-                if let index, index > 0 { selectedDay = days[index - 1] }
+                if let previous { selectedDay = previous }
             } label: { Image(systemName: "chevron.left") }
-            .disabled(index.map { $0 == 0 } ?? true)
-            .help("Jour précédent")
+            .disabled(previous == nil)
+            .help("Jour mesuré précédent")
 
             Spacer()
-            Text(Self.title(for: day, isToday: isToday))
-                .font(.headline)
-                .monospacedDigit()
+            Button {
+                showsDatePicker.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Text(Self.title(for: day, isToday: isToday))
+                        .font(.headline)
+                        .monospacedDigit()
+                    Image(systemName: "calendar")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+            .help("Choisir une date")
+            .popover(isPresented: $showsDatePicker, arrowEdge: .bottom) {
+                datePicker(firstDay: days.first)
+            }
             Spacer()
 
             Button {
-                if let index, index + 1 < days.count {
-                    let next = days[index + 1]
-                    selectedDay = next == today ? nil : next
-                }
+                if let next { selectedDay = next == today ? nil : next }
             } label: { Image(systemName: "chevron.right") }
-            .disabled(index.map { $0 + 1 >= days.count } ?? true)
-            .help("Jour suivant")
+            .disabled(next == nil)
+            .help("Jour mesuré suivant")
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
+    }
+
+    private func datePicker(firstDay: String?) -> some View {
+        let now = Date.now
+        let first = firstDay.flatMap(Monitor.date(fromDayKey:)) ?? now
+        let selection = Binding<Date>(
+            get: { Monitor.date(fromDayKey: day) ?? now },
+            set: { date in
+                let key = Monitor.dayKey(date)
+                selectedDay = key == today ? nil : key
+                showsDatePicker = false
+            })
+        return DatePicker("Date", selection: selection, in: min(first, now)...now,
+                          displayedComponents: .date)
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            .padding(12)
     }
 
     // MARK: - Cartes

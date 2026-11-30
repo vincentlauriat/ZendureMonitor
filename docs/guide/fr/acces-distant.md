@@ -37,7 +37,7 @@ L'énergie du jour et l'historique sont normalement accumulés par l'application
 - **sur un Raspberry Pi** (nouveau en 2.4, recommandé) : `Scripts/collector/deploy-raspberry.sh <pi>` l'installe comme service systemd — copiez `zendure-collector.env.example` pour y mettre vos adresses et le port (par exemple 8897). Le Pi doit être sur le même réseau local que les batteries ; pour le lire à distance, ouvrez son port dans votre VPN (pour Tailscale, dans l'ACL) et utilisez son **nom MagicDNS** (`pi.votre-tailnet.ts.net:8897`) : macOS refuse le HTTP en clair vers une adresse Tailscale `100.x`, mais l'app l'autorise pour `*.ts.net`, dont le trafic est déjà chiffré par le tunnel ;
 - **sur un Mac toujours allumé** : le LaunchAgent `fr.lauriat.zendure-collector.plist` fait le même travail ;
 - dans **Réglages → Distant**, renseignez **Serveur d'historique 24/7** au format `hôte:port` (par exemple `raspberrypi.local:8897`) ;
-- l'application affiche alors l'historique du collecteur (badge vert « collecteur 24/7 » sur la carte Historique du tableau de bord), garde le meilleur des deux comptages pour chaque jour, et comble les trous des courbes de l'onglet **Jour** de la fenêtre Historique avec les mesures du collecteur.
+- l'application affiche alors l'historique du collecteur (badge vert « collecteur 24/7 » sur la carte Historique du tableau de bord), garde le meilleur des deux comptages pour chaque jour, et comble les trous des courbes de l'onglet **Mesures** de la fenêtre Historique avec les mesures du collecteur, dont il fournit aussi les totaux Semaine / Mois / Année.
 
 ## Et si le VPN tombe ?
 
