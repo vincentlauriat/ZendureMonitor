@@ -106,7 +106,7 @@ final class Monitor: ObservableObject {
     /// Appareils du compte cloud (deviceList) — tous agrégés.
     @Published var cloudDevices: [ZendureDevice] = []
     /// Dernier état cloud fusionné de chaque appareil (clé = deviceKey).
-    private var cloudStates: [String: CloudDeviceState] = [:]
+    var cloudStates: [String: CloudDeviceState] = [:]
     private var cloudService: CloudService?
     /// Au-delà de cet âge, l'instantané cloud est considéré périmé (le poll
     /// getAll tourne à 60 s : 3 cycles manqués = vraie coupure).
@@ -638,7 +638,7 @@ final class Monitor: ObservableObject {
     /// session cloud est en erreur ou sans appareil, pour que la chaîne
     /// d'erreur existante (lastError, watchdog, isStale) s'applique à
     /// l'identique ; un appareil sans données ou périmé porte son erreur.
-    private func cloudReadings() throws -> [DeviceReading] {
+    func cloudReadings() throws -> [DeviceReading] {
         if case .failed(let message) = cloudPhase {
             throw ZendureError.cloudUnavailable(message)
         }
@@ -885,7 +885,7 @@ final class Monitor: ObservableObject {
 
     /// Refreshes daily history + today's energy from the optional collector,
     /// at most once a minute. Silently falls back to local data when absent.
-    private func refreshHistoryFromServer() async {
+    func refreshHistoryFromServer() async {
         let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !server.isEmpty else {
             historyFromServer = false
