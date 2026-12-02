@@ -211,18 +211,21 @@ final class Monitor: ObservableObject {
         didSet {
             UserDefaults.standard.set(notifyFullBattery, forKey: "notifyFullBattery")
             if notifyFullBattery { Self.requestNotificationAuthorization() }
+            refreshNotificationsStatus()
         }
     }
     @Published var notifyGridDraw: Bool {
         didSet {
             UserDefaults.standard.set(notifyGridDraw, forKey: "notifyGridDraw")
             if notifyGridDraw { Self.requestNotificationAuthorization() }
+            refreshNotificationsStatus()
         }
     }
     @Published var notifyDailyRecord: Bool {
         didSet {
             UserDefaults.standard.set(notifyDailyRecord, forKey: "notifyDailyRecord")
             if notifyDailyRecord { Self.requestNotificationAuthorization() }
+            refreshNotificationsStatus()
         }
     }
     /// Alertes de panne (activées par défaut — incident du 2026-08-07 : le
@@ -231,6 +234,7 @@ final class Monitor: ObservableObject {
         didSet {
             UserDefaults.standard.set(notifyUnreachable, forKey: "notifyUnreachable")
             if notifyUnreachable { Self.requestNotificationAuthorization() }
+            refreshNotificationsStatus()
         }
     }
     /// Minutes de silence réseau tolérées avant l'alerte « injoignable ».
@@ -244,6 +248,7 @@ final class Monitor: ObservableObject {
         didSet {
             UserDefaults.standard.set(notifyNoProduction, forKey: "notifyNoProduction")
             if notifyNoProduction { Self.requestNotificationAuthorization() }
+            refreshNotificationsStatus()
         }
     }
     /// Vrai quand l'appareil est injoignable au-delà du seuil — la barre de
@@ -347,7 +352,7 @@ final class Monitor: ObservableObject {
         pruneAuxKeys()
 
         watchdog.unreachableAfter = unreachableMinutes * 60
-        if lowSocAlertEnabled { Self.requestNotificationAuthorization() }
+        if anyAlertEnabled { Self.requestNotificationAuthorization() }
         appearance.apply()
         reloadDailyEnergy()
         applyConnectionMode()
@@ -379,11 +384,17 @@ final class Monitor: ObservableObject {
         }
     }
 
-    /// Vérification au démarrage (et au changement du réglage d'alerte) pour
+    /// Au moins une alerte activée : sans autorisation, elle ne s'afficherait pas.
+    var anyAlertEnabled: Bool {
+        lowSocAlertEnabled || notifyFullBattery || notifyGridDraw || notifyDailyRecord
+            || notifyUnreachable || notifyNoProduction
+    }
+
+    /// Vérification au démarrage (et au changement d'un réglage d'alerte) pour
     /// signaler en amont une autorisation manquante plutôt que d'échouer en
     /// silence au moment d'envoyer la notification.
     func refreshNotificationsStatus() {
-        guard lowSocAlertEnabled else {
+        guard anyAlertEnabled else {
             notificationsDenied = false
             return
         }
@@ -924,7 +935,7 @@ final class Monitor: ObservableObject {
         } ?? state.outputHomePower
         let homePeakBefore = accumulator.homePeakW
         if todayCurves.day != day {
-            Self.saveDayCurves(todayCurves)
+            persistTodayCurves()
             todayCurves = DayCurves(day: day)
         }
         todayCurves.ingest(DayCurves.Sample(
@@ -969,7 +980,7 @@ final class Monitor: ObservableObject {
             lastCurveSave = date
             UserDefaults.standard.set(todayCurve, forKey: "solarCurve-\(day)")
             UserDefaults.standard.set(todayHomeCurve, forKey: "homeCurve-\(day)")
-            Self.saveDayCurves(todayCurves)
+            persistTodayCurves()
         }
 
         // Keep today's bar in the history card live.
@@ -1116,7 +1127,7 @@ final class Monitor: ObservableObject {
     /// aujourd'hui, persistées sinon), fusionnées avec celles du collecteur
     /// 24/7 quand il en a — nil si personne n'a rien enregistré ce jour-là.
     func dayCurves(for day: String) -> DayCurves? {
-        let local = day == todayCurves.day ? todayCurves : Self.loadDayCurves(day)
+        let local = day == todayCurves.day ? todayCurves : storedCurves(day)
         switch (local, serverCurves[day]) {
         case let (local?, remote?): return local.merging(remote)
         case let (local?, nil): return local
@@ -1127,10 +1138,30 @@ final class Monitor: ObservableObject {
 
     /// Jours disposant de courbes (app ou collecteur), du plus ancien au plus récent.
     var dayCurvesDays: [String] {
-        let stored = UserDefaults.standard.dictionaryRepresentation().keys
+        Array(storedCurveDays.union(serverCurveDays).union([todayCurves.day])).sorted()
+    }
+
+    /// Jours dont les courbes sont enregistrées, et courbes des jours passés
+    /// déjà décodées (un jour passé ne change plus) : l'Historique est
+    /// redessiné à chaque relevé, il ne doit pas relire UserDefaults (ni
+    /// parcourir toutes ses clés) à chaque fois.
+    private lazy var storedCurveDays: Set<String> = Set(
+        UserDefaults.standard.dictionaryRepresentation().keys
             .filter { $0.hasPrefix("dayCurves-") }
-            .map { String($0.dropFirst("dayCurves-".count)) }
-        return Array(Set(stored + serverCurveDays + [todayCurves.day])).sorted()
+            .map { String($0.dropFirst("dayCurves-".count)) })
+    private var pastCurvesCache: [String: DayCurves?] = [:]
+
+    private func storedCurves(_ day: String) -> DayCurves? {
+        if let cached = pastCurvesCache[day] { return cached }
+        let curves = storedCurveDays.contains(day) ? Self.loadDayCurves(day) : nil
+        pastCurvesCache[day] = .some(curves)
+        return curves
+    }
+
+    private func persistTodayCurves() {
+        Self.saveDayCurves(todayCurves)
+        storedCurveDays.insert(todayCurves.day)
+        pastCurvesCache[todayCurves.day] = nil
     }
 
     /// Charge les courbes d'un jour depuis le collecteur (s'il est configuré).
@@ -1160,7 +1191,7 @@ final class Monitor: ObservableObject {
     func dayTotals(for days: [String]) -> [String: DayTotals] {
         var result: [String: DayTotals] = [:]
         for day in days {
-            let local = (day == todayCurves.day ? todayCurves : Self.loadDayCurves(day))
+            let local = (day == todayCurves.day ? todayCurves : storedCurves(day))
                 .map(DayTotals.init(curves:))
             switch (local, serverTotals[day]) {
             case let (local?, remote?): result[day] = local.merging(remote)
@@ -1204,6 +1235,10 @@ final class Monitor: ObservableObject {
             let day = String(key.split(separator: "-", maxSplits: 1)[1])
             if !keep.contains(day), day != energyDay {
                 defaults.removeObject(forKey: key)
+                if key.hasPrefix("dayCurves-") {
+                    storedCurveDays.remove(day)
+                    pastCurvesCache[day] = nil
+                }
             }
         }
     }

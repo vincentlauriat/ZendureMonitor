@@ -87,13 +87,13 @@ struct PermissionsSection: View {
         case .authorized, .provisional:
             row(ok: true, name: "Notifications", detail: String(localized: "Autorisées"))
         case .denied:
-            row(ok: !monitor.lowSocAlertEnabled ? nil : false, name: "Notifications",
-                detail: monitor.lowSocAlertEnabled
-                    ? String(localized: "Refusées — l'alerte batterie faible ne s'affichera pas")
-                    : String(localized: "Refusées (alerte batterie désactivée)"),
-                pane: monitor.lowSocAlertEnabled ? "x-apple.systempreferences:com.apple.preference.notifications" : nil)
+            row(ok: !monitor.anyAlertEnabled ? nil : false, name: "Notifications",
+                detail: monitor.anyAlertEnabled
+                    ? String(localized: "Refusées — les alertes activées ne s'afficheront pas")
+                    : String(localized: "Refusées (aucune alerte activée)"),
+                pane: monitor.anyAlertEnabled ? "x-apple.systempreferences:com.apple.preference.notifications" : nil)
         default:
-            row(ok: nil, name: "Notifications", detail: String(localized: "Demandées à l'activation de l'alerte batterie"))
+            row(ok: nil, name: "Notifications", detail: String(localized: "Demandées à l'activation d'une alerte"))
         }
     }
 

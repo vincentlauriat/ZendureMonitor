@@ -104,18 +104,18 @@ struct PeriodTotalsView: View {
         MetricCard(title: "Batterie", systemImage: "battery.75percent") {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    total("Déchargé", summary.dischargedWh)
+                    total("Chargé", summary.chargedWh)
                     Spacer()
-                    total("Chargé", summary.chargedWh, alignment: .trailing)
+                    total("Déchargé", summary.dischargedWh, alignment: .trailing)
                 }
                 PeriodBarChart(kind: kind, bars: bars, series: [
-                    .init(name: "discharged", color: dischargeColor) { $0.dischargedWh },
-                    .init(name: "charged", color: chargeColor) { $0.chargedWh.map { -$0 } },
+                    .init(name: "charged", color: chargeColor) { $0.chargedWh },
+                    .init(name: "discharged", color: dischargeColor) { $0.dischargedWh.map { -$0 } },
                 ])
                 HStack {
-                    Text("↑ décharge").font(.caption2).foregroundStyle(.secondary)
+                    Text("↑ charge").font(.caption2).foregroundStyle(.secondary)
                     Spacer()
-                    Text("↓ charge").font(.caption2).foregroundStyle(.secondary)
+                    Text("↓ décharge").font(.caption2).foregroundStyle(.secondary)
                 }
             }
         }

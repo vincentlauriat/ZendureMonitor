@@ -176,7 +176,7 @@ struct SunRoadView: View {
                 .help("Masquer le bandeau d'informations sur la scène")
             }
             if pickingHouse {
-                Label("Clique sur ta maison dans la scène — son emprise devient le centre exact.",
+                Label("Cliquez sur votre maison dans la scène — son emprise devient le centre exact.",
                       systemImage: "scope")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.orange)
@@ -348,7 +348,7 @@ struct SunRoadView: View {
                 .foregroundStyle(.secondary)
             Text("SunRoad a besoin de la position de la maison")
                 .font(.headline)
-            Text("Renseigne la latitude et la longitude dans Réglages → Soleil — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Tu pourras ensuite cliquer sur ta maison dans la scène pour affiner le centre exact.")
+            Text("Renseignez la latitude et la longitude dans Réglages → Soleil — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

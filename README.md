@@ -71,9 +71,9 @@ The same moment and the same numbers, read as a Sankey — the grid (1.19 kW) fe
 
 ![Dashboard, Sankey reading](docs/dashboard-sankey.png)
 
-**Sun window** — an animated sky dome (the sun's real path, the solstice arcs, today's production and where each panel array is aimed), a solar compass, a per-array breakdown with **azimuth and tilt sliders** that re-aim an array live, local ephemerides (NOAA algorithm, nothing leaves the Mac), the clear-sky theoretical output and the local weather (Open-Meteo) with a cloud-adjusted forecast — everything on one screen:
+**SunRoad** — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene, with a ±48 h timeline, real shadows, the day's sun arc and your panel arrays; its sidebar holds a per-array breakdown with **azimuth and tilt sliders** that re-aim an array live, local ephemerides (NOAA algorithm, nothing leaves the Mac), the clear-sky theoretical output and the local weather (Open-Meteo) with a cloud-adjusted forecast. (SunRoad replaced the 1.x Sun window and its sky dome in 2.0.)
 
-![Sun window](docs/sun.png)
+![SunRoad](docs/sunroad.png)
 
 ## Supported hardware
 
@@ -84,7 +84,7 @@ Tested on a **SolarFlow 2400 Pro**. Any Zendure device that ships the local zenS
 1. Download the latest `ZendureMonitor-x.y.z.dmg` from [Releases](https://github.com/vincentlauriat/ZendureMonitor/releases) (signed & notarized).
 2. Drag **ZendureMonitor.app** to `/Applications` and launch it.
 3. Accept the **local network** permission prompt (required to reach the battery).
-4. Click the ☀️ icon → *Réglages…* → *Rechercher sur le réseau* (or type the device IP) → *Tester la connexion*.
+4. Click the ☀️ icon → *Réglages…* → *Rechercher sur le réseau* (or type the device IP) → *Tester*.
 
 Updates are delivered in-app via [Sparkle](https://sparkle-project.org).
 
@@ -133,7 +133,7 @@ which returns everything in one JSON document:
 
 Field reference: [zenSDK `en_properties.md`](https://github.com/Zendure/zenSDK/blob/main/docs/en_properties.md). The parser (`Sources/DeviceState.swift`) is deliberately tolerant: it accepts the payload with or without the `properties` nesting (older firmwares return it flat) and numbers as Int, Double or String.
 
-Writing is possible too (`POST /properties/write` with `{"sn": …, "properties": {"acMode": 2}}`) but this app is strictly **read-only**.
+Writing uses `POST /properties/write` with `{"sn": …, "properties": {"acMode": 2}}`. The app only writes from the **Control** settings tab (local mode only; the cloud mode is read-only), one property at a time, after an explicit *Apply*, with a confirmation for the risky values (a reserve above the current level makes the firmware charge from the grid at up to ≈2.4 kW per unit; enabling surplus feed-in; a 0 W output limit). Everything else is read-only.
 
 ### 2. The optional Cloud mode (1.10)
 
@@ -163,7 +163,8 @@ Pure Swift / SwiftUI, no third-party dependency besides Sparkle. Generated with 
 ```
 Sources/
   ZendureMonitorApp.swift   @main — MenuBarExtra (LSUIElement agent app), Settings scene,
-                            dashboard & Sun windows, shared Dock activation policy
+                            dashboard, History and SunRoad windows, shared Dock activation
+                            policy; starts the Sparkle updater at launch
   Components/               reusable card/gauge/sparkline views (Swift Charts), the energy-flow
                             diagram and the Sun card — shared design language with MacInside
   Monitor.swift             @MainActor ObservableObject: async polling loop (2–60 s, URLSession,
@@ -177,8 +178,11 @@ Sources/
   Discovery.swift           Bonjour browser (_zendure._tcp + _http._tcp) resolving hostnames
   MenuView.swift            dropdown panel (header with icon actions, cards, period selector)
   DashboardView.swift       dashboard window (flow diagram + full indicator cards)
-  SunView.swift             Sun window (sky dome, solar compass, per-array orientation with
-                            live azimuth/tilt sliders, ephemerides, twilights, yield, weather)
+  SunRoad/                  SunRoad window: SceneKit scene (OSM buildings/roads, sun arc,
+                            panels, shadows), HUD, timeline, sidebar (arrays with live
+                            azimuth/tilt sliders, ephemerides, twilights, yield, weather)
+  HistoryView.swift         History window: Measurements (DayCurvesView, PeriodTotalsView)
+                            and the Zendure-account history (HistoryService)
   SettingsView.swift        tabs: device (local/cloud source), display, sun, notifications,
                             control, network (Smart CT, fallback host, collector), general
   LocationFetcher.swift     one-shot CoreLocation fix to prefill the sun position

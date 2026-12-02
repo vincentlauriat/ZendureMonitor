@@ -14,17 +14,17 @@ Open it with the **purple clock** in the panel header.
 
 ‹ › move to the previous or next measured day; click the date (calendar icon) to open a **calendar** and jump straight to a day. One card per curve, averaged over 5-minute slots:
 
-- **Battery** — discharge above zero, charge below, with the day's *Discharged* and *Charged* totals;
+- **Battery** — charge above zero, discharge below, with the day's *Charged* and *Discharged* totals;
 - **Battery level** — 0–100 %, with the day's minimum and maximum;
 - **Consumption** — the home's total draw, with the change from the previous day;
 - **Grid** — what the home draws from the grid (Smart CT required; the SolarFlow's own AC charging is not counted);
-- **Solar forecast** (today only) — measured production up to *Now*, then the forecast as a dotted line, and the kWh expected over the next 24 h. The forecast is the clear-sky output of your panel arrays (SunRoad settings) attenuated by the hourly cloud cover from Open-Meteo: keep the arrays up to date, it is only as good as they are.
+- **Solar forecast** (today only) — the forecast as a dotted line over the last 12 h and the next 24 h, with the measured production drawn on top of it up to *Now* so the two can be compared, and the kWh expected over the next 24 h. The forecast is the clear-sky output of your panel arrays (SunRoad settings) attenuated by the hourly cloud cover from Open-Meteo: keep the arrays up to date, it is only as good as they are.
 
 These curves are **recorded by the app itself**: they fill in while it runs (the last 15 days are kept on the Mac). With a [24/7 collector](remote-access.md) (a Raspberry Pi, for example), its measurements fill the gaps and its days — up to 400 — join the calendar. When nothing was measuring, the curve simply stops — a break, never a fake zero.
 
 ### Week, Month, Year
 
-*Coming in 2.5.* One bar per day (per month over a year), with the period's total on top: **Battery** (discharged above, charged below), **Consumption**, **Grid** (Smart CT) and **Solar production**. ‹ › move between periods; weeks run Monday to Sunday.
+*Since 2.5.* One bar per day (per month over a year), with the period's total on top: **Battery** (charged above, discharged below), **Consumption**, **Grid** (Smart CT) and **Solar production**. ‹ › move between periods; weeks run Monday to Sunday.
 
 - A day without measurements has **no bar**: it is never counted as zero.
 - The line "*N* days measured out of *M* · *P* partial" tells you what the totals are worth: a **partial** day was measured over less than 90% of the day (Mac asleep, collector stopped…).

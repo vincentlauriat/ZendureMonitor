@@ -74,6 +74,15 @@ struct MenuBarLabel: View {
     @ObservedObject var monitor: Monitor
 
     var body: some View {
+        content
+            // Une seule phrase pour VoiceOver : la couleur de l'icône et les
+            // abréviations (⌂, W) ne se lisent pas.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenSummary)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if monitor.offlineAlert {
             // Appareil injoignable au-delà du seuil : état d'alerte franc,
             // plus visible que le simple grisage du panneau.
@@ -98,6 +107,28 @@ struct MenuBarLabel: View {
             let image = Image(systemName: "sun.max.trianglebadge.exclamationmark")
             Text("\(image) — W")
         }
+    }
+
+    /// Résumé lu par VoiceOver : toutes les valeurs connues, quel que soit
+    /// ce que la barre affiche, et l'origine de l'électricité de la maison.
+    private var spokenSummary: String {
+        if monitor.offlineAlert {
+            return String(localized: "Zendure Monitor : installation hors ligne")
+        }
+        guard let state = monitor.state else {
+            return String(localized: "Zendure Monitor : pas encore de données")
+        }
+        var parts = [String(localized: "solaire \(Format.watts(state.solarInputPower))")]
+        if let soc = state.electricLevel {
+            parts.append(String(localized: "batterie \(Int(soc)) %"))
+        }
+        parts.append(String(localized: "maison \(Format.watts(state.outputHomePower))"))
+        if let ct = monitor.ctReport {
+            parts.append(EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
+                         ? String(localized: "la maison tire du réseau")
+                         : String(localized: "la maison vit sur son solaire et sa batterie"))
+        }
+        return String(localized: "Zendure Monitor : \(parts.joined(separator: ", "))")
     }
 
     /// Couleur de l'icône selon l'origine de l'électricité de la maison —
