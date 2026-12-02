@@ -1186,11 +1186,11 @@
     "Chargé" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Charged" } } }
     },
-    "↑ décharge" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "↑ discharge" } } }
+    "↑ charge" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "↑ charge" } } }
     },
-    "↓ charge" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "↓ charge" } } }
+    "↓ décharge" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "↓ discharge" } } }
     },
     "Niveau de batterie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery level" } } }

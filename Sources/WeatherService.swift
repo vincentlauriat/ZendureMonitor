@@ -53,6 +53,9 @@ final class WeatherService: ObservableObject {
             // Horodatage Unix : pas d'ambiguïté de fuseau sur les heures.
             .init(name: "timeformat", value: "unixtime"),
             .init(name: "forecast_days", value: "2"),
+            // La veille aussi : la prévision du graphe « Mesures » couvre les
+            // 12 dernières heures, superposée à la production réelle.
+            .init(name: "past_days", value: "1"),
             .init(name: "timezone", value: "auto"),
         ]
         struct Response: Decodable {
@@ -79,7 +82,8 @@ final class WeatherService: ObservableObject {
             temperature: decoded.current.temperature_2m,
             cloudCover: decoded.current.cloud_cover,
             weatherCode: decoded.current.weather_code,
-            sunshineForecastSec: decoded.daily?.sunshine_duration.first ?? nil,
+            // Avec past_days=1, l'indice 0 est la veille : aujourd'hui est le 1.
+            sunshineForecastSec: decoded.daily?.sunshine_duration.dropFirst().first ?? nil,
             hourlyCloud: decoded.hourly.map { hourly in
                 zip(hourly.time, hourly.cloud_cover).compactMap { time, cover in
                     cover.map { SolarForecast.CloudCover(hourStart: Date(timeIntervalSince1970: time),

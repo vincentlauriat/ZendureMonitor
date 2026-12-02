@@ -159,16 +159,17 @@ struct DayCurvesView: View {
         MetricCard(title: "Batterie", systemImage: "battery.75percent") {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    total("Déchargé", Format.kilowattHours(curves.dischargedWh))
+                    total("Chargé", Format.kilowattHours(curves.chargedWh))
                     Spacer()
-                    total("Chargé", Format.kilowattHours(curves.chargedWh), alignment: .trailing)
+                    total("Déchargé", Format.kilowattHours(curves.dischargedWh), alignment: .trailing)
                 }
-                DayCurveChart(day: day, runs: Self.runs(curves.battery.means, scale: 1 / 1000),
+                // Stockée décharge > 0 ; affichée charge en haut, décharge en bas.
+                DayCurveChart(day: day, runs: Self.runs(curves.battery.means, scale: -1 / 1000),
                               color: batteryColor, unit: "kW", signedAxis: true)
                 HStack {
-                    Text("↑ décharge").font(.caption2).foregroundStyle(.secondary)
+                    Text("↑ charge").font(.caption2).foregroundStyle(.secondary)
                     Spacer()
-                    Text("↓ charge").font(.caption2).foregroundStyle(.secondary)
+                    Text("↓ décharge").font(.caption2).foregroundStyle(.secondary)
                 }
             }
         }
@@ -243,10 +244,17 @@ struct DayCurvesView: View {
     private var forecastCard: some View {
         let arrays = PanelArrayStore.load()
         let now = Date.now
-        let forecast = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
-                                           from: Self.quarterFloor(now), hours: 24,
-                                           cloudCover: weather.weather?.hourlyCloud ?? [])
         let start = now.addingTimeInterval(-12 * 3600)
+        // Prévision sur toute la fenêtre (12 h passées + 24 h à venir) : la
+        // production réelle se superpose à sa partie passée.
+        // Deux moitiés distinctes : une météo sans les heures passées (cache
+        // d'une version antérieure) n'efface pas la prévision à venir.
+        let cloud = weather.weather?.hourlyCloud ?? []
+        let upcoming = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
+                                           from: Self.quarterFloor(now), hours: 24, cloudCover: cloud)
+        let past = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
+                                       from: Self.quarterFloor(start), hours: 12, cloudCover: cloud)
+        let forecast = past + upcoming
         let measured = Self.measuredSolar(monitor.todayCurves, since: start)
         return MetricCard(title: "Prévision solaire", systemImage: "sun.max.fill") {
             VStack(alignment: .leading, spacing: 10) {
@@ -270,7 +278,7 @@ struct DayCurvesView: View {
                     }
                 } else {
                     total("Production attendue dans les prochaines 24 h",
-                          Format.kilowattHours(SolarForecast.energyWh(forecast)))
+                          Format.kilowattHours(SolarForecast.energyWh(upcoming)))
                     ForecastChart(measured: measured, forecast: forecast, now: now,
                                   domain: start...now.addingTimeInterval(24 * 3600),
                                   color: solarColor)
@@ -456,8 +464,8 @@ private struct OptionalYDomain: ViewModifier {
     }
 }
 
-/// Prévision 24 h : production mesurée en trait plein jusqu'à « maintenant »,
-/// prévision en pointillés ensuite.
+/// Prévision en pointillés sur toute la fenêtre, production mesurée en trait
+/// plein superposée jusqu'à « maintenant » : l'écart se lit directement.
 private struct ForecastChart: View {
     let measured: [SolarForecast.Point]
     let forecast: [SolarForecast.Point]
