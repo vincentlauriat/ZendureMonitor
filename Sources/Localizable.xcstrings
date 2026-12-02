@@ -1710,6 +1710,24 @@
     },
     "Hors ligne — dernières données à %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Offline — last data at %@" } } }
+    },
+    "Produit aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Produced today" } } }
+    },
+    "Encore attendu aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Still expected today" } } }
+    },
+    "Prévu demain" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected tomorrow" } } }
+    },
+    "mesuré %@ · prévu %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "measured %@ · forecast %@" } } }
+    },
+    "prévu %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "forecast %@" } } }
+    },
+    "%@ · %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ · %@" } } }
     }
   },
   "version" : "1.0"
