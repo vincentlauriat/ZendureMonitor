@@ -12,6 +12,8 @@ A tiny macOS menu bar app that shows the **live solar production of a Zendure So
 
 Click the icon for the details: battery state of charge, charge/discharge power, per-pack SOC/temperature, output to home, grid input, per-MPPT PV input, and today's solar energy.
 
+New in 2.5.1: **automatic update checks now really run** — until now they only started after you had clicked *Check for updates…* once in the session. If you are on 2.5.0, check manually one last time.
+
 New in 2.5: the History window's **Measurements** tab adds **Week / Month / Year** totals (battery, consumption, grid, solar — with the number of days actually measured) and a calendar to jump to any day.
 
 New in 2.4: a **Day** tab in the History window draws the day's curves — battery power, battery level, consumption, grid draw and a 24 h solar forecast — and a **Raspberry Pi collector** (`Scripts/collector/`, systemd) keeps those curves even while the Mac sleeps.
@@ -261,6 +263,7 @@ open build/Build/Products/Debug/ZendureMonitor.app
 - [x] v2.3.2 — menu bar icon tinted by grid status (green self-consumption, orange grid draw, Smart CT)
 - [x] v2.4.0 — **day curves** in the History window (battery power, battery level, consumption, grid draw, 24 h solar forecast), **Raspberry Pi collector** (multi-device + Smart CT, day curves, systemd deploy script), ATS exception for `*.ts.net`
 - [x] v2.5.0 — Measurements tab: date picker, Week / Month / Year totals (app + collector `/totals`, coverage shown)
+- [x] v2.5.1 — automatic update checks start at launch (they previously waited for a first manual check)
 - [ ] Next — **full UX overhaul**, SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
 - [ ] v2.5 — off-peak/peak-hours optimizer (local scheduler via `POST /properties/write`)
 
