@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Panneau latéral de la fenêtre SunRoad — hérite des cartes de l'ancienne
 /// fenêtre Soleil (fusion Phase E) : la scène 3D remplace le dôme céleste et

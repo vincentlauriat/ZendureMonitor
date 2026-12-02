@@ -7,27 +7,27 @@ import Foundation
 /// Née de l'incident du 2026-08-07 : SolarFlow en défaut (batterie pleine,
 /// injection coupée) puis hors réseau — l'app affichait « Hors ligne » en
 /// silence et aucune alerte n'existait pour ce cas.
-struct OutageWatchdog {
-    enum Event: Equatable {
+public struct OutageWatchdog {
+    public enum Event: Equatable {
         case unreachable(since: Date)
         case productionAnomaly(since: Date)
     }
 
     /// Silence réseau toléré avant l'alerte « injoignable » (s).
-    var unreachableAfter: TimeInterval
+    public var unreachableAfter: TimeInterval
     /// Durée de production nulle en plein jour avant l'alerte « anomalie » (s).
-    var anomalyAfter: TimeInterval
+    public var anomalyAfter: TimeInterval
     /// Élévation solaire (°) au-dessus de laquelle produire est attendu.
-    var minElevation: Double
+    public var minElevation: Double
     /// Puissance (W) sous laquelle production et injection comptent pour nulles.
-    var idleWatts: Double
+    public var idleWatts: Double
 
-    private(set) var lastContact: Date
-    private(set) var unreachableNotified = false
-    private(set) var anomalyStart: Date?
-    private(set) var anomalyNotified = false
+    public private(set) var lastContact: Date
+    public private(set) var unreachableNotified = false
+    public private(set) var anomalyStart: Date?
+    public private(set) var anomalyNotified = false
 
-    init(unreachableAfter: TimeInterval = 600,
+    public init(unreachableAfter: TimeInterval = 600,
          anomalyAfter: TimeInterval = 1800,
          minElevation: Double = 20,
          idleWatts: Double = 10,
@@ -41,13 +41,13 @@ struct OutageWatchdog {
 
     /// Vrai dès que le silence réseau dépasse le seuil (état ⚠️ de la barre
     /// de menu) — indépendant du fait que la notification soit déjà partie.
-    func isOffline(at date: Date) -> Bool {
+    public func isOffline(at date: Date) -> Bool {
         date.timeIntervalSince(lastContact) >= unreachableAfter
     }
 
     /// À appeler sur chaque poll en échec. Retourne l'évènement à notifier
     /// (une seule fois par épisode de coupure).
-    mutating func pollFailed(at date: Date) -> Event? {
+    public mutating func pollFailed(at date: Date) -> Event? {
         guard isOffline(at: date), !unreachableNotified else { return nil }
         unreachableNotified = true
         return .unreachable(since: lastContact)
@@ -56,7 +56,7 @@ struct OutageWatchdog {
     /// À appeler sur chaque poll réussi. `elevation` : élévation solaire
     /// actuelle en degrés (passer une valeur négative pour désactiver la
     /// détection d'anomalie, ex. position non configurée).
-    mutating func deviceResponded(solarW: Double, homeW: Double,
+    public mutating func deviceResponded(solarW: Double, homeW: Double,
                                   elevation: Double, at date: Date) -> Event? {
         lastContact = date
         unreachableNotified = false

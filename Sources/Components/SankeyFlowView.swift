@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Représentation en diagramme de Sankey des mêmes flux qu'`EnergyFlowView` :
 /// la LARGEUR de chaque ruban est proportionnelle à la puissance, ce qui rend

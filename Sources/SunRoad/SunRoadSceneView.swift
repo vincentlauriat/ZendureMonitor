@@ -1,5 +1,6 @@
 import SceneKit
 import SwiftUI
+import ZendureCore
 
 /// Ce que la scène SunRoad affiche — piloté par les checkboxes du HUD.
 struct SunRoadVisibility: Equatable {

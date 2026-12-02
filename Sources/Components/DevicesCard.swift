@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Détail par SolarFlow quand l'installation en compte plusieurs : le reste
 /// de l'interface montre leur somme (DeviceState.combine), cette carte montre

@@ -1,6 +1,7 @@
 import Foundation
 import UserNotifications
 import WidgetKit
+import ZendureCore
 
 // Points d'injection de Monitor : en production, chaque protocole est servi
 // par l'implémentation système ci-dessous (comportement inchangé) ; les tests

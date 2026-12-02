@@ -1,4 +1,5 @@
 import XCTest
+import ZendureCore
 
 final class DayCurvesTests: XCTestCase {
 

@@ -8,6 +8,9 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     from: 2.9.1
+  # Logique pure partagée (app, widget, tests) : paquet Swift local.
+  ZendureCore:
+    path: Packages/ZendureCore
 settings:
   base:
     MARKETING_VERSION: "2.5.2"
@@ -22,6 +25,7 @@ targets:
       - Assets.xcassets
     dependencies:
       - package: Sparkle
+      - package: ZendureCore
       - target: ZendureWidget
         embed: true
     info:
@@ -85,21 +89,12 @@ targets:
       - path: Sources/SunRoad/SunRoadGeometry.swift
       - path: Sources/SunRoad/GeoProjection.swift
       - path: Sources/SunRoad/OverpassService.swift
-      - path: Sources/Shared/SunCalc.swift
-      - path: Sources/Shared/SolarGeometry.swift
-      - path: Sources/Shared/Format.swift
-      - path: Sources/Shared/EnergyMath.swift
-      - path: Sources/Shared/DailyAccumulator.swift
-      - path: Sources/Shared/DayCurves.swift
-      - path: Sources/Shared/PeriodTotals.swift
-      - path: Sources/Shared/SolarForecast.swift
-      - path: Sources/Shared/OutageWatchdog.swift
-      - path: Sources/Shared/BatteryAlerts.swift
       - path: Sources/Monitor.swift
       - path: Sources/MonitorDependencies.swift
       - path: Sources/Cloud/CloudService.swift
       - path: Sources/Cloud/KeychainHelper.swift
-      - path: Sources/Shared/WidgetSnapshot.swift
+    dependencies:
+      - package: ZendureCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitorTests
@@ -115,11 +110,12 @@ targets:
     platform: macOS
     deploymentTarget: "14.0"
     sources:
-      - path: Sources/Shared
       - path: Sources/Localizable.xcstrings
       - path: ZendureWidget
         excludes:
           - "**/*.entitlements"
+    dependencies:
+      - package: ZendureCore
     info:
       path: ZendureWidget/Info.plist
       properties:

@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import ZendureCore
 
 /// Panneau principal, style MacInside : cartes MetricCard avec jauge circulaire
 /// pour la batterie et sparklines pour les tendances.

@@ -4,20 +4,20 @@ import Foundation
 /// intégration W→Wh avec pas borné, bascule de jour, courbe 5 min et pic.
 /// L'appelant fournit `dayKey` et `minuteOfDay` (fuseau local) pour garder la
 /// struct indépendante de Calendar/DateFormatter.
-struct DailyAccumulator: Equatable {
-    private(set) var day: String
-    private(set) var solarWh: Double
-    private(set) var storedWh: Double
-    private(set) var gridWh: Double
-    private(set) var curve: [Double]      // max par tranche de 5 min
-    private(set) var peakW: Double
+public struct DailyAccumulator: Equatable {
+    public private(set) var day: String
+    public private(set) var solarWh: Double
+    public private(set) var storedWh: Double
+    public private(set) var gridWh: Double
+    public private(set) var curve: [Double]      // max par tranche de 5 min
+    public private(set) var peakW: Double
     /// Consommation maison (W) : même granularité 5 min que `curve` — alimente
     /// le ruban de consommation de SunRoad.
-    private(set) var homeCurve: [Double]
-    private(set) var homePeakW: Double
-    private(set) var lastSampleAt: Date?
+    public private(set) var homeCurve: [Double]
+    public private(set) var homePeakW: Double
+    public private(set) var lastSampleAt: Date?
 
-    init(day: String, solarWh: Double = 0, storedWh: Double = 0, gridWh: Double = 0,
+    public init(day: String, solarWh: Double = 0, storedWh: Double = 0, gridWh: Double = 0,
          curve: [Double] = [], peakW: Double = 0,
          homeCurve: [Double] = [], homePeakW: Double = 0) {
         self.day = day
@@ -33,7 +33,7 @@ struct DailyAccumulator: Equatable {
     /// Intègre un échantillon de flux. Retourne true si le jour a basculé
     /// (l'appelant remet alors ses compteurs persistés à zéro).
     @discardableResult
-    mutating func ingest(solar: Double, charge: Double, gridIn: Double,
+    public mutating func ingest(solar: Double, charge: Double, gridIn: Double,
                          home: Double = 0,
                          at date: Date, dayKey: String, minuteOfDay: Int,
                          maxDt: TimeInterval) -> Bool {
@@ -69,13 +69,13 @@ struct DailyAccumulator: Equatable {
     }
 
     /// Fusion avec le collecteur 24/7 : garde le meilleur des deux comptages.
-    mutating func mergeSolarWh(_ wh: Double) {
+    public mutating func mergeSolarWh(_ wh: Double) {
         solarWh = max(solarWh, wh)
     }
 
     /// À appeler après un trou de mesure (erreur réseau) : le prochain
     /// échantillon ne créditera pas l'intervalle d'indisponibilité.
-    mutating func resetSampleClock() {
+    public mutating func resetSampleClock() {
         lastSampleAt = nil
     }
 }

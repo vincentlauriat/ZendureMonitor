@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Dôme céleste : la course réelle du soleil (élévation × azimut) sur un ciel
 /// dont la couleur suit la hauteur du soleil, avec les arcs des solstices en

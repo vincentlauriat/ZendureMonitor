@@ -1,4 +1,5 @@
 import XCTest
+import ZendureCore
 
 final class FormatTests: XCTestCase {
     func testWatts() {

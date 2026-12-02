@@ -23,3 +23,7 @@ DerivedData/
 .omc/
 Info.plist
 __pycache__/
+
+# Swift package build output
+.build/
+.swiftpm/

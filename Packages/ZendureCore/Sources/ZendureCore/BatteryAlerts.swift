@@ -4,8 +4,8 @@ import Foundation
 /// plusieurs SolarFlow, la moyenne masque un appareil vide (10 % + 100 %
 /// = 55 %, aucune alerte). Chaque alerte part une fois par épisode et se
 /// réarme avec une hystérésis de 5 points.
-struct BatteryAlerts {
-    enum Event: Equatable {
+public struct BatteryAlerts {
+    public enum Event: Equatable {
         case low
         case full
     }
@@ -13,9 +13,11 @@ struct BatteryAlerts {
     private var lowNotified: Set<String> = []
     private var fullNotified: Set<String> = []
 
+    public init() {}
+
     /// `socMax` : plafond de charge de l'appareil (pleine = atteint), 100 %
     /// s'il est inconnu.
-    mutating func evaluate(id: String, soc: Double, socMax: Double?, lowThreshold: Double) -> [Event] {
+    public mutating func evaluate(id: String, soc: Double, socMax: Double?, lowThreshold: Double) -> [Event] {
         var events: [Event] = []
         if soc <= lowThreshold {
             if lowNotified.insert(id).inserted { events.append(.low) }
@@ -32,7 +34,7 @@ struct BatteryAlerts {
     }
 
     /// Oublie les appareils retirés des réglages.
-    mutating func keep(ids: Set<String>) {
+    public mutating func keep(ids: Set<String>) {
         lowNotified.formIntersection(ids)
         fullNotified.formIntersection(ids)
     }

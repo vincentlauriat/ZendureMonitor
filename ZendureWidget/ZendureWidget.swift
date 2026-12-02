@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import ZendureCore
 
 @main
 struct ZendureWidgetBundle: WidgetBundle {

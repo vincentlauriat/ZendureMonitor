@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import ZendureCore
 
 /// Vue « Jour » de la fenêtre Historique : les courbes 5 min enregistrées par
 /// l'app (batterie, niveau, consommation, réseau) et la prévision solaire 24 h.

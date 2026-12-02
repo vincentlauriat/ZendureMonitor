@@ -189,10 +189,12 @@ Sources/
                             control, network (Smart CT, fallback host, collector), general
   LocationFetcher.swift     one-shot CoreLocation fix to prefill the sun position
   PermissionsStatus.swift   upfront permissions check (local network, location, notifications)
-  Shared/                   Format, SunCalc (NOAA ephemerides, twilights, solstices),
-                            SolarGeometry (panel arrays, incidence, clear-sky output),
-                            widget snapshot — also compiled into tests
   Updater.swift             Sparkle SPUStandardUpdaterController wiring
+Packages/ZendureCore/       local Swift package (Foundation only), linked by the app, the widget
+                            and the tests: Format, SunCalc (NOAA ephemerides, twilights,
+                            solstices), SolarGeometry (panel arrays, incidence, clear-sky
+                            output), EnergyMath, DailyAccumulator, DayCurves, PeriodTotals,
+                            SolarForecast, OutageWatchdog, BatteryAlerts, widget snapshot
 Tests/                      unit tests (parser, SunCalc, SolarGeometry, Format) — CI on every PR
 ```
 

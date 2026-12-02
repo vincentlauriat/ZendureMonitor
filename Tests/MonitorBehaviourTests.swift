@@ -1,4 +1,5 @@
 import XCTest
+import ZendureCore
 
 /// Tests de caractérisation de Monitor : chaque test fige une règle du
 /// comportement actuel (v2.5.2) avant le refactor. Aucune attente en temps

@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import ZendureCore
 
 /// Fenêtre « Historique » : énergie par jour (barres) sur 7/30/90/365 jours +
 /// totaux vie entière, via l'API privée de l'app Zendure (tdengine). Nécessite

@@ -1,4 +1,5 @@
 import Foundation
+import ZendureCore
 
 /// Météo locale pour la fenêtre Soleil, via Open-Meteo (HTTPS, sans clé,
 /// usage non commercial libre). Rafraîchie au plus toutes les 30 min —

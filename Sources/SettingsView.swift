@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Fenêtre de réglages en onglets (style Réglages Système) :
 /// Appareil / Affichage / Soleil / Notifications / Contrôle / Réseau / Général.

@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Fenêtre « Tableau de bord » : schéma de flux + tous les indicateurs,
 /// dans le même langage visuel que MacInside.

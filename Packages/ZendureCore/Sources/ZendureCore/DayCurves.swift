@@ -12,34 +12,34 @@ import Foundation
 ///
 /// Le jour (`day`) est fixé par l'appelant, qui crée une nouvelle instance à
 /// la bascule de jour.
-struct DayCurves: Codable, Equatable {
-    static let bucketMinutes = 5
-    static let bucketCount = 24 * 60 / bucketMinutes
+public struct DayCurves: Codable, Equatable {
+    public static let bucketMinutes = 5
+    public static let bucketCount = 24 * 60 / bucketMinutes
 
     /// Somme et nombre d'échantillons par tranche — la moyenne reste exacte
     /// après un redémarrage, puisque l'état persistant est la somme.
-    struct Series: Codable, Equatable {
-        private(set) var sum = [Double](repeating: 0, count: DayCurves.bucketCount)
-        private(set) var count = [Int](repeating: 0, count: DayCurves.bucketCount)
+    public struct Series: Codable, Equatable {
+        public private(set) var sum = [Double](repeating: 0, count: DayCurves.bucketCount)
+        public private(set) var count = [Int](repeating: 0, count: DayCurves.bucketCount)
 
-        mutating func add(_ value: Double, at bucket: Int) {
+        public mutating func add(_ value: Double, at bucket: Int) {
             sum[bucket] += value
             count[bucket] += 1
         }
 
         /// Moyenne par tranche, nil quand la tranche n'a reçu aucun échantillon.
-        var means: [Double?] {
+        public var means: [Double?] {
             zip(sum, count).map { $1 > 0 ? $0 / Double($1) : nil }
         }
 
-        var isEmpty: Bool { !count.contains { $0 > 0 } }
+        public var isEmpty: Bool { !count.contains { $0 > 0 } }
 
         /// Bien formée : exactement `bucketCount` tranches (un JSON venu du
         /// collecteur est vérifié avant usage).
-        var isValid: Bool { sum.count == DayCurves.bucketCount && count.count == DayCurves.bucketCount }
+        public var isValid: Bool { sum.count == DayCurves.bucketCount && count.count == DayCurves.bucketCount }
 
         /// Par tranche, la source qui a le plus d'échantillons.
-        func merging(_ other: Series) -> Series {
+        public func merging(_ other: Series) -> Series {
             var result = self
             for bucket in 0..<DayCurves.bucketCount where other.count[bucket] > count[bucket] {
                 result.sum[bucket] = other.sum[bucket]
@@ -50,37 +50,46 @@ struct DayCurves: Codable, Equatable {
     }
 
     /// Un échantillon de flux, en W (SOC en %).
-    struct Sample {
-        var solar: Double
-        var home: Double
+    public struct Sample {
+        public var solar: Double
+        public var home: Double
         /// Puissance batterie signée : décharge > 0, charge < 0.
-        var battery: Double
-        var soc: Double?
+        public var battery: Double
+        public var soc: Double?
         /// Soutirage réseau de la maison seule — nil sans Smart CT joignable.
-        var gridToHome: Double?
+        public var gridToHome: Double?
+
+        public init(solar: Double, home: Double, battery: Double,
+                    soc: Double? = nil, gridToHome: Double? = nil) {
+            self.solar = solar
+            self.home = home
+            self.battery = battery
+            self.soc = soc
+            self.gridToHome = gridToHome
+        }
     }
 
-    private(set) var day: String
-    private(set) var solar = Series()
-    private(set) var home = Series()
-    private(set) var battery = Series()
-    private(set) var soc = Series()
-    private(set) var grid = Series()
+    public private(set) var day: String
+    public private(set) var solar = Series()
+    public private(set) var home = Series()
+    public private(set) var battery = Series()
+    public private(set) var soc = Series()
+    public private(set) var grid = Series()
 
-    private(set) var solarWh: Double = 0
-    private(set) var homeWh: Double = 0
-    private(set) var chargedWh: Double = 0
-    private(set) var dischargedWh: Double = 0
-    private(set) var gridToHomeWh: Double = 0
-    private(set) var lastSampleAt: Date?
+    public private(set) var solarWh: Double = 0
+    public private(set) var homeWh: Double = 0
+    public private(set) var chargedWh: Double = 0
+    public private(set) var dischargedWh: Double = 0
+    public private(set) var gridToHomeWh: Double = 0
+    public private(set) var lastSampleAt: Date?
 
-    init(day: String) {
+    public init(day: String) {
         self.day = day
     }
 
     /// Intègre un échantillon. `maxDt` borne le pas : un réveil de machine ne
     /// crédite pas des heures de veille.
-    mutating func ingest(_ sample: Sample, at date: Date, minuteOfDay: Int,
+    public mutating func ingest(_ sample: Sample, at date: Date, minuteOfDay: Int,
                          maxDt: TimeInterval) {
         if let last = lastSampleAt {
             let dt = min(date.timeIntervalSince(last), maxDt)
@@ -109,7 +118,7 @@ struct DayCurves: Codable, Equatable {
     }
 
     /// Toutes les séries ont la bonne longueur.
-    var isValid: Bool {
+    public var isValid: Bool {
         [solar, home, battery, soc, grid].allSatisfy(\.isValid)
     }
 
@@ -117,7 +126,7 @@ struct DayCurves: Codable, Equatable {
     /// collecteur 24/7) : par tranche, la source la mieux fournie ; pour les
     /// totaux, le plus grand — chaque source ne voit que ses propres périodes
     /// de mesure, aucune ne surestime.
-    func merging(_ other: DayCurves) -> DayCurves {
+    public func merging(_ other: DayCurves) -> DayCurves {
         guard other.day == day, other.isValid else { return self }
         var result = self
         result.solar = solar.merging(other.solar)
@@ -135,7 +144,7 @@ struct DayCurves: Codable, Equatable {
 
     /// À appeler après un trou de mesure : le prochain échantillon ne crédite
     /// pas l'intervalle d'indisponibilité.
-    mutating func resetSampleClock() {
+    public mutating func resetSampleClock() {
         lastSampleAt = nil
     }
 }
