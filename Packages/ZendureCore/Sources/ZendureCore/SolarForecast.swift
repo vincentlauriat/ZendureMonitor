@@ -4,22 +4,32 @@ import Foundation
 /// des champs de panneaux (`SolarGeometry`) à la position réelle du soleil
 /// (`SunCalc`), atténué par la nébulosité horaire prévue (Kasten–Czeplak,
 /// `EnergyMath.cloudFactor`).
-enum SolarForecast {
-    struct Point: Equatable {
-        var date: Date
-        var watts: Double
+public enum SolarForecast {
+    public struct Point: Equatable {
+        public var date: Date
+        public var watts: Double
+
+        public init(date: Date, watts: Double) {
+            self.date = date
+            self.watts = watts
+        }
     }
 
     /// Nébulosité prévue (%) pour l'heure commençant à `hourStart`.
-    struct CloudCover: Equatable {
-        var hourStart: Date
-        var percent: Double
+    public struct CloudCover: Equatable {
+        public var hourStart: Date
+        public var percent: Double
+
+        public init(hourStart: Date, percent: Double) {
+            self.hourStart = hourStart
+            self.percent = percent
+        }
     }
 
     /// Courbe prévue sur `hours` heures à partir de `start`, par pas de
     /// `stepMinutes`. Les points s'arrêtent là où la météo n'est plus connue :
     /// sans nébulosité, aucun chiffre n'est avancé (vide sans champs ni météo).
-    static func curve(calendar: Calendar = .current,
+    public static func curve(calendar: Calendar = .current,
                       arrays: [PanelArray], latitude: Double, longitude: Double,
                       from start: Date, hours: Double = 24, stepMinutes: Int = 15,
                       cloudCover: [CloudCover]) -> [Point] {
@@ -43,7 +53,7 @@ enum SolarForecast {
     }
 
     /// Énergie de la courbe (Wh) : chaque point vaut pour le pas qui le suit.
-    static func energyWh(_ points: [Point]) -> Double {
+    public static func energyWh(_ points: [Point]) -> Double {
         guard points.count > 1 else { return 0 }
         let stepHours = points[1].date.timeIntervalSince(points[0].date) / 3600
         return points.reduce(0) { $0 + $1.watts * stepHours }

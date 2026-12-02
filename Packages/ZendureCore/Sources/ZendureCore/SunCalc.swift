@@ -2,26 +2,26 @@ import Foundation
 
 /// Éphémérides et position du soleil, algorithme NOAA (précision ~1 min,
 /// largement suffisante pour un tableau de bord). Calcul 100 % local.
-enum SunCalc {
-    struct Ephemeris {
-        var sunrise: Date?          // nil en jour/nuit polaire
-        var sunset: Date?
-        var solarNoon: Date
-        var daylight: TimeInterval  // s
-        var elevation: Double       // ° à l'instant du calcul (négatif sous l'horizon)
-        var azimuth: Double         // ° (0 = nord, 90 = est)
-        var maxElevation: Double    // ° au midi solaire
+public enum SunCalc {
+    public struct Ephemeris {
+        public var sunrise: Date?          // nil en jour/nuit polaire
+        public var sunset: Date?
+        public var solarNoon: Date
+        public var daylight: TimeInterval  // s
+        public var elevation: Double       // ° à l'instant du calcul (négatif sous l'horizon)
+        public var azimuth: Double         // ° (0 = nord, 90 = est)
+        public var maxElevation: Double    // ° au midi solaire
     }
 
     /// Position du soleil à un instant donné : sert à tracer la course réelle
     /// (élévation × azimut) au lieu d'un arc décoratif.
-    struct Position: Equatable {
-        var date: Date
-        var elevation: Double
-        var azimuth: Double
+    public struct Position: Equatable {
+        public var date: Date
+        public var elevation: Double
+        public var azimuth: Double
     }
 
-    static func compute(at date: Date = .now,
+    public static func compute(at date: Date = .now,
                         latitude: Double, longitude: Double,
                         calendar: Calendar = .current) -> Ephemeris {
         let terms = dayTerms(at: date, longitude: longitude, calendar: calendar)
@@ -51,7 +51,7 @@ enum SunCalc {
 
     /// Course du soleil sur la journée de `date`, échantillonnée (6 min par
     /// défaut) : socle des tracés élévation × azimut.
-    static func track(on date: Date,
+    public static func track(on date: Date,
                       latitude: Double, longitude: Double,
                       calendar: Calendar = .current,
                       stepMinutes: Int = 6) -> [Position] {
@@ -72,7 +72,7 @@ enum SunCalc {
     /// Instants où le soleil franchit une altitude donnée, le matin et le soir.
     /// Sert aux crépuscules (−6, −12, −18°) et à l'heure dorée (+6°). `nil`
     /// quand l'altitude n'est jamais franchie ce jour-là.
-    static func crossings(atAltitude altitude: Double,
+    public static func crossings(atAltitude altitude: Double,
                           on date: Date,
                           latitude: Double, longitude: Double,
                           calendar: Calendar = .current) -> (morning: Date?, evening: Date?) {
@@ -87,18 +87,18 @@ enum SunCalc {
     }
 
     /// Crépuscules et heure dorée du jour, en un seul appel.
-    struct Twilight {
-        var goldenHourMorningEnd: Date?     // soleil à +6° le matin
-        var goldenHourEveningStart: Date?   // soleil à +6° le soir
-        var civilDawn: Date?                // −6°
-        var civilDusk: Date?
-        var nauticalDawn: Date?             // −12°
-        var nauticalDusk: Date?
-        var astronomicalDawn: Date?         // −18°
-        var astronomicalDusk: Date?
+    public struct Twilight {
+        public var goldenHourMorningEnd: Date?     // soleil à +6° le matin
+        public var goldenHourEveningStart: Date?   // soleil à +6° le soir
+        public var civilDawn: Date?                // −6°
+        public var civilDusk: Date?
+        public var nauticalDawn: Date?             // −12°
+        public var nauticalDusk: Date?
+        public var astronomicalDawn: Date?         // −18°
+        public var astronomicalDusk: Date?
     }
 
-    static func twilight(on date: Date,
+    public static func twilight(on date: Date,
                          latitude: Double, longitude: Double,
                          calendar: Calendar = .current) -> Twilight {
         func pair(_ altitude: Double) -> (morning: Date?, evening: Date?) {
@@ -118,24 +118,24 @@ enum SunCalc {
 
     // MARK: - Saisons
 
-    enum SolarEventKind {
+    public enum SolarEventKind {
         case springEquinox, summerSolstice, autumnEquinox, winterSolstice
     }
 
-    struct SolarEvent {
-        var kind: SolarEventKind
-        var date: Date
+    public struct SolarEvent {
+        public var kind: SolarEventKind
+        public var date: Date
     }
 
     /// Déclinaison du soleil (°) : positive au nord de l'équateur céleste.
-    static func declination(at date: Date) -> Double {
+    public static func declination(at date: Date) -> Double {
         orbital(at: date).declination
     }
 
     /// Prochain solstice ou équinoxe après `date` : balayage jour par jour pour
     /// encadrer l'événement (annulation de la déclinaison ou de sa pente), puis
     /// bissection à la minute.
-    static func nextSolarEvent(after date: Date) -> SolarEvent? {
+    public static func nextSolarEvent(after date: Date) -> SolarEvent? {
         let day: TimeInterval = 86400
         let slope: (Date) -> Double = { declination(at: $0.addingTimeInterval(day)) - declination(at: $0) }
 

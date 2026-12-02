@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import ZendureCore
 
 /// Vue Semaine / Mois / Année : une barre par jour (par mois sur l'année),
 /// à partir des totaux de l'app et du collecteur 24/7. Les jours sans mesure

@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Schéma de flux d'énergie animé, planaire par construction : AUCUN lien
 /// n'en croise un autre. Disposition en X symétrique autour du SolarFlow :

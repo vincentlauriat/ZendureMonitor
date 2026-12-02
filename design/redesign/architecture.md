@@ -37,7 +37,7 @@ Two latent defects found on the way should be fixed independently of the redesig
 | Target | Sources | Notes |
 |---|---|---|
 | `ZendureMonitor` (app, LSUIElement, **not sandboxed**) | `Sources/**` + Sparkle | `ZendureMonitor.entitlements`: `app-sandbox=false`, App Group `KFLACS69T9.fr.lauriat.ZendureMonitor` |
-| `ZendureWidget` (app extension, **sandboxed**) | `Sources/Shared/**`, `Localizable.xcstrings`, `ZendureWidget/` | Entitlements: sandbox plus App Group only, **no `network.client`**. It only reads `widget-snapshot.json` (`Shared/WidgetSnapshot.swift:40-77`). |
+| `ZendureWidget` (app extension, **sandboxed**) | `Localizable.xcstrings`, `ZendureWidget/`, links the `ZendureCore` package (`Packages/ZendureCore`, formerly `Sources/Shared`) | Entitlements: sandbox plus App Group only, **no `network.client`**. It only reads `widget-snapshot.json` (`Packages/ZendureCore/Sources/ZendureCore/WidgetSnapshot.swift`). |
 | `ZendureMonitorTests` (hostless unit bundle) | `Tests/**` plus an **explicit list** of 24 source files (project.yml `ZendureMonitorTests.sources`) | `Monitor.swift`, `CloudService.swift`, `HistoryService.swift` and all views are **not** compiled into tests |
 | Collector (Python, outside Xcode) | `Scripts/collector/zendure-collector.py` | 24/7 history on a Raspberry Pi; the app consumes `/daily`, `/today`, `/curves`, `/days`, `/totals` |
 
@@ -113,7 +113,7 @@ Weaknesses:
   - `DayCurvesView.swift:100` reads `monitor.dayCurvesDays`, a full defaults scan, in `body`. `DayCurvesView.swift:33,196` decode curves in `body`.
   - `yesterdayWh` reads UserDefaults from bodies (MenuView.swift:269, DashboardView.swift:279).
 - **Retention is behaviour, not an accident.** Local curves are kept 15 days and daily Wh 90 days. The collector fills the long horizon. Any new store must keep these limits or change them explicitly, for example raise the curve retention now that it would be cheap. That is a product decision to record.
-- **Four separate `yyyy-MM-dd` formatters:** Monitor.swift:870, 986, 1012 and EnergyHistory.swift:16. Two of them are rebuilt on every call (870, 986). `WidgetFormat` in `ZendureWidget/ZendureWidget.swift` duplicates `Shared/Format.swift`, even though the widget target already compiles `Sources/Shared`.
+- **Four separate `yyyy-MM-dd` formatters:** Monitor.swift:870, 986, 1012 and EnergyHistory.swift:16. Two of them are rebuilt on every call (870, 986). `WidgetFormat` in `ZendureWidget/ZendureWidget.swift` duplicates `Format` (`Packages/ZendureCore`), even though the widget target already links the `ZendureCore` package.
 - **Downgrade compatibility is already practised** and must be preserved: the legacy `deviceHost` key is still written (Monitor.swift:139-146), and single-to-multi host migration is materialized on first read (294-302).
 
 ### 1.5 Concurrency model
@@ -573,7 +573,7 @@ Phase 2 (actors) is the only part whose value is mostly engineering quality. It 
 - `Sources/Cloud/MQTTClient.swift:11,26,37-43` — queue-confined client with callbacks
 - `Sources/Cloud/HistoryService.swift:77-83,204-242` — Keychain decode on access; exchange log
 - `Sources/Cloud/EnergyHistory.swift:12-20,48-81` — 4th day formatter; file cache precedent
-- `Sources/Shared/WidgetSnapshot.swift:40-77` — App Group hand-off
+- `Packages/ZendureCore/Sources/ZendureCore/WidgetSnapshot.swift` (`WidgetSnapshotStore`) — App Group hand-off
 - `ZendureWidget/ZendureWidget.swift:32-42,89-104` — StaticConfiguration, no widgetURL, WidgetFormat duplicate
 - `Sources/Updater.swift:4-16`, `Sources/MenuView.swift:340` — lazy Sparkle controller
 - `ZendureMonitor.entitlements`, `ZendureWidget/ZendureWidget.entitlements` — unsandboxed app, sandboxed widget without network

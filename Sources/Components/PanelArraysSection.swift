@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Section de réglages listant les champs de panneaux : un champ par orientation
 /// de toiture, avec sa puissance crête, son azimut et son inclinaison.

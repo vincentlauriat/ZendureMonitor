@@ -2,25 +2,43 @@ import Foundation
 
 /// Instantané écrit par l'app dans le conteneur App Group et relu par
 /// l'extension widget (sandboxée, donc sans accès direct au SolarFlow).
-struct WidgetSnapshot: Codable, Equatable {
+public struct WidgetSnapshot: Codable, Equatable {
     /// Un jour de production pour l'histogramme du widget large.
-    struct DayWh: Codable, Equatable {
-        var day: String     // "2026-08-06"
-        var wh: Double
+    public struct DayWh: Codable, Equatable {
+        public var day: String     // "2026-08-06"
+        public var wh: Double
+
+        public init(day: String, wh: Double) {
+            self.day = day
+            self.wh = wh
+        }
     }
 
-    var capturedAt: Date
-    var solarInputPower: Double     // W
-    var electricLevel: Double?      // %
-    var outputHomePower: Double     // W
-    var batteryFlow: Double         // W, >0 charge / <0 décharge
-    var energyTodayWh: Double
-    var solarHistory: [Double]      // derniers points pour la mini-courbe
+    public var capturedAt: Date
+    public var solarInputPower: Double     // W
+    public var electricLevel: Double?      // %
+    public var outputHomePower: Double     // W
+    public var batteryFlow: Double         // W, >0 charge / <0 décharge
+    public var energyTodayWh: Double
+    public var solarHistory: [Double]      // derniers points pour la mini-courbe
     /// 14 derniers jours, du plus ancien au plus récent (aujourd'hui inclus).
     /// Optionnel : les snapshots écrits par les versions < 1.7 ne l'ont pas.
-    var dailyEnergy: [DayWh]?
+    public var dailyEnergy: [DayWh]?
 
-    static let sample = WidgetSnapshot(
+    public init(capturedAt: Date, solarInputPower: Double, electricLevel: Double? = nil,
+                outputHomePower: Double, batteryFlow: Double, energyTodayWh: Double,
+                solarHistory: [Double], dailyEnergy: [DayWh]? = nil) {
+        self.capturedAt = capturedAt
+        self.solarInputPower = solarInputPower
+        self.electricLevel = electricLevel
+        self.outputHomePower = outputHomePower
+        self.batteryFlow = batteryFlow
+        self.energyTodayWh = energyTodayWh
+        self.solarHistory = solarHistory
+        self.dailyEnergy = dailyEnergy
+    }
+
+    public static let sample = WidgetSnapshot(
         capturedAt: .now,
         solarInputPower: 842,
         electricLevel: 64,
@@ -37,9 +55,9 @@ struct WidgetSnapshot: Codable, Equatable {
 /// Passe-plat app → widget via un fichier JSON atomique dans l'App Group
 /// (même pattern que MacInside : plus sûr qu'un UserDefaults partagé pour une
 /// lecture concurrente depuis un autre process).
-enum WidgetSnapshotStore {
+public enum WidgetSnapshotStore {
     /// Doit rester identique dans les entitlements de l'app ET de l'extension.
-    static let appGroupIdentifier = "KFLACS69T9.fr.lauriat.ZendureMonitor"
+    public static let appGroupIdentifier = "KFLACS69T9.fr.lauriat.ZendureMonitor"
 
     private static var fileURL: URL? {
         FileManager.default
@@ -48,7 +66,7 @@ enum WidgetSnapshotStore {
     }
 
     @discardableResult
-    static func write(_ snapshot: WidgetSnapshot) -> Bool {
+    public static func write(_ snapshot: WidgetSnapshot) -> Bool {
         guard let fileURL else { return false }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -56,7 +74,7 @@ enum WidgetSnapshotStore {
         return (try? data.write(to: fileURL, options: .atomic)) != nil
     }
 
-    enum ReadResult: Equatable {
+    public enum ReadResult: Equatable {
         case available(WidgetSnapshot)
         /// Conteneur accessible mais l'app n'a encore rien publié.
         case notYetPublished
@@ -64,7 +82,7 @@ enum WidgetSnapshotStore {
         case containerUnavailable
     }
 
-    static func read() -> ReadResult {
+    public static func read() -> ReadResult {
         guard let fileURL else { return .containerUnavailable }
         guard let data = try? Data(contentsOf: fileURL) else { return .notYetPublished }
         let decoder = JSONDecoder()

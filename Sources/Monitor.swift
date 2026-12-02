@@ -3,6 +3,7 @@ import Foundation
 import SwiftUI
 import UserNotifications
 import WidgetKit
+import ZendureCore
 
 /// Thème d'apparence choisi par l'utilisateur.
 enum AppearanceMode: String, CaseIterable, Identifiable {

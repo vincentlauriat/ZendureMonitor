@@ -1,4 +1,5 @@
 import SwiftUI
+import ZendureCore
 
 /// Fenêtre « SunRoad » : la maison, les panneaux et la course du soleil en
 /// vraie 3D (Phase A du plan v2.0). Reprend la localisation et les champs de

@@ -1,4 +1,5 @@
 import Foundation
+import ZendureCore
 
 /// Passage des coordonnées solaires (azimut/élévation, convention SunCalc :
 /// 0° = nord, 90° = est) vers le repère 3D de la scène SunRoad.
