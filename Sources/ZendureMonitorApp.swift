@@ -4,6 +4,13 @@ import SwiftUI
 struct ZendureMonitorApp: App {
     @StateObject private var monitor = Monitor()
     @StateObject private var history = HistoryService()
+    init() {
+        // Sparkle's own SwiftUI recipe: create the updater in the App's init,
+        // which always runs at launch (unlike an adaptor's
+        // applicationDidFinishLaunching, observed not to fire on every launch
+        // of this menu-bar app).
+        Updater.start()
+    }
 
     var body: some Scene {
         MenuBarExtra {
