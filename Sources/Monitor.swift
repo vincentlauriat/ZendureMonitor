@@ -116,7 +116,7 @@ final class Monitor: ObservableObject {
 
     @Published var connectionMode: ConnectionMode {
         didSet {
-            UserDefaults.standard.set(connectionMode.rawValue, forKey: "connectionMode")
+            defaults.set(connectionMode.rawValue, forKey: "connectionMode")
             applyConnectionMode()
             scheduleRestart()
         }
@@ -127,7 +127,7 @@ final class Monitor: ObservableObject {
     /// sonde périodique — voir autoSwitchBackIfLocalReachable().
     @Published var autoSwitchMode: Bool {
         didSet {
-            UserDefaults.standard.set(autoSwitchMode, forKey: "autoSwitchMode")
+            defaults.set(autoSwitchMode, forKey: "autoSwitchMode")
             if !autoSwitchMode { autoSwitchedToCloud = false }
         }
     }
@@ -140,8 +140,8 @@ final class Monitor: ObservableObject {
     /// qu'un retour à une version antérieure retrouve son réglage.
     @Published var deviceHosts: [String] {
         didSet {
-            UserDefaults.standard.set(deviceHosts, forKey: "deviceHosts")
-            UserDefaults.standard.set(deviceHosts.first ?? "", forKey: "deviceHost")
+            defaults.set(deviceHosts, forKey: "deviceHosts")
+            defaults.set(deviceHosts.first ?? "", forKey: "deviceHost")
             scheduleRestart()
         }
     }
@@ -153,7 +153,7 @@ final class Monitor: ObservableObject {
     /// réseau réel de la maison. Interrogé quel que soit le mode (le CT n'est
     /// pas relayé par le cloud : API locale uniquement).
     @Published var ctHost: String {
-        didSet { UserDefaults.standard.set(ctHost, forKey: "ctHost") }
+        didSet { defaults.set(ctHost, forKey: "ctHost") }
     }
     /// Dernière mesure du Smart CT — nil dès que le compteur ne répond plus
     /// (le schéma de flux repasse alors en « non mesuré »).
@@ -167,64 +167,64 @@ final class Monitor: ObservableObject {
     /// Optional second host tried when the primary is unreachable (e.g. a
     /// Tailscale/VPN address for remote access).
     @Published var fallbackHost: String {
-        didSet { UserDefaults.standard.set(fallbackHost, forKey: "fallbackHost") }
+        didSet { defaults.set(fallbackHost, forKey: "fallbackHost") }
     }
     /// Optional 24/7 collector base host:port (Scripts/collector) — when set and
     /// reachable, the daily history and today's energy come from it instead of
     /// the local (Mac-uptime-bound) accumulation.
     @Published var historyServer: String {
-        didSet { UserDefaults.standard.set(historyServer, forKey: "historyServer"); lastServerFetch = .distantPast }
+        didSet { defaults.set(historyServer, forKey: "historyServer"); lastServerFetch = .distantPast }
     }
     @Published var pollInterval: Double {
-        didSet { UserDefaults.standard.set(pollInterval, forKey: "pollInterval"); scheduleRestart() }
+        didSet { defaults.set(pollInterval, forKey: "pollInterval"); scheduleRestart() }
     }
     @Published var showSolarInBar: Bool {
-        didSet { UserDefaults.standard.set(showSolarInBar, forKey: "showSolarInBar") }
+        didSet { defaults.set(showSolarInBar, forKey: "showSolarInBar") }
     }
     @Published var showBatteryInBar: Bool {
-        didSet { UserDefaults.standard.set(showBatteryInBar, forKey: "showBatteryInBar") }
+        didSet { defaults.set(showBatteryInBar, forKey: "showBatteryInBar") }
     }
     @Published var showHomeInBar: Bool {
-        didSet { UserDefaults.standard.set(showHomeInBar, forKey: "showHomeInBar") }
+        didSet { defaults.set(showHomeInBar, forKey: "showHomeInBar") }
     }
     @Published var lowSocAlertEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(lowSocAlertEnabled, forKey: "lowSocAlertEnabled")
-            if lowSocAlertEnabled { Self.requestNotificationAuthorization() }
+            defaults.set(lowSocAlertEnabled, forKey: "lowSocAlertEnabled")
+            if lowSocAlertEnabled { notifier.requestAuthorization() }
             refreshNotificationsStatus()
         }
     }
     /// Alerte batterie activée mais notifications refusées par macOS.
     @Published var notificationsDenied = false
     @Published var lowSocThreshold: Double {
-        didSet { UserDefaults.standard.set(lowSocThreshold, forKey: "lowSocThreshold") }
+        didSet { defaults.set(lowSocThreshold, forKey: "lowSocThreshold") }
     }
     /// Prix du kWh (€) et facteur d'émission (g CO₂/kWh) pour les estimations.
     @Published var kwhPrice: Double {
-        didSet { UserDefaults.standard.set(kwhPrice, forKey: "kwhPrice") }
+        didSet { defaults.set(kwhPrice, forKey: "kwhPrice") }
     }
     @Published var co2Factor: Double {
-        didSet { UserDefaults.standard.set(co2Factor, forKey: "co2Factor") }
+        didSet { defaults.set(co2Factor, forKey: "co2Factor") }
     }
     /// Notifications optionnelles (opt-in).
     @Published var notifyFullBattery: Bool {
         didSet {
-            UserDefaults.standard.set(notifyFullBattery, forKey: "notifyFullBattery")
-            if notifyFullBattery { Self.requestNotificationAuthorization() }
+            defaults.set(notifyFullBattery, forKey: "notifyFullBattery")
+            if notifyFullBattery { notifier.requestAuthorization() }
             refreshNotificationsStatus()
         }
     }
     @Published var notifyGridDraw: Bool {
         didSet {
-            UserDefaults.standard.set(notifyGridDraw, forKey: "notifyGridDraw")
-            if notifyGridDraw { Self.requestNotificationAuthorization() }
+            defaults.set(notifyGridDraw, forKey: "notifyGridDraw")
+            if notifyGridDraw { notifier.requestAuthorization() }
             refreshNotificationsStatus()
         }
     }
     @Published var notifyDailyRecord: Bool {
         didSet {
-            UserDefaults.standard.set(notifyDailyRecord, forKey: "notifyDailyRecord")
-            if notifyDailyRecord { Self.requestNotificationAuthorization() }
+            defaults.set(notifyDailyRecord, forKey: "notifyDailyRecord")
+            if notifyDailyRecord { notifier.requestAuthorization() }
             refreshNotificationsStatus()
         }
     }
@@ -232,22 +232,22 @@ final class Monitor: ObservableObject {
     /// SolarFlow est tombé en défaut puis hors réseau sans que l'app ne dise rien).
     @Published var notifyUnreachable: Bool {
         didSet {
-            UserDefaults.standard.set(notifyUnreachable, forKey: "notifyUnreachable")
-            if notifyUnreachable { Self.requestNotificationAuthorization() }
+            defaults.set(notifyUnreachable, forKey: "notifyUnreachable")
+            if notifyUnreachable { notifier.requestAuthorization() }
             refreshNotificationsStatus()
         }
     }
     /// Minutes de silence réseau tolérées avant l'alerte « injoignable ».
     @Published var unreachableMinutes: Double {
         didSet {
-            UserDefaults.standard.set(unreachableMinutes, forKey: "unreachableMinutes")
+            defaults.set(unreachableMinutes, forKey: "unreachableMinutes")
             watchdog.unreachableAfter = unreachableMinutes * 60
         }
     }
     @Published var notifyNoProduction: Bool {
         didSet {
-            UserDefaults.standard.set(notifyNoProduction, forKey: "notifyNoProduction")
-            if notifyNoProduction { Self.requestNotificationAuthorization() }
+            defaults.set(notifyNoProduction, forKey: "notifyNoProduction")
+            if notifyNoProduction { notifier.requestAuthorization() }
             refreshNotificationsStatus()
         }
     }
@@ -256,7 +256,7 @@ final class Monitor: ObservableObject {
     @Published var offlineAlert = false
     @Published var appearance: AppearanceMode {
         didSet {
-            UserDefaults.standard.set(appearance.rawValue, forKey: "appearanceMode")
+            defaults.set(appearance.rawValue, forKey: "appearanceMode")
             appearance.apply()
         }
     }
@@ -270,7 +270,15 @@ final class Monitor: ObservableObject {
     private var localFailureStreak = 0
     /// Dernière sonde de l'hôte local en mode Cloud (bascule auto retour).
     private var lastLocalProbe: Date = .distantPast
-    private let session: URLSession
+    private let defaults: UserDefaults
+    private let transport: HTTPTransport
+    private let now: () -> Date
+    private let notifier: Notifier
+    private let widgets: WidgetReloader
+    private let credentials: CredentialStore
+    /// Faux en tests : ni boucle de poll, ni observateur de réveil, ni
+    /// session cloud, ni demande d'autorisation au lancement.
+    private let startLoops: Bool
     /// Logique pure des cumuls du jour (Wh, courbe, pic) — voir DailyAccumulator.
     private var accumulator: DailyAccumulator
     private var energyDay: String
@@ -287,13 +295,21 @@ final class Monitor: ObservableObject {
     /// à l'arrêt en plein jour se noierait dans la somme des autres.
     private var deviceWatchdogs: [String: OutageWatchdog] = [:]
 
-    init() {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 5
-        config.waitsForConnectivity = false
-        session = URLSession(configuration: config)
+    init(defaults: UserDefaults = .standard,
+         transport: HTTPTransport = URLSessionTransport(),
+         now: @escaping () -> Date = { Date() },
+         notifier: Notifier = SystemNotifier(),
+         widgets: WidgetReloader = SystemWidgetReloader(),
+         credentials: CredentialStore = KeychainCredentialStore(),
+         startLoops: Bool = true) {
+        self.defaults = defaults
+        self.transport = transport
+        self.now = now
+        self.notifier = notifier
+        self.widgets = widgets
+        self.credentials = credentials
+        self.startLoops = startLoops
 
-        let defaults = UserDefaults.standard
         connectionMode = ConnectionMode(rawValue: defaults.string(forKey: "connectionMode") ?? "local") ?? .local
         autoSwitchMode = defaults.bool(forKey: "autoSwitchMode")
         // Migration mono → multi-appareils, matérialisée dans le stockage dès
@@ -330,7 +346,7 @@ final class Monitor: ObservableObject {
         unreachableMinutes = minutes >= 5 ? minutes : 10
         notifyNoProduction = defaults.object(forKey: "notifyNoProduction") as? Bool ?? true
 
-        energyDay = Self.dayKey(.now)
+        energyDay = Self.dayKey(now())
         accumulator = DailyAccumulator(
             day: energyDay,
             solarWh: defaults.double(forKey: "energyWh-\(energyDay)"),
@@ -351,13 +367,16 @@ final class Monitor: ObservableObject {
         gridTodayWh = accumulator.gridWh
         pruneAuxKeys()
 
+        watchdog = OutageWatchdog(startedAt: now())
         watchdog.unreachableAfter = unreachableMinutes * 60
-        if anyAlertEnabled { Self.requestNotificationAuthorization() }
-        appearance.apply()
+        if startLoops, anyAlertEnabled { notifier.requestAuthorization() }
+        if startLoops { appearance.apply() }
         reloadDailyEnergy()
         applyConnectionMode()
         restart()
         refreshNotificationsStatus()
+
+        guard startLoops else { return }
 
         // Réveil de veille : le socket MQTT est mort (parfois silencieusement)
         // et le Wi-Fi met quelques secondes à remonter — relancer la session
@@ -398,15 +417,14 @@ final class Monitor: ObservableObject {
             notificationsDenied = false
             return
         }
-        UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
-            DispatchQueue.main.async {
-                self?.notificationsDenied = settings.authorizationStatus == .denied
-            }
+        notifier.fetchAuthorizationDenied { [weak self] denied in
+            MainActor.assumeIsolated { self?.notificationsDenied = denied }
         }
     }
 
     func restart() {
         lastPrimaryAttempt = .distantPast
+        guard startLoops else { return }
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             while let self, !Task.isCancelled {
@@ -420,6 +438,7 @@ final class Monitor: ObservableObject {
     /// chaque frappe/cran : attendre que la saisie se pose avant de relancer
     /// le polling (sinon on interroge des adresses partielles).
     private func scheduleRestart() {
+        guard startLoops else { return }
         restartDebounce?.cancel()
         restartDebounce = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(800))
@@ -458,7 +477,7 @@ final class Monitor: ObservableObject {
             // l'anomalie de production est jugée par appareil (élévation
             // négative = détection désactivée ici).
             _ = watchdog.deviceResponded(solarW: fresh.solarInputPower, homeW: fresh.outputHomePower,
-                                         elevation: -90, at: .now)
+                                         elevation: -90, at: now())
             offlineAlert = false
             publishWidgetSnapshot(fresh)
             await refreshSmartCT()
@@ -480,7 +499,7 @@ final class Monitor: ObservableObject {
                 // quitté le réseau domestique.
                 if autoSwitchMode, localFailureStreak >= 2, loadCloudKey() != nil {
                     localFailureStreak = 0
-                    lastLocalProbe = .now
+                    lastLocalProbe = now()
                     autoSwitchedToCloud = true
                     connectionMode = .cloud
                 }
@@ -488,14 +507,14 @@ final class Monitor: ObservableObject {
             // Le Smart CT est un appareil distinct : sa mesure reste suivie
             // (ou invalidée) même quand le SolarFlow ne répond pas.
             await refreshSmartCT()
-            if let event = watchdog.pollFailed(at: .now), notifyUnreachable,
+            if let event = watchdog.pollFailed(at: now()), notifyUnreachable,
                case .unreachable(let since) = event {
-                let minutes = Int(Date.now.timeIntervalSince(since) / 60)
+                let minutes = Int(now().timeIntervalSince(since) / 60)
                 notify(id: "unreachable",
                        title: String(localized: "SolarFlow injoignable"),
                        body: String(localized: "Aucune réponse de l'appareil depuis \(minutes) min — vérifier la batterie et son réseau."))
             }
-            offlineAlert = watchdog.isOffline(at: .now)
+            offlineAlert = watchdog.isOffline(at: now())
         }
     }
 
@@ -504,11 +523,10 @@ final class Monitor: ObservableObject {
     /// Élévation solaire actuelle si la position est configurée (module Soleil),
     /// sinon -90 (détection d'anomalie désactivée).
     private var currentSunElevation: Double {
-        let defaults = UserDefaults.standard
         let latitude = defaults.double(forKey: "sunLatitude")
         let longitude = defaults.double(forKey: "sunLongitude")
         guard latitude != 0 || longitude != 0 else { return -90 }
-        return SunCalc.compute(latitude: latitude, longitude: longitude).elevation
+        return SunCalc.compute(at: now(), latitude: latitude, longitude: longitude).elevation
     }
 
     /// Pannes par appareil : production nulle en plein jour pour chaque
@@ -520,22 +538,22 @@ final class Monitor: ObservableObject {
         let several = readings.count > 1
         deviceWatchdogs = deviceWatchdogs.filter { key, _ in readings.contains { $0.id == key } }
         for reading in readings {
-            var dog = deviceWatchdogs[reading.id] ?? OutageWatchdog(unreachableAfter: unreachableMinutes * 60)
+            var dog = deviceWatchdogs[reading.id] ?? OutageWatchdog(unreachableAfter: unreachableMinutes * 60, startedAt: now())
             dog.unreachableAfter = unreachableMinutes * 60
             if let state = reading.state {
                 let event = dog.deviceResponded(solarW: state.solarInputPower,
                                                 homeW: state.outputHomePower,
-                                                elevation: elevation, at: .now)
+                                                elevation: elevation, at: now())
                 if let event, notifyNoProduction, case .productionAnomaly(let since) = event {
-                    let minutes = Int(Date.now.timeIntervalSince(since) / 60)
+                    let minutes = Int(now().timeIntervalSince(since) / 60)
                     let subject = several ? reading.name : String(localized: "Le SolarFlow")
                     notify(id: "production-anomaly-\(reading.id)",
                            title: String(localized: "Production solaire anormale"),
                            body: String(localized: "\(subject) ne produit ni n'injecte rien depuis \(minutes) min alors que le soleil est haut — vérifier l'appareil (défaut, batterie pleine sans exutoire…)."))
                 }
-            } else if let event = dog.pollFailed(at: .now), partial, notifyUnreachable,
+            } else if let event = dog.pollFailed(at: now()), partial, notifyUnreachable,
                       case .unreachable(let since) = event {
-                let minutes = Int(Date.now.timeIntervalSince(since) / 60)
+                let minutes = Int(now().timeIntervalSince(since) / 60)
                 notify(id: "unreachable-\(reading.id)",
                        title: String(localized: "Un SolarFlow ne répond plus"),
                        body: String(localized: "\(reading.name) ne répond plus depuis \(minutes) min — les totaux affichés n'incluent plus cet appareil."))
@@ -588,6 +606,7 @@ final class Monitor: ObservableObject {
 
     /// Démarre (ou redémarre) la session cloud avec le jeton du trousseau.
     private func startCloudService() {
+        guard startLoops else { return }
         let service: CloudService
         if let existing = cloudService {
             service = existing
@@ -607,7 +626,7 @@ final class Monitor: ObservableObject {
             }
             cloudService = service
         }
-        guard let token = KeychainHelper.read(account: KeychainHelper.cloudKeyAccount),
+        guard let token = credentials.read(account: KeychainHelper.cloudKeyAccount),
               !token.isEmpty else {
             cloudPhase = .notConfigured
             return
@@ -630,7 +649,7 @@ final class Monitor: ObservableObject {
         return cloudDevices.map { device in
             var reading = DeviceReading(id: device.deviceKey, name: device.displayName)
             if let latest = cloudStates[device.deviceKey], let date = latest.lastUpdate {
-                if Date.now.timeIntervalSince(date) < Self.cloudStaleAfter {
+                if now().timeIntervalSince(date) < Self.cloudStaleAfter {
                     reading.state = latest.deviceState(fallbackSerial: device.snNumber)
                 } else {
                     reading.error = ZendureError.cloudStale
@@ -647,18 +666,18 @@ final class Monitor: ObservableObject {
     func saveCloudKey(_ token: String) {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            KeychainHelper.delete(account: KeychainHelper.cloudKeyAccount)
+            credentials.delete(account: KeychainHelper.cloudKeyAccount)
             cloudService?.stop()
             cloudStates = [:]
             cloudPhase = .notConfigured
         } else {
-            KeychainHelper.save(trimmed, account: KeychainHelper.cloudKeyAccount)
+            credentials.save(trimmed, account: KeychainHelper.cloudKeyAccount)
             if connectionMode == .cloud { startCloudService() }
         }
     }
 
     func loadCloudKey() -> String? {
-        KeychainHelper.read(account: KeychainHelper.cloudKeyAccount)
+        credentials.read(account: KeychainHelper.cloudKeyAccount)
     }
 
     /// Sonde one-shot des réglages : décode le jeton et appelle deviceList.
@@ -681,8 +700,8 @@ final class Monitor: ObservableObject {
         guard autoSwitchMode, connectionMode == .cloud else { return }
         let targets = configuredHosts
         guard !targets.isEmpty,
-              Date.now.timeIntervalSince(lastLocalProbe) >= 60 else { return }
-        lastLocalProbe = .now
+              now().timeIntervalSince(lastLocalProbe) >= 60 else { return }
+        lastLocalProbe = now()
         let reachable = await withTaskGroup(of: Bool.self) { group in
             for target in targets {
                 group.addTask { [weak self] in (try? await self?.fetchReport(host: target)) != nil }
@@ -738,13 +757,13 @@ final class Monitor: ObservableObject {
         // principal à chaque poll coûterait son timeout (5 s) à chaque
         // rafraîchissement. On ne le reteste que toutes les 2 min.
         if usingFallback, !fallback.isEmpty,
-           Date.now.timeIntervalSince(lastPrimaryAttempt) < 120 {
+           now().timeIntervalSince(lastPrimaryAttempt) < 120 {
             if let state = try? await fetchReport(host: fallback) {
                 return (state, fallback)
             }
             // Le secours ne répond plus : retomber sur l'essai complet.
         }
-        lastPrimaryAttempt = .now
+        lastPrimaryAttempt = now()
         do {
             return (try await fetchReport(host: host), host)
         } catch {
@@ -773,7 +792,7 @@ final class Monitor: ObservableObject {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["sn": sn, "properties": properties])
-        let (_, response) = try await session.data(for: request)
+        let (_, response) = try await transport.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw ZendureError.badResponse(http.statusCode)
         }
@@ -783,7 +802,7 @@ final class Monitor: ObservableObject {
     // MARK: - Widget
 
     private func publishWidgetSnapshot(_ state: DeviceState) {
-        WidgetSnapshotStore.write(WidgetSnapshot(
+        widgets.writeSnapshot(WidgetSnapshot(
             capturedAt: state.updatedAt,
             solarInputPower: state.solarInputPower,
             electricLevel: state.electricLevel,
@@ -795,9 +814,9 @@ final class Monitor: ObservableObject {
         ))
         // Widgets refresh on their own timeline; a reload every 2 min keeps
         // them reasonably fresh without hammering WidgetKit's budget.
-        if Date.now.timeIntervalSince(lastWidgetReload) >= 120 {
-            lastWidgetReload = .now
-            WidgetCenter.shared.reloadAllTimelines()
+        if now().timeIntervalSince(lastWidgetReload) >= 120 {
+            lastWidgetReload = now()
+            widgets.reloadAllTimelines()
         }
     }
 
@@ -816,7 +835,7 @@ final class Monitor: ObservableObject {
         guard !trimmed.isEmpty, let url = URL(string: "http://\(trimmed)/properties/report") else {
             throw ZendureError.noHost
         }
-        let (data, response) = try await session.data(from: url)
+        let (data, response) = try await transport.data(from: url)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw ZendureError.badResponse(http.statusCode)
         }
@@ -835,7 +854,7 @@ final class Monitor: ObservableObject {
             return
         }
         do {
-            let (data, response) = try await session.data(from: url)
+            let (data, response) = try await transport.data(from: url)
             if let http = response as? HTTPURLResponse, http.statusCode != 200 {
                 throw ZendureError.badResponse(http.statusCode)
             }
@@ -852,7 +871,7 @@ final class Monitor: ObservableObject {
             return .failure(ZendureError.noHost)
         }
         do {
-            let (data, response) = try await session.data(from: url)
+            let (data, response) = try await transport.data(from: url)
             if let http = response as? HTTPURLResponse, http.statusCode != 200 {
                 throw ZendureError.badResponse(http.statusCode)
             }
@@ -872,8 +891,8 @@ final class Monitor: ObservableObject {
             historyFromServer = false
             return
         }
-        guard Date.now.timeIntervalSince(lastServerFetch) >= 60 else { return }
-        lastServerFetch = .now
+        guard now().timeIntervalSince(lastServerFetch) >= 60 else { return }
+        lastServerFetch = now()
 
         struct ServerDay: Decodable { let day: String; let wh: Double }
         struct ServerToday: Decodable { let day: String; let wh: Double }
@@ -885,8 +904,8 @@ final class Monitor: ObservableObject {
         do {
             guard let dailyURL = URL(string: "http://\(server)/daily?days=90"),
                   let todayURL = URL(string: "http://\(server)/today") else { return }
-            let (dailyData, _) = try await session.data(from: dailyURL)
-            let (todayData, _) = try await session.data(from: todayURL)
+            let (dailyData, _) = try await transport.data(from: dailyURL)
+            let (todayData, _) = try await transport.data(from: todayURL)
             let days = try JSONDecoder().decode([ServerDay].self, from: dailyData)
             let today = try JSONDecoder().decode(ServerToday.self, from: todayData)
 
@@ -967,19 +986,19 @@ final class Monitor: ObservableObject {
         todayHomeCurve = accumulator.homeCurve
         homePeakTodayW = accumulator.homePeakW
 
-        UserDefaults.standard.set(energyTodayWh, forKey: "energyWh-\(day)")
-        UserDefaults.standard.set(storedTodayWh, forKey: "storedWh-\(day)")
-        UserDefaults.standard.set(gridTodayWh, forKey: "gridWh-\(day)")
+        defaults.set(energyTodayWh, forKey: "energyWh-\(day)")
+        defaults.set(storedTodayWh, forKey: "storedWh-\(day)")
+        defaults.set(gridTodayWh, forKey: "gridWh-\(day)")
         if peakTodayW > peakBefore {
-            UserDefaults.standard.set(peakTodayW, forKey: "peakW-\(day)")
+            defaults.set(peakTodayW, forKey: "peakW-\(day)")
         }
         if homePeakTodayW > homePeakBefore {
-            UserDefaults.standard.set(homePeakTodayW, forKey: "homePeakW-\(day)")
+            defaults.set(homePeakTodayW, forKey: "homePeakW-\(day)")
         }
         if date.timeIntervalSince(lastCurveSave) >= 60 {
             lastCurveSave = date
-            UserDefaults.standard.set(todayCurve, forKey: "solarCurve-\(day)")
-            UserDefaults.standard.set(todayHomeCurve, forKey: "homeCurve-\(day)")
+            defaults.set(todayCurve, forKey: "solarCurve-\(day)")
+            defaults.set(todayHomeCurve, forKey: "homeCurve-\(day)")
             persistTodayCurves()
         }
 
@@ -993,11 +1012,10 @@ final class Monitor: ObservableObject {
 
     /// All stored days (≤ 90, pruned), oldest first.
     private func collectDailyEnergy() -> [DayEnergy] {
-        let defaults = UserDefaults.standard
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let cutoff = Calendar.current.date(byAdding: .day, value: -90, to: .now)!
+        let cutoff = Calendar.current.date(byAdding: .day, value: -90, to: now())!
 
         var days: [DayEnergy] = []
         for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("energyWh-") {
@@ -1074,8 +1092,8 @@ final class Monitor: ObservableObject {
 
     private func checkExtraNotifications(_ state: DeviceState) {
         if notifyGridDraw, state.gridInputPower > 50, state.solarInputPower > 100,
-           Date.now.timeIntervalSince(lastGridDrawNotify) > 3600 {
-            lastGridDrawNotify = .now
+           now().timeIntervalSince(lastGridDrawNotify) > 3600 {
+            lastGridDrawNotify = now()
             notify(id: "grid-draw",
                    title: String(localized: "Tirage réseau inattendu"),
                    body: String(localized: "Le SolarFlow tire \(Format.watts(state.gridInputPower)) du réseau alors que le solaire produit \(Format.watts(state.solarInputPower))."))
@@ -1092,35 +1110,29 @@ final class Monitor: ObservableObject {
     }
 
     private func notify(id: String, title: String, body: String) {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        UNUserNotificationCenter.current().add(
-            UNNotificationRequest(identifier: id, content: content, trigger: nil)
-        )
+        notifier.add(identifier: id, title: title, body: body)
     }
 
     // MARK: - Statistiques
 
     /// Production d'hier (Wh), si connue.
     var yesterdayWh: Double? {
-        guard let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now) else { return nil }
-        let wh = UserDefaults.standard.double(forKey: "energyWh-\(Self.dayKey(yesterday))")
+        guard let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now()) else { return nil }
+        let wh = defaults.double(forKey: "energyWh-\(Self.dayKey(yesterday))")
         return wh > 0 ? wh : nil
     }
 
     // MARK: - Courbes du jour
 
     private static func loadDayCurves(_ day: String,
-                                      from defaults: UserDefaults = .standard) -> DayCurves? {
+                                      from defaults: UserDefaults) -> DayCurves? {
         guard let data = defaults.data(forKey: "dayCurves-\(day)") else { return nil }
         return try? JSONDecoder().decode(DayCurves.self, from: data)
     }
 
-    private static func saveDayCurves(_ curves: DayCurves) {
+    private static func saveDayCurves(_ curves: DayCurves, to defaults: UserDefaults) {
         guard let data = try? JSONEncoder().encode(curves) else { return }
-        UserDefaults.standard.set(data, forKey: "dayCurves-\(curves.day)")
+        defaults.set(data, forKey: "dayCurves-\(curves.day)")
     }
 
     /// Courbes d'un jour (`yyyy-MM-dd`) : celles de l'app (en cours pour
@@ -1146,20 +1158,20 @@ final class Monitor: ObservableObject {
     /// redessiné à chaque relevé, il ne doit pas relire UserDefaults (ni
     /// parcourir toutes ses clés) à chaque fois.
     private lazy var storedCurveDays: Set<String> = Set(
-        UserDefaults.standard.dictionaryRepresentation().keys
+        defaults.dictionaryRepresentation().keys
             .filter { $0.hasPrefix("dayCurves-") }
             .map { String($0.dropFirst("dayCurves-".count)) })
     private var pastCurvesCache: [String: DayCurves?] = [:]
 
     private func storedCurves(_ day: String) -> DayCurves? {
         if let cached = pastCurvesCache[day] { return cached }
-        let curves = storedCurveDays.contains(day) ? Self.loadDayCurves(day) : nil
+        let curves = storedCurveDays.contains(day) ? Self.loadDayCurves(day, from: defaults) : nil
         pastCurvesCache[day] = .some(curves)
         return curves
     }
 
     private func persistTodayCurves() {
-        Self.saveDayCurves(todayCurves)
+        Self.saveDayCurves(todayCurves, to: defaults)
         storedCurveDays.insert(todayCurves.day)
         pastCurvesCache[todayCurves.day] = nil
     }
@@ -1174,13 +1186,13 @@ final class Monitor: ObservableObject {
         if !force, serverCurves[day] != nil { return }
         guard let curvesURL = URL(string: "http://\(server)/curves?day=\(day)"),
               let daysURL = URL(string: "http://\(server)/days") else { return }
-        if let (data, response) = try? await session.data(from: curvesURL),
+        if let (data, response) = try? await transport.data(from: curvesURL),
            (response as? HTTPURLResponse)?.statusCode == 200,
            let curves = try? JSONDecoder().decode(DayCurves.self, from: data),
            curves.day == day, curves.isValid {
             serverCurves[day] = curves
         }
-        if let (data, _) = try? await session.data(from: daysURL),
+        if let (data, _) = try? await transport.data(from: daysURL),
            let days = try? JSONDecoder().decode([String].self, from: data) {
             serverCurveDays = days
         }
@@ -1215,7 +1227,7 @@ final class Monitor: ObservableObject {
         let missing = days.filter { $0 <= end && ($0 == today || serverTotals[$0] == nil) }
         guard !missing.isEmpty,
               let url = URL(string: "http://\(server)/totals?from=\(missing.first!)&to=\(missing.last!)"),
-              let (data, response) = try? await session.data(from: url),
+              let (data, response) = try? await transport.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let rows = try? JSONDecoder().decode([DayTotals].self, from: data) else { return }
         for row in rows where days.contains(row.day) {
@@ -1225,7 +1237,6 @@ final class Monitor: ObservableObject {
 
     /// Purge les clés auxiliaires par jour sorties de l'historique.
     private func pruneAuxKeys() {
-        let defaults = UserDefaults.standard
         let keep = Set(collectDailyEnergy().suffix(15).map(\.day))
         for key in defaults.dictionaryRepresentation().keys
         where key.hasPrefix("solarCurve-") || key.hasPrefix("peakW-")
@@ -1241,10 +1252,6 @@ final class Monitor: ObservableObject {
                 }
             }
         }
-    }
-
-    private static func requestNotificationAuthorization() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
     private func append(_ value: Double, to history: inout [Double]) {
