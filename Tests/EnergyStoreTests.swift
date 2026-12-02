@@ -21,11 +21,14 @@ final class EnergyStoreTests: XCTestCase {
         // Rendre lisibles les fichiers bloqués par un test avant de nettoyer.
         if let files = FileManager.default.enumerator(atPath: root.path) {
             for case let file as String in files {
-                try? FileManager.default.setAttributes([.posixPermissions: 0o644],
+                // 0o755 : un dossier sans bit x ne pourrait plus être vidé.
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755],
                                                        ofItemAtPath: root.appendingPathComponent(file).path)
             }
         }
-        try? FileManager.default.removeItem(at: root)
+        if FileManager.default.fileExists(atPath: root.path) {
+            XCTAssertNoThrow(try FileManager.default.removeItem(at: root), "dossier de test supprimé")
+        }
         super.tearDown()
     }
 
@@ -213,6 +216,59 @@ final class EnergyStoreTests: XCTestCase {
         XCTAssertNil(wh)
     }
 
+    func testClockJumpNeverPrunesTheNewestMonth() async {
+        // Horloge avancée de 3 ans : toutes les données (≈ 2 ans) sont « hors
+        // fenêtre ». Rien ne doit disparaître.
+        let jumped = ISO8601DateFormatter().date(from: "2029-12-03T12:00:00Z")!
+        let store = EnergyStore(root: root)
+        await store.record(day: "2025-01-10", curves: nil, solarWh: 1)
+        await store.record(day: "2026-11-20", curves: curves("2026-11-20"), solarWh: 2)
+
+        let removed = await store.prune(now: jumped)
+        XCTAssertEqual(removed, 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileURL("2026-11").path), "mois le plus récent gardé")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileURL("2025-01").path), "rien supprimé si tout est hors fenêtre")
+    }
+
+    func testPruneKeepsNewestMonthEvenWhenOthersExpire() async {
+        let now = ISO8601DateFormatter().date(from: "2026-12-03T12:00:00Z")!
+        let store = EnergyStore(root: root)
+        await store.record(day: "2024-01-10", curves: nil, solarWh: 1)   // périmé
+        await store.record(day: "2026-11-20", curves: nil, solarWh: 2)   // récent
+        let removed = await store.prune(now: now)
+        XCTAssertEqual(removed, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL("2024-01").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileURL("2026-11").path))
+    }
+
+    // MARK: - Magasin désactivé
+
+    func testDisabledStoreDoesNoIOAndNeverSetsImportFlag() async {
+        let store = EnergyStore(root: nil)
+        let ok = await store.record(day: "2026-11-20", curves: curves("2026-11-20"), solarWh: 1)
+        XCTAssertFalse(ok)
+        let read = await store.curves(for: "2026-11-20")
+        let days = await store.curveDays()
+        let pruned = await store.prune(now: Date())
+        let report = await store.importLegacy(.init(solarWh: ["2026-11-20": 5]))
+        XCTAssertNil(read)
+        XCTAssertEqual(days, [])
+        XCTAssertEqual(pruned, 0)
+        XCTAssertFalse(report.succeeded)
+
+        let defaults = legacyDefaults { $0.set(5.0, forKey: "energyWh-\(self.dayKey(-1))") }
+        let monitor = Monitor(defaults: defaults, transport: MonitorBehaviourTests.FakeTransport(),
+                              now: { self.t0 }, notifier: MonitorBehaviourTests.FakeNotifier(),
+                              widgets: MonitorBehaviourTests.FakeWidgets(),
+                              credentials: MonitorBehaviourTests.FakeCredentials(),
+                              energyStore: store, startLoops: false)
+        await monitor.energyStoreSettled()
+        XCTAssertEqual(defaults.object(forKey: "energyStoreVersion") as? Int, nil, "import non marqué fait")
+        let monitorDays = await monitor.loadCurveDays()
+        XCTAssertEqual(monitorDays, [dayKey(0)], "vue vide : seulement aujourd'hui")
+        XCTAssertEqual(defaults.double(forKey: "energyWh-\(dayKey(-1))"), 5, "clés UserDefaults intactes")
+    }
+
     func testRetentionConstantIsTwoYears() {
         XCTAssertEqual(EnergyStore.retentionDays, 730)
     }
@@ -390,6 +446,7 @@ final class EnergyStoreTests: XCTestCase {
                              widgets: MonitorBehaviourTests.FakeWidgets(),
                              credentials: MonitorBehaviourTests.FakeCredentials(),
                              energyStore: EnergyStore(root: otherRoot), startLoops: false)
+        await reader.energyStoreSettled()   // avant le nettoyage de `root`
         XCTAssertEqual(reader.energyTodayWh, monitor.energyTodayWh)
         XCTAssertEqual(reader.todayCurves.solar.count, legacy.solar.count)
     }

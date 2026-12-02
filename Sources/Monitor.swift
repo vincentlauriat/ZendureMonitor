@@ -327,12 +327,11 @@ final class Monitor: ObservableObject {
         self.widgets = widgets
         self.credentials = credentials
         self.startLoops = startLoops
-        // Sans boucles (tests), jamais le vrai Application Support : un
-        // dossier temporaire jetable si aucun magasin n'est fourni.
+        // Sans boucles (tests), jamais le vrai Application Support : sans
+        // magasin fourni, un magasin désactivé (aucune E/S, rien à nettoyer).
         self.energyStore = energyStore ?? (startLoops
             ? EnergyStore.applicationSupport()
-            : EnergyStore(root: FileManager.default.temporaryDirectory
-                .appendingPathComponent("ZendureMonitor-energy-\(UUID().uuidString)", isDirectory: true)))
+            : EnergyStore(root: nil))
 
         connectionMode = ConnectionMode(rawValue: defaults.string(forKey: "connectionMode") ?? "local") ?? .local
         autoSwitchMode = defaults.bool(forKey: "autoSwitchMode")

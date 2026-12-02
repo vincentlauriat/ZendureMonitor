@@ -28,6 +28,8 @@ actor EnergyStore {
     /// Rétention locale : 2 ans (décision du 2026-12-03). Les fichiers de
     /// mois entièrement plus anciens sont supprimés par `prune(now:)`.
     static let retentionDays = 730
+    /// Tout changement du format des fichiers DOIT incrémenter cette valeur :
+    /// une version antérieure réécrivant un mois perdrait les champs inconnus.
     static let schemaVersion = 1
 
     /// Un jour enregistré : courbes et/ou production, chacun optionnel (les
@@ -113,7 +115,9 @@ actor EnergyStore {
     private static let logger = Logger(subsystem: "fr.lauriat.ZendureMonitor", category: "EnergyStore")
     private static let cacheCapacity = 6
 
-    let root: URL
+    /// nil = magasin désactivé (Application Support introuvable) : ni lecture
+    /// ni écriture, les clés UserDefaults restent le filet de sécurité.
+    let root: URL?
     private let fileManager = FileManager.default
     /// Mois décodés récemment utilisés (LRU, `cacheCapacity` au plus).
     private var cache: [String: Month] = [:]
@@ -124,15 +128,18 @@ actor EnergyStore {
     /// construit au premier besoin : la vue Année ne décode aucune courbe.
     private var index: [String: DayInfo]?
 
-    init(root: URL) {
+    init(root: URL?) {
         self.root = root
+        if root == nil {
+            Self.logger.error("EnergyStore disabled: no storage directory, history kept in UserDefaults only")
+        }
     }
 
-    /// Le stockage réel de l'app.
+    /// Le stockage réel de l'app — désactivé (jamais un dossier temporaire,
+    /// que le système purge) si Application Support est introuvable.
     static func applicationSupport() -> EnergyStore {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        return EnergyStore(root: base.appendingPathComponent("ZendureMonitor/energy", isDirectory: true))
+        return EnergyStore(root: base?.appendingPathComponent("ZendureMonitor/energy", isDirectory: true))
     }
 
     // MARK: - Lecture
@@ -166,7 +173,7 @@ actor EnergyStore {
     /// le mois est bloqué ou si l'écriture a échoué.
     @discardableResult
     func record(day: String, curves: DayCurves?, solarWh: Double?) -> Bool {
-        guard let monthKey = Self.monthKey(day) else { return false }
+        guard root != nil, let monthKey = Self.monthKey(day) else { return false }
         var incoming = DayRecord(curves: curves?.day == day ? curves : nil, solarWh: solarWh)
         if let curves = incoming.curves, !curves.isValid { incoming.curves = nil }
         guard incoming.curves != nil || incoming.solarWh != nil else { return true }
@@ -177,6 +184,8 @@ actor EnergyStore {
     /// `energyWh-*` : fusion jour par jour, aucune clé n'est supprimée.
     /// Idempotent : un second passage ne change rien et n'écrit rien.
     func importLegacy(_ legacy: LegacySnapshot) -> ImportReport {
+        // Désactivé : échec, pour que le drapeau d'import ne soit pas posé.
+        guard root != nil else { return ImportReport(succeeded: false) }
         var byMonth: [String: [String: DayRecord]] = [:]
         let decoder = JSONDecoder()
         for (day, data) in legacy.curves {
@@ -202,14 +211,24 @@ actor EnergyStore {
 
     /// Supprime les fichiers des mois entièrement antérieurs à la fenêtre de
     /// rétention. Retourne le nombre de fichiers supprimés.
+    ///
+    /// Garde-fou contre un saut d'horloge : le mois le plus récent n'est
+    /// jamais supprimé, et rien ne l'est si tous les mois stockés sont hors
+    /// fenêtre (horloge faussée plutôt que deux ans d'absence).
     @discardableResult
     func prune(now: Date) -> Int {
         guard let cutoff = Calendar.current.date(byAdding: .day, value: -Self.retentionDays, to: now)
         else { return 0 }
         // Un mois dont le dernier jour précède le jour limite est entièrement périmé.
         let cutoffMonth = String(Self.dayFormatter.string(from: cutoff).prefix(7))
+        let months = storedMonthKeys()
+        guard let newest = months.last else { return 0 }
+        guard newest >= cutoffMonth else {
+            Self.logger.notice("Retention skipped: every stored month is older than \(Self.retentionDays) days (clock jump?)")
+            return 0
+        }
         var removed = 0
-        for monthKey in storedMonthKeys() where monthKey < cutoffMonth {
+        for monthKey in months where monthKey < cutoffMonth && monthKey != newest {
             do {
                 try fileManager.removeItem(at: fileURL(monthKey))
                 removed += 1
@@ -297,6 +316,7 @@ actor EnergyStore {
 
     /// Mois en cache, sinon lu sur disque ; nil si le mois est bloqué.
     private func loadMonth(_ monthKey: String) -> Month? {
+        guard root != nil else { return nil }
         if let month = cache[monthKey] {
             touch(monthKey)
             return month
@@ -398,7 +418,7 @@ actor EnergyStore {
 
     /// Mois présents sur disque (`YYYY/YYYY-MM.json`), triés.
     private func storedMonthKeys() -> [String] {
-        guard let years = try? fileManager.contentsOfDirectory(atPath: root.path) else { return [] }
+        guard let root, let years = try? fileManager.contentsOfDirectory(atPath: root.path) else { return [] }
         var keys: [String] = []
         for year in years where year.count == 4 && year.allSatisfy(\.isNumber) {
             let files = (try? fileManager.contentsOfDirectory(
@@ -411,8 +431,10 @@ actor EnergyStore {
         return keys.sorted()
     }
 
+    /// Appelé seulement pour un magasin actif (`loadMonth` et
+    /// `storedMonthKeys` filtrent le cas désactivé).
     private func fileURL(_ monthKey: String) -> URL {
-        root.appendingPathComponent(String(monthKey.prefix(4)), isDirectory: true)
+        (root ?? URL(fileURLWithPath: "/dev/null")).appendingPathComponent(String(monthKey.prefix(4)), isDirectory: true)
             .appendingPathComponent("\(monthKey).json")
     }
 
