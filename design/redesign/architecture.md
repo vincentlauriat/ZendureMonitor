@@ -8,7 +8,7 @@ Convention: `file:line` refers to the repository root. Apple API availability ma
 
 ## 0. Summary
 
-The app works and its pure logic is well isolated and well tested: `Sources/Shared/*`, the parsers and the MQTT codec are covered by 159 XCTest cases. The weak point is one `@MainActor ObservableObject`, `Monitor` (1221 lines). It owns polling, three device transports, energy integration, persistence, notifications, the widget hand-off, collector sync and about 25 user settings. It publishes about 40 `@Published` properties that every view observes wholesale.
+The app works and its pure logic is well isolated and well tested: `Sources/Shared/*` (now the `ZendureCore` package, `Packages/ZendureCore`), the parsers and the MQTT codec are covered by 159 XCTest cases. The weak point is one `@MainActor ObservableObject`, `Monitor` (1221 lines). It owns polling, three device transports, energy integration, persistence, notifications, the widget hand-off, collector sync and about 25 user settings. It publishes about 40 `@Published` properties that every view observes wholesale.
 
 As a result, every 5 s poll re-evaluates every open view's body. Some of those bodies do synchronous UserDefaults scans and JSON decodes, up to 366 decodes per render in the year view. UserDefaults also serves as a time-series database.
 
@@ -160,7 +160,7 @@ Weaknesses:
 
 - **Strong:** `Shared/*`, the parsers, `MQTTPacket`, `CloudKey`, `ZendureAppAPI` and `SunRoadGeometry` are pure and tested (18 test files, 159 tests, XCTest only, no Swift Testing).
 - **Weak:** `Monitor` is untestable as written. It hard-codes `UserDefaults.standard`, `URLSession`, `Date.now`, `UNUserNotificationCenter`, `WidgetCenter` and `KeychainHelper`. All orchestration rules (fallback stickiness, auto-switch, staleness, per-device watchdogs, collector merge) have **zero tests**. Those rules are exactly where regressions have happened (comments cite incidents: Monitor.swift:228-229, 294-296).
-- **Structural:** the hand-maintained file list in project.yml means each new pure file must be added in two places. The widget compiles `Sources/Shared` directly. A local Swift package fixes both.
+- **Structural:** the hand-maintained file list in project.yml means each new pure file must be added in two places. The widget compiles `Sources/Shared` directly. A local Swift package fixes both. (Done for `Sources/Shared`: it is now `Packages/ZendureCore`, linked by the app, the widget and the tests.)
 
 ### 1.9 Weakness ranking
 
