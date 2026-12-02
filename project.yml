@@ -95,6 +95,11 @@ targets:
       - path: Sources/Shared/SolarForecast.swift
       - path: Sources/Shared/OutageWatchdog.swift
       - path: Sources/Shared/BatteryAlerts.swift
+      - path: Sources/Monitor.swift
+      - path: Sources/MonitorDependencies.swift
+      - path: Sources/Cloud/CloudService.swift
+      - path: Sources/Cloud/KeychainHelper.swift
+      - path: Sources/Shared/WidgetSnapshot.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitorTests
