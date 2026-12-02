@@ -182,7 +182,7 @@ struct HistoryView: View {
                 .frame(maxWidth: 320, alignment: .leading)
 
                 if days.isEmpty {
-                    Text("Pas encore de données — lance une actualisation.")
+                    Text("Pas encore de données — lancez une actualisation.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {

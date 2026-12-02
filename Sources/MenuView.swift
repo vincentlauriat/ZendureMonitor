@@ -386,7 +386,7 @@ struct MenuView: View {
         }
         if monitor.notificationsDenied {
             HStack(spacing: 6) {
-                Label("Notifications refus\u{00e9}es \u{2014} l'alerte batterie faible ne s'affichera pas.", systemImage: "bell.slash")
+                Label("Notifications refusées — les alertes activées ne s'afficheront pas.", systemImage: "bell.slash")
                     .font(.caption2)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)

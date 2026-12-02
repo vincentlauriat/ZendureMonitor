@@ -259,10 +259,10 @@ struct DayCurvesView: View {
         return MetricCard(title: "Prévision solaire", systemImage: "sun.max.fill") {
             VStack(alignment: .leading, spacing: 10) {
                 if latitude == 0 && longitude == 0 {
-                    Text("Renseignez la position de l'installation (SunRoad → réglages) pour obtenir une prévision.")
+                    Text("Renseignez la position de l'installation (Réglages → Soleil) pour obtenir une prévision.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if arrays.isEmpty {
-                    Text("Renseignez vos champs de panneaux (SunRoad → réglages) pour obtenir une prévision.")
+                    Text("Renseignez vos champs de panneaux (Réglages → Soleil) pour obtenir une prévision.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if forecast.isEmpty {
                     HStack(spacing: 6) {

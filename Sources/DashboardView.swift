@@ -237,11 +237,22 @@ struct DashboardContent: View {
                 }
                 LegendRow(color: monitor.usingFallback ? .orange : .green,
                           label: "Connexion",
-                          value: monitor.usingFallback ? String(localized: "hôte de secours") : String(localized: "réseau local"))
+                          value: connectionValue)
                 LegendRow(color: .gray, label: "Mise à jour",
                           value: state.updatedAt.formatted(date: .omitted, time: .standard))
             }
         }
+    }
+
+    /// Par où arrivent les données : le cloud en mode Cloud, sinon l'hôte
+    /// local principal ou de secours (même règle que le pied du panneau).
+    private var connectionValue: String {
+        if monitor.connectionMode == .cloud {
+            return monitor.autoSwitchedToCloud
+                ? String(localized: "Cloud Zendure — bascule auto")
+                : String(localized: "Cloud Zendure")
+        }
+        return monitor.usingFallback ? String(localized: "hôte de secours") : String(localized: "réseau local")
     }
 
     // MARK: - Historique
