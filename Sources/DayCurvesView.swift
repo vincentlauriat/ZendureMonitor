@@ -21,6 +21,18 @@ struct DayCurvesView: View {
     /// Heure survolée, partagée par toutes les courbes du jour : la même
     /// heure se lit sur chaque carte pour rapprocher les flux.
     @State private var hoverDate: Date?
+    /// Courbes chargées hors de `body` (EnergyStore), avec le jour concerné :
+    /// rien n'est affiché pour un jour tant que ses courbes ne sont pas là.
+    @State private var loaded: LoadedDay?
+    /// Jours mesurés pour la navigation, gardés d'un jour à l'autre.
+    @State private var curveDays: [String] = []
+
+    private struct LoadedDay {
+        let day: String
+        let curves: DayCurves?
+        /// La veille, pour l'écart de consommation.
+        let previous: DayCurves?
+    }
 
     enum Scale: String, CaseIterable {
         case day, week, month, year
@@ -34,7 +46,8 @@ struct DayCurvesView: View {
 
     private var today: String { monitor.todayCurves.day }
     private var day: String { selectedDay ?? today }
-    private var curves: DayCurves? { monitor.dayCurves(for: day) }
+    private var isLoaded: Bool { loaded?.day == day }
+    private var curves: DayCurves? { isLoaded ? loaded?.curves : nil }
     private var isToday: Bool { day == today }
 
     var body: some View {
@@ -70,7 +83,9 @@ struct DayCurvesView: View {
             } else if let curves, !curves.solar.isEmpty {
                 solarCard(curves)
             }
-            if let curves, !curves.home.isEmpty || !curves.battery.isEmpty {
+            if !isLoaded {
+                EmptyView()
+            } else if let curves, !curves.home.isEmpty || !curves.battery.isEmpty {
                 batteryCard(curves)
                 socCard(curves)
                 consumptionCard(curves)
@@ -97,6 +112,24 @@ struct DayCurvesView: View {
             hoverDate = nil
             await monitor.loadServerCurves(day: day)
         }
+        .task(id: "\(day)|\(monitor.energyRevision)") {
+            await reload()
+        }
+    }
+
+    /// Charge les courbes du jour affiché, de la veille et la liste des jours
+    /// mesurés — appelé à chaque changement de jour ou de données d'énergie.
+    private func reload() async {
+        let day = self.day
+        let curves = await monitor.loadDayCurves(for: day)
+        var previous: DayCurves?
+        if let previousDay = Self.previousDay(day) {
+            previous = await monitor.loadDayCurves(for: previousDay)
+        }
+        let days = await monitor.loadCurveDays()
+        guard !Task.isCancelled else { return }
+        loaded = LoadedDay(day: day, curves: curves, previous: previous)
+        curveDays = days
     }
 
     // MARK: - Navigation
@@ -104,7 +137,7 @@ struct DayCurvesView: View {
     private var dayNavigator: some View {
         // Voisins par comparaison, pas par position : un jour choisi au
         // calendrier peut ne pas figurer dans la liste des jours mesurés.
-        let days = monitor.dayCurvesDays
+        let days = curveDays
         let previous = days.last { $0 < day }
         let next = days.first { $0 > day && $0 <= today }
         return HStack {
@@ -210,7 +243,7 @@ struct DayCurvesView: View {
     }
 
     private func consumptionCard(_ curves: DayCurves) -> some View {
-        let yesterday = Self.previousDay(day).flatMap { monitor.dayCurves(for: $0) }
+        let yesterday = isLoaded ? loaded?.previous : nil
         let change: Double? = yesterday.flatMap { previous in
             previous.homeWh >= 100 ? (curves.homeWh - previous.homeWh) / previous.homeWh : nil
         }
