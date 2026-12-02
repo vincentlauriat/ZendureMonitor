@@ -9,5 +9,5 @@
 - "Notifications are off" is now shown whenever **any** alert is enabled, not only the low-battery one.
 - **VoiceOver** reads the menu bar item as one sentence: solar, battery, home and whether the house is drawing from the grid.
 - The History window no longer re-reads its stored data every 5 seconds while it is open.
-- **English**: 86 labels that were still in French are now translated.
+- **English**: 121 labels that were still in French are now translated.
 - The forecast card now points to **Settings → Sun** for the location and panel arrays.
