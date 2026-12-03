@@ -1252,6 +1252,12 @@
     "Demandées à l'activation d'une alerte" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Requested when an alert is enabled" } } }
     },
+    "la maison vit sur sa batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "the house runs on its battery" } } }
+    },
+    "la production couvre la maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "production covers the house" } } }
+    },
     "la maison tire du réseau" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "the house draws from the grid" } } }
     },

@@ -131,8 +131,10 @@ struct MenuBarLabel: View {
     enum GlyphState: Equatable {
         /// Pas de Smart CT : origine de l'électricité inconnue, soleil neutre.
         case neutral
-        /// La maison vit sur son solaire et sa batterie : vert, feuille.
-        case selfSupplied
+        /// Le solaire couvre la maison et il en reste : vert, feuille.
+        case surplus
+        /// Autoconsommation sur la batterie, qui se vide : bleu, batterie.
+        case battery
         /// La maison tire du réseau : orange, éclair.
         case drawingFromGrid
         /// Hors ligne, données périmées ou injoignables : rouge, point d'exclamation.
@@ -145,8 +147,12 @@ struct MenuBarLabel: View {
             return .problem
         }
         guard let state = monitor.state, let ct = monitor.ctReport else { return .neutral }
-        return EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
-            ? .drawingFromGrid : .selfSupplied
+        switch HomeSupply(ctTotal: ct.totalPower, gridIn: state.gridInputPower,
+                          batteryDischarge: state.packInputPower) {
+        case .surplus: return .surplus
+        case .battery: return .battery
+        case .grid: return .drawingFromGrid
+        }
     }
 
     private var sunSymbol: String {
@@ -168,7 +174,8 @@ struct MenuBarLabel: View {
         let badgeName: String
         switch state {
         case .neutral: return nil
-        case .selfSupplied: color = .systemGreen; badgeName = "leaf.fill"
+        case .surplus: color = .systemGreen; badgeName = "leaf.fill"
+        case .battery: color = .systemBlue; badgeName = "battery.50percent"
         case .drawingFromGrid: color = .systemOrange; badgeName = "bolt.fill"
         case .problem: color = .systemRed; badgeName = "exclamationmark"
         }
@@ -219,9 +226,12 @@ struct MenuBarLabel: View {
         }
         parts.append(String(localized: "maison \(Format.watts(state.outputHomePower))"))
         if let ct = monitor.ctReport {
-            parts.append(EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
-                         ? String(localized: "la maison tire du réseau")
-                         : String(localized: "la maison vit sur son solaire et sa batterie"))
+            switch HomeSupply(ctTotal: ct.totalPower, gridIn: state.gridInputPower,
+                              batteryDischarge: state.packInputPower) {
+            case .surplus: parts.append(String(localized: "la production couvre la maison"))
+            case .battery: parts.append(String(localized: "la maison vit sur sa batterie"))
+            case .grid: parts.append(String(localized: "la maison tire du réseau"))
+            }
         }
         return String(localized: "Zendure Monitor : \(parts.joined(separator: ", "))")
     }
