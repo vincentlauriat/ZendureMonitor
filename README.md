@@ -14,6 +14,8 @@ Click the icon for the details: battery state of charge, charge/discharge power,
 
 New in 2.6: day curves and totals are kept **on your Mac for two years**, every view uses **one colour per energy source**, VoiceOver describes every chart and *Reduce Motion* is honoured, plus **keyboard shortcuts** (⌘1–⌘3, ⌘R, ⇧⌘E, ⌘←/⌘→) and `zendure-monitor://` links.
 
+**3.0 beta** (beta channel, macOS 26+): one main window with a sidebar (Now, Energy, Sun, Devices), a regular Dock app, a compact menu-bar panel, *Adjust Limits…* with a dated write log and restore, and six-pane Settings. See [release notes](release/release-notes-3.0.0-beta.1.md).
+
 New in 2.5.2: battery charts now draw **charging above zero and discharging below**, the solar forecast is **overlaid on the measured production**, and every day chart shares **one time scale with a hover cursor** to read correlations — plus a VoiceOver label for the menu bar item and 121 labels translated into English.
 
 New in 2.5.1: **automatic update checks now really run** — until now they only started after you had clicked *Check for updates…* once in the session. If you are on 2.5.0, check manually one last time.
@@ -265,7 +267,7 @@ While a window is open (the menu bar is hidden otherwise, the app being `LSUIEle
 
 ### Beta update channel
 
-Sparkle only offers appcast items without a `<sparkle:channel>` by default. To also receive items tagged `<sparkle:channel>beta</sparkle:channel>` (no UI toggle yet):
+Sparkle only offers appcast items without a `<sparkle:channel>` by default. To also receive items tagged `<sparkle:channel>beta</sparkle:channel>` (from 3.0, also Settings → Advanced → Beta updates):
 
 ```bash
 defaults write fr.lauriat.ZendureMonitor betaUpdates -bool true    # opt in
@@ -273,6 +275,8 @@ defaults delete fr.lauriat.ZendureMonitor betaUpdates              # back to sta
 ```
 
 The key is read by `UpdaterDelegate.allowedChannels(for:)` on every check, so no relaunch is needed.
+
+To publish a beta: `CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1`. The script adds the item to `appcast.xml` with its channel tag and keeps the stable item; it takes the minimum macOS from the built app's `LSMinimumSystemVersion`. A stable release rewrites the feed.
 
 ## Roadmap
 
@@ -303,7 +307,8 @@ The key is read by `UpdaterDelegate.allowedChannels(for:)` on every check, so no
 - [x] v2.5.0 — Measurements tab: date picker, Week / Month / Year totals (app + collector `/totals`, coverage shown)
 - [x] v2.5.1 — automatic update checks start at launch (they previously waited for a first manual check)
 - [x] v2.5.2 — battery charts charge-up / discharge-down, forecast overlaid on measured production, day charts on one time scale with a shared hover cursor, cloud connection row, VoiceOver menu bar label, 121 missing translations, history renders without disk reads
-- [ ] Next — **full UX overhaul**, SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
+- [ ] v3.0 — **full UX overhaul** (beta 1 out: main window, Now, Devices, Adjust Limits, Settings, menu-bar panel; next: Energy merge, widgets, App Intents)
+- [ ] Next — SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
 - [x] v2.6.0 — file-backed history kept 2 years, shared energy palette and SOC thresholds, VoiceOver chart descriptors, Reduce Motion, menu commands and shortcuts, `zendure-monitor://` deep links, widget links
 - [ ] v2.5 — off-peak/peak-hours optimizer (local scheduler via `POST /properties/write`)
 
