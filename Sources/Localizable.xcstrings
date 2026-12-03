@@ -1999,6 +1999,63 @@
     "▼ décharge" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "▼ discharging" } } }
     },
+    "Calques" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Layers" } } }
+    },
+    "Calques affichés dans la scène" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Layers shown in the scene" } } }
+    },
+    "Moment affiché dans la scène" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Time shown in the scene" } } }
+    },
+    "Revenir à l'heure actuelle" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Back to the current time" } } }
+    },
+    "Prévision" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Forecast" } } }
+    },
+    "Orientations" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Orientation" } } }
+    },
+    "Section" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Section" } } }
+    },
+    "Ouvrir une section" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open a Section" } } }
+    },
+    "Ouvrir une section de Zendure Monitor" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open a Zendure Monitor Section" } } }
+    },
+    "Ouvre la fenêtre de Zendure Monitor sur la section choisie." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Opens the Zendure Monitor window on the chosen section." } } }
+    },
+    "Ouvrir ${section}" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open ${section}" } } }
+    },
+    "État solaire" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar Status" } } }
+    },
+    "État de l'installation solaire" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar Installation Status" } } }
+    },
+    "Donne la production solaire, la charge de la batterie, la consommation de la maison et l'état du réseau. Lecture seule." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Gives solar production, battery charge, home consumption and grid status. Read-only." } } }
+    },
+    "Zendure Monitor : pas encore de données. Réessayez dans quelques secondes." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor: no data yet. Try again in a few seconds." } } }
+    },
+    "Zendure Monitor : le SolarFlow ne répond pas. Vérifiez qu'il est allumé et joignable." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor: the SolarFlow is not responding. Check that it is on and reachable." } } }
+    },
+    "réseau non mesuré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "grid not measured" } } }
+    },
+    "soutirage réseau %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "drawing %@ from the grid" } } }
+    },
+    "injection réseau %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "exporting %@ to the grid" } } }
+    },
     "Exporter l'historique CSV…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }

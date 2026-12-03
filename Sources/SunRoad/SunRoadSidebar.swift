@@ -1,11 +1,11 @@
 import SwiftUI
 import ZendureCore
 
-/// Panneau latéral de la fenêtre SunRoad — hérite des cartes de l'ancienne
-/// fenêtre Soleil (fusion Phase E) : la scène 3D remplace le dôme céleste et
-/// le compas solaire, tout le reste vit ici en cartes repliables. Les sliders
-/// d'orientation écrivent `sunArrays` : les panneaux pivotent dans la scène
-/// pendant le geste.
+/// Contenu de l'inspecteur de la section Soleil — hérite des cartes de
+/// l'ancienne fenêtre Soleil (fusion Phase E), rangées en trois groupes :
+/// Prévision, Soleil, Champs de panneaux. Les cartes restent repliables
+/// (mêmes clés). Les sliders d'orientation écrivent `sunArrays` : les
+/// panneaux pivotent dans la scène pendant le geste.
 struct SunRoadSidebar: View {
     @EnvironmentObject private var monitor: Monitor
     @ObservedObject var weather: WeatherService
@@ -13,7 +13,6 @@ struct SunRoadSidebar: View {
     var longitude: Double
     var date: Date
 
-    @AppStorage("sunPeakWatts") private var legacyPeakWatts: Double = 0
     @AppStorage(PanelArrayStore.key) private var arraysJSON: String = ""
 
     private var arrays: [PanelArray] { PanelArrayStore.decode(arraysJSON) }
@@ -24,27 +23,34 @@ struct SunRoadSidebar: View {
         let track = SunCalc.track(on: date, latitude: latitude, longitude: longitude)
         let twilight = SunCalc.twilight(on: date, latitude: latitude, longitude: longitude)
         ScrollView {
-            VStack(spacing: 10) {
-                orientationsCard(sun, track: track)
-                productionCard()
-                ephemeridesCard(sun)
-                lightCard(sun, twilight: twilight)
-                yieldCard(sun, track: track)
-                weatherCard(sun)
+            VStack(alignment: .leading, spacing: 20) {
+                group("Prévision") {
+                    productionCard()
+                    yieldCard(sun, track: track)
+                    weatherCard(sun)
+                }
+                group("Soleil") {
+                    ephemeridesCard(sun)
+                    lightCard(sun, twilight: twilight)
+                }
+                group("Champs de panneaux") {
+                    orientationsCard(sun, track: track)
+                }
             }
-            .padding(10)
+            .padding(12)
         }
-        .frame(width: 332)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear { materializeLegacyArray() }
     }
 
-    /// L'ancien réglage « puissance crête » seul devient un champ plein sud
-    /// 30° tant qu'aucun champ n'a été décrit (comme dans l'ancienne fenêtre).
-    private func materializeLegacyArray() {
-        guard PanelArrayStore.decode(arraysJSON).isEmpty, legacyPeakWatts > 0 else { return }
-        arraysJSON = PanelArrayStore.encode([PanelArray(peakWatts: legacyPeakWatts,
-                                                        azimuth: 180, tilt: 30)])
+    /// Un groupe de cartes sous un titre de section.
+    private func group<Content: View>(_ title: LocalizedStringKey,
+                                      @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
     }
 
     private func binding(for id: UUID) -> Binding<PanelArray> {
@@ -62,7 +68,7 @@ struct SunRoadSidebar: View {
     // MARK: - Champs de panneaux (sliders branchés sur la 3D)
 
     private func orientationsCard(_ sun: SunCalc.Ephemeris, track: [SunCalc.Position]) -> some View {
-        MetricCard(title: "Champs de panneaux", systemImage: "square.stack.3d.up",
+        MetricCard(title: "Orientations", systemImage: "square.stack.3d.up",
                    collapseKey: "sunroadCollapseArrays",
                    collapsedSummary: Format.watts(SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation, sunAzimuth: sun.azimuth))) {
             if arrays.isEmpty {
