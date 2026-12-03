@@ -35,6 +35,9 @@ struct SolarProductionWidget: Widget {
         StaticConfiguration(kind: "SolarProduction", provider: SolarProvider()) { entry in
             SolarWidgetView(entry: entry)
                 .containerBackground(for: .widget) { Color.clear }
+                // Tap anywhere opens the dashboard; the large family's 14-day
+                // bars link to the history instead.
+                .widgetURL(URL(string: "zendure-monitor://dashboard"))
         }
         .configurationDisplayName("Production solaire")
         .description(String(localized: "Production, batterie et énergie du jour."))
@@ -93,9 +96,9 @@ struct SolarWidgetView: View {
                         .minimumScaleFactor(0.7)
                 }
                 if let soc = snapshot.electricLevel {
-                    Label("\(Int(soc)) %", systemImage: "battery.100percent")
+                    Label("\(Int(soc)) %", systemImage: BatteryStyle.symbol(soc))
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(soc <= 15 ? .red : .secondary)
+                        .foregroundStyle(BatteryStyle.color(soc))
                 }
                 Label(WidgetFormat.watts(snapshot.outputHomePower), systemImage: "house")
                     .font(.caption.monospacedDigit())
@@ -144,9 +147,9 @@ struct SolarWidgetView: View {
                 }
                 Spacer()
                 if let soc = snapshot.electricLevel {
-                    Label("\(Int(soc)) %", systemImage: "battery.100percent")
+                    Label("\(Int(soc)) %", systemImage: BatteryStyle.symbol(soc))
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(soc <= 15 ? .red : .secondary)
+                        .foregroundStyle(BatteryStyle.color(soc))
                 }
                 Label(WidgetFormat.watts(snapshot.outputHomePower), systemImage: "house")
                     .font(.callout.monospacedDigit())
@@ -154,18 +157,24 @@ struct SolarWidgetView: View {
             }
             MiniSparkline(values: snapshot.solarHistory)
                 .frame(height: 42)
-            if let days = snapshot.dailyEnergy, days.count > 1 {
-                MiniBars(days: days)
-                    .frame(maxHeight: .infinity)
-                HStack {
-                    Text("\(days.count) derniers jours")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    let total = days.reduce(0) { $0 + $1.wh }
-                    Text("Total : \(WidgetFormat.kilowattHours(total))")
-                        .monospacedDigit()
+            if let days = snapshot.dailyEnergy, days.count > 1,
+               let historyURL = URL(string: "zendure-monitor://history") {
+                Link(destination: historyURL) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        MiniBars(days: days)
+                            .frame(maxHeight: .infinity)
+                        HStack {
+                            Text("\(days.count) derniers jours")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            let total = days.reduce(0) { $0 + $1.wh }
+                            Text("Total : \(WidgetFormat.kilowattHours(total))")
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                        }
+                        .font(.caption2)
+                    }
                 }
-                .font(.caption2)
             } else {
                 Spacer(minLength: 0)
             }
@@ -257,5 +266,25 @@ enum WidgetFormat {
     static func kilowattHours(_ wh: Double) -> String {
         wh >= 1000 ? String(format: "%.2f kWh", locale: .current, wh / 1000)
                    : "\(Int(wh.rounded())) Wh"
+    }
+}
+
+/// Niveau de charge : mêmes seuils que l'app (BatteryLevel, ZendureCore).
+/// La couleur d'état est doublée par la forme du symbole et le pourcentage.
+private enum BatteryStyle {
+    static func color(_ soc: Double) -> Color {
+        switch BatteryLevel.severity(soc) {
+        case .low: .red
+        case .warning: .orange
+        case .normal: .secondary
+        }
+    }
+
+    static func symbol(_ soc: Double) -> String {
+        switch BatteryLevel.severity(soc) {
+        case .low: "battery.0percent"
+        case .warning: "battery.25percent"
+        case .normal: "battery.100percent"
+        }
     }
 }

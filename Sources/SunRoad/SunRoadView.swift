@@ -106,6 +106,7 @@ struct SunRoadView: View {
                             .opacity(0.4)
                             .padding(16)
                             .help("Réafficher le bandeau d'informations")
+                .accessibilityLabel(Text("Réafficher le bandeau d'informations"))
                         } else {
                             hud
                         }
@@ -161,6 +162,8 @@ struct SunRoadView: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help(houseDefined ? "Centre : la maison désignée dans la scène" : "Définir ma maison — le centre exact de la scène")
+                .accessibilityLabel(houseDefined ? Text("Centre : la maison désignée dans la scène")
+                                                 : Text("Définir ma maison — le centre exact de la scène"))
                 Button {
                     showSidebar.toggle()
                 } label: {
@@ -168,6 +171,7 @@ struct SunRoadView: View {
                 }
                 .buttonStyle(.borderless)
                 .help(showSidebar ? "Masquer le panneau latéral" : "Afficher le panneau latéral")
+                .accessibilityLabel(showSidebar ? Text("Masquer le panneau latéral") : Text("Afficher le panneau latéral"))
                 Button {
                     hudHidden = true
                 } label: {
@@ -175,6 +179,7 @@ struct SunRoadView: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Masquer le bandeau d'informations sur la scène")
+                .accessibilityLabel(Text("Masquer le bandeau d'informations sur la scène"))
             }
             if pickingHouse {
                 Label("Cliquez sur votre maison dans la scène — son emprise devient le centre exact.",
@@ -235,6 +240,7 @@ struct SunRoadView: View {
             }
             .buttonStyle(.borderless)
             .help("Recharger le quartier depuis OpenStreetMap")
+            .accessibilityLabel(Text("Recharger le quartier depuis OpenStreetMap"))
             .disabled(neighborhood == .loading)
         }
         .font(.caption)
@@ -345,7 +351,8 @@ struct SunRoadView: View {
     private var notConfigured: some View {
         VStack(spacing: 14) {
             Image(systemName: "cube.transparent")
-                .font(.system(size: 44))
+                .font(.largeTitle)
+                .imageScale(.large)
                 .foregroundStyle(.secondary)
             Text("SunRoad a besoin de la position de la maison")
                 .font(.headline)

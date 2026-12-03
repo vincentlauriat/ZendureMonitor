@@ -10,9 +10,13 @@ struct GaugeSegment: Identifiable {
 /// Composant repris de MacInside pour un style commun entre les apps.
 struct CircularGauge: View {
     var segments: [GaugeSegment]
+    /// Ce que mesure l'anneau, lu par VoiceOver avant la valeur centrale.
+    var accessibilityTitle: LocalizedStringKey = "Batterie"
     var lineWidth: CGFloat = 11
     var centerText: String
     var centerSubtext: String? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -40,7 +44,11 @@ struct CircularGauge: View {
             }
             .padding(.horizontal, lineWidth * 1.5)
         }
-        .animation(.easeInOut(duration: 0.4), value: segments.map(\.value))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: segments.map(\.value))
+        // « Batterie, 76 %, charge » : un seul élément, titre puis valeur.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(accessibilityTitle))
+        .accessibilityValue(Text(verbatim: [centerText, centerSubtext].compactMap { $0 }.joined(separator: ", ")))
     }
 
     private struct StackedSegment: Identifiable {

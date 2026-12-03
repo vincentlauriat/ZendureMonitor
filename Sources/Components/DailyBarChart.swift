@@ -6,6 +6,8 @@ import Charts
 struct DailyBarChart: View {
     var days: [DayEnergy]
     var color: Color
+    /// Titre lu par VoiceOver (description du graphique).
+    var accessibilityTitle: String = String(localized: "Production quotidienne")
 
     var body: some View {
         Chart(days) { day in
@@ -32,5 +34,10 @@ struct DailyBarChart: View {
             }
         }
         .chartLegend(.hidden)
+        .accessibilityChartDescriptor(ChartDescriptor(
+            title: accessibilityTitle, xTitle: String(localized: "Jour"), unit: "kWh",
+            series: [.init(name: accessibilityTitle,
+                           points: days.map { ($0.date.formatted(.dateTime.day().month(.wide)), $0.wh / 1000) },
+                           isContinuous: false)]))
     }
 }

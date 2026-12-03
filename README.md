@@ -244,6 +244,34 @@ codesign --force --deep -s - build/Build/Products/Debug/ZendureMonitor.app
 open build/Build/Products/Debug/ZendureMonitor.app
 ```
 
+### Deep links and keyboard shortcuts
+
+The app registers the `zendure-monitor://` URL scheme (`CFBundleURLTypes` in `project.yml`; parsing in `ZendureCore/DeepLink.swift`, unit-tested). Each link opens or focuses its single-instance window:
+
+| URL | Opens |
+|---|---|
+| `zendure-monitor://dashboard` | Dashboard (also the widget tap target) |
+| `zendure-monitor://history` | History (also the large widget's 14-day bars) |
+| `zendure-monitor://history/day?date=2026-11-28` | History → Measures → Day, on that date |
+| `zendure-monitor://sunroad` | SunRoad |
+
+```bash
+open "zendure-monitor://history/day?date=2026-11-28"
+```
+
+While a window is open (the menu bar is hidden otherwise, the app being `LSUIElement`): ⌘1 Dashboard, ⌘2 History, ⌘3 SunRoad (Window menu), ⌘R Refresh, ⇧⌘E Export history CSV, ⌘← / ⌘→ previous / next day or period in History, and *Check for Updates…* in the app menu.
+
+### Beta update channel
+
+Sparkle only offers appcast items without a `<sparkle:channel>` by default. To also receive items tagged `<sparkle:channel>beta</sparkle:channel>` (no UI toggle yet):
+
+```bash
+defaults write fr.lauriat.ZendureMonitor betaUpdates -bool true    # opt in
+defaults delete fr.lauriat.ZendureMonitor betaUpdates              # back to stable
+```
+
+The key is read by `UpdaterDelegate.allowedChannels(for:)` on every check, so no relaunch is needed.
+
 ## Roadmap
 
 - [x] v1.0 — live production in the menu bar, local zenSDK polling, Bonjour discovery, Sparkle auto-update

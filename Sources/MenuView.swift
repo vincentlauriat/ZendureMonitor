@@ -17,11 +17,13 @@ struct MenuView: View {
     @AppStorage("showConsumptionCard") private var showConsumptionCard = true
     @AppStorage("showHistoryCard") private var showHistoryCard = true
 
-    private let solarColor = Color.yellow
-    private let homeColor = Color.blue
-    private let gridColor = Color.orange
-    private let chargeColor = Color.green
-    private let dischargeColor = Color.orange
+    private let solarColor = EnergyPalette.solar
+    private let homeColor = EnergyPalette.home
+    private let gridColor = EnergyPalette.grid
+    // Le sens n'est pas une teinte : charge et décharge prennent la couleur
+    // batterie, le libellé et le signe disent le sens.
+    private let chargeColor = EnergyPalette.battery
+    private let dischargeColor = EnergyPalette.battery
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -77,11 +79,13 @@ struct MenuView: View {
                 Group {
                     switch chartPeriod {
                     case "today":
-                        SparklineChart(values: monitor.todayCurve, color: solarColor)
+                        SparklineChart(values: monitor.todayCurve, color: solarColor,
+                                       accessibilityTitle: String(localized: "Production solaire"))
                     case "14d":
                         DailyBarChart(days: monitor.dailyEnergy, color: solarColor)
                     default:
-                        SparklineChart(values: monitor.solarHistory, color: solarColor)
+                        SparklineChart(values: monitor.solarHistory, color: solarColor,
+                                       accessibilityTitle: String(localized: "Production solaire"))
                     }
                 }
                 .frame(height: 36)
@@ -116,7 +120,7 @@ struct MenuView: View {
             HStack(alignment: .center, spacing: 16) {
                 let soc = state.electricLevel ?? 0
                 CircularGauge(
-                    segments: [GaugeSegment(value: soc, color: socColor(soc))],
+                    segments: [GaugeSegment(value: soc, color: EnergyPalette.soc(soc))],
                     centerText: "\(Int(soc)) %",
                     centerSubtext: flowSubtext(state)
                 )
@@ -127,7 +131,8 @@ struct MenuView: View {
                               value: state.batteryFlow > 5 ? Format.watts(state.batteryFlow) : "—")
                     LegendRow(color: dischargeColor, label: "Décharge",
                               value: state.batteryFlow < -5 ? Format.watts(-state.batteryFlow) : "—")
-                    SparklineChart(values: monitor.flowHistory, color: state.batteryFlow >= 0 ? chargeColor : dischargeColor, baseline: 0)
+                    SparklineChart(values: monitor.flowHistory, color: state.batteryFlow >= 0 ? chargeColor : dischargeColor, baseline: 0,
+                                   accessibilityTitle: String(localized: "Batterie : charge au-dessus de zéro, décharge en dessous"))
                         .frame(height: 26)
                         .openDashboardOnDoubleClick(openWindow)
                 }
@@ -135,7 +140,7 @@ struct MenuView: View {
             if !state.packs.isEmpty {
                 VStack(spacing: 4) {
                     ForEach(Array(state.packs.enumerated()), id: \.element.id) { index, pack in
-                        LegendRow(color: .teal,
+                        LegendRow(color: EnergyPalette.battery,
                                   label: "Pack \(index + 1)",
                                   value: packSummary(pack))
                     }
@@ -160,7 +165,8 @@ struct MenuView: View {
             VStack(alignment: .leading, spacing: 8) {
                 LegendRow(color: homeColor, label: "Vers la maison", value: Format.watts(state.outputHomePower))
                 LegendRow(color: gridColor, label: "Depuis le réseau", value: Format.watts(state.gridInputPower))
-                SparklineChart(values: monitor.homeHistory, color: homeColor)
+                SparklineChart(values: monitor.homeHistory, color: homeColor,
+                               accessibilityTitle: String(localized: "Vers la maison"))
                     .frame(height: 36)
                     .openDashboardOnDoubleClick(openWindow)
                 if let stored = EnergyMath.storedShare(storedWh: monitor.storedTodayWh,
@@ -285,13 +291,7 @@ struct MenuView: View {
     }
 
     private func exportCSV() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.commaSeparatedText]
-        panel.nameFieldStringValue = "zendure-production.csv"
-        NSApp.activate(ignoringOtherApps: true)
-        if panel.runModal() == .OK, let url = panel.url {
-            try? monitor.historyCSV().write(to: url, atomically: true, encoding: .utf8)
-        }
+        HistoryExport.present(monitor: monitor)
     }
 
     // MARK: - En-tete (style Juicy : actions en icones, pas de rangee de boutons)
@@ -446,14 +446,6 @@ struct MenuView: View {
     private var isStale: Bool {
         guard let state = monitor.state, monitor.lastError != nil else { return false }
         return Date.now.timeIntervalSince(state.updatedAt) > 60
-    }
-
-    private func socColor(_ soc: Double) -> Color {
-        switch soc {
-        case ..<15: return .red
-        case ..<40: return .orange
-        default: return .green
-        }
     }
 
     private func flowSubtext(_ state: DeviceState) -> String? {

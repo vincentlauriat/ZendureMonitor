@@ -27,15 +27,21 @@ struct EnergyFlowView: View {
     /// Maison affiche la consommation totale.
     var ctTotalPower: Double? = nil
 
-    private let pvColor = Color.yellow
-    private let homeColor = Color.blue
-    private let gridColor = Color.orange
-    private let batteryColor = Color.green
-    private let outletColor = Color.purple
+    private let pvColor = EnergyPalette.solar
+    private let homeColor = EnergyPalette.home
+    private let gridColor = EnergyPalette.grid
+    private let batteryColor = EnergyPalette.battery
+    private let outletColor = EnergyPalette.outlet
 
-    /// Halo pulsé partagé par les nœuds actifs (même langage que la fenêtre
-    /// Soleil : SkyDomeView anime ses badges de la même façon).
+    /// Halo pulsé partagé par les nœuds actifs.
     @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Fenêtre visible à l'écran : sinon pulsation et tirets s'arrêtent.
+    @State private var windowVisible = true
+
+    /// Mouvement continu (pulsation, défilement des tirets) : jamais avec
+    /// Réduire les animations, et seulement quand la fenêtre est visible.
+    private var animates: Bool { !reduceMotion && windowVisible }
 
     var body: some View {
         GeometryReader { geo in
@@ -117,10 +123,26 @@ struct EnergyFlowView: View {
                 hubNode(at: hub, radius: hubRadius)
             }
         }
-        .onAppear {
+        .trackingWindowVisibility($windowVisible)
+        .onAppear { updatePulse(animates) }
+        .onChange(of: animates) { _, on in updatePulse(on) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Flux d'énergie"))
+        .accessibilityValue(Text(verbatim: FlowAccessibility.summary(state: state, ctTotalPower: ctTotalPower)))
+    }
+
+    /// Démarre la pulsation, ou la fige sans transition (Réduire les
+    /// animations, fenêtre masquée) : un `repeatForever` déjà lancé ne
+    /// s'arrête qu'en réaffectant la valeur hors animation.
+    private func updatePulse(_ on: Bool) {
+        if on {
             withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
                 pulse = true
             }
+        } else {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { pulse = false }
         }
     }
 
@@ -160,9 +182,9 @@ struct EnergyFlowView: View {
         let mid = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
         let active = watts > 1
         return ZStack {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !active)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !active || !animates)) { timeline in
                 let phase: CGFloat = {
-                    guard active else { return 0 }
+                    guard active, animates else { return 0 }
                     let t = timeline.date.timeIntervalSinceReferenceDate
                     // Vitesse de défilement proportionnelle à la puissance (bornée).
                     let speed = 12.0 + min(watts / 40.0, 48.0)
@@ -175,6 +197,12 @@ struct EnergyFlowView: View {
                                                dash: active ? [7, 11] : [2, 5],
                                                dashPhase: phase))
                     .shadow(color: active ? color.opacity(0.35) : .clear, radius: 3)
+            }
+            // Réduire les animations : les tirets ne défilent plus, une
+            // pointe de flèche fixe porte le sens du flux.
+            if active, reduceMotion {
+                ArrowHead(from: start, to: end)
+                    .fill(color)
             }
             if active, showLabel {
                 wattCapsule(Format.watts(watts), tint: color)
@@ -195,7 +223,7 @@ struct EnergyFlowView: View {
                         style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 6]))
             HStack(spacing: 3) {
                 Image(systemName: "questionmark.circle")
-                    .font(.system(size: 9))
+                    .font(.caption2)
                 Text("non mesuré")
                     .font(.caption2)
             }
@@ -215,6 +243,27 @@ struct EnergyFlowView: View {
             .padding(.vertical, 2)
             .background(Capsule().fill(.regularMaterial))
             .overlay(Capsule().strokeBorder(tint.opacity(0.5), lineWidth: 1))
+    }
+
+    /// Pointe de flèche posée aux trois quarts du lien, orientée vers `to`.
+    private struct ArrowHead: Shape {
+        var from: CGPoint
+        var to: CGPoint
+
+        func path(in rect: CGRect) -> Path {
+            let dx = to.x - from.x
+            let dy = to.y - from.y
+            let length = max(1, (dx * dx + dy * dy).squareRoot())
+            let ux = dx / length, uy = dy / length
+            let tip = CGPoint(x: from.x + dx * 0.75 + ux * 5, y: from.y + dy * 0.75 + uy * 5)
+            let base = CGPoint(x: tip.x - ux * 9, y: tip.y - uy * 9)
+            var path = Path()
+            path.move(to: tip)
+            path.addLine(to: CGPoint(x: base.x - uy * 5, y: base.y + ux * 5))
+            path.addLine(to: CGPoint(x: base.x + uy * 5, y: base.y - ux * 5))
+            path.closeSubpath()
+            return path
+        }
     }
 
     private struct LinkPath: Shape {
@@ -270,7 +319,7 @@ struct EnergyFlowView: View {
 
         switch labels {
         case .below, .above:
-            let offset = radius + (detail == nil ? 22 : 28)
+            let offset = radius + (detail == nil ? 22 : 30)
             VStack(spacing: 1) {
                 Text(label)
                     .font(.caption2)
@@ -280,7 +329,7 @@ struct EnergyFlowView: View {
                     .foregroundStyle(active ? .primary : .secondary)
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 9))
+                        .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -309,7 +358,7 @@ struct EnergyFlowView: View {
                     .font(.caption2.weight(.medium))
                 if let temp = state.deviceTemperature {
                     Text(verbatim: "\(Int(temp.rounded())) °C")
-                        .font(.system(size: 9).monospacedDigit())
+                        .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
             }
@@ -323,6 +372,7 @@ struct EnergyFlowView: View {
     private func batteryNode(at point: CGPoint, radius: CGFloat) -> some View {
         CircularGauge(
             segments: [GaugeSegment(value: state.electricLevel ?? 0, color: socColor)],
+            accessibilityTitle: "Batteries",
             lineWidth: 7,
             centerText: "\(Int(state.electricLevel ?? 0)) %"
         )
@@ -350,7 +400,7 @@ struct EnergyFlowView: View {
                 HStack(spacing: 4) {
                     ForEach(state.packs) { pack in
                         Text(verbatim: pack.socLevel.map { "\(Int($0)) %" } ?? "—")
-                            .font(.system(size: 9).monospacedDigit())
+                            .font(.caption2.monospacedDigit())
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Capsule().fill(.regularMaterial))
@@ -364,10 +414,7 @@ struct EnergyFlowView: View {
     }
 
     private var socColor: Color {
-        let soc = state.electricLevel ?? 0
-        if soc < 15 { return .red }
-        if soc < 40 { return .orange }
-        return batteryColor
+        EnergyPalette.soc(state.electricLevel ?? 0)
     }
 
     private var flowText: String {

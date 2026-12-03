@@ -342,6 +342,7 @@ struct SunRoadSidebar: View {
 // MARK: - Ligne de champ (sliders) — portée de SunView
 
 private struct SunRoadArrayRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var array: PanelArray
     var index: Int
     var sun: SunCalc.Ephemeris
@@ -397,7 +398,7 @@ private struct SunRoadArrayRow: View {
                                              startPoint: .leading, endPoint: .trailing))
                         .frame(width: geo.size.width * CGFloat(min(1, max(0, factor))))
                 }
-                .animation(.easeInOut(duration: 0.6), value: factor)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: factor)
             }
             .frame(height: 5)
             // Réglage direct : la scène 3D suit le geste (les panneaux
@@ -444,6 +445,7 @@ private struct SunRoadAngleSlider: View {
             Slider(value: $value, in: range, step: step)
                 .controlSize(.mini)
                 .tint(tint)
+                .accessibilityLabel(Text(hint))
             Text(verbatim: "\(Int(value.rounded()))°")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)

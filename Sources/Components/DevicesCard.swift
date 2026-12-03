@@ -10,8 +10,9 @@ struct DevicesCard: View {
     var devices: [DeviceReading]
     var detailed = false
 
-    private let solarColor = Color.yellow
-    private let homeColor = Color.blue
+    private let solarColor = EnergyPalette.solar
+    private let homeColor = EnergyPalette.home
+    private let batteryColor = EnergyPalette.battery
 
     var body: some View {
         MetricCard(title: "Appareils", systemImage: "square.stack.3d.up.fill",
@@ -50,7 +51,7 @@ struct DevicesCard: View {
             }
             if let state = device.state {
                 LegendRow(color: solarColor, label: "Solaire", value: Format.watts(state.solarInputPower))
-                LegendRow(color: .teal, label: "Batterie", value: batteryText(state))
+                LegendRow(color: batteryColor, label: "Batterie", value: batteryText(state))
                 LegendRow(color: homeColor, label: "Vers la maison", value: Format.watts(state.outputHomePower))
                 if detailed { details(state, device: device) }
             } else {
@@ -85,7 +86,7 @@ struct DevicesCard: View {
                       value: "\(Format.watts(input)) / \(Format.watts(output))")
         }
         if let socMin = state.socMin, let socMax = state.socMax {
-            LegendRow(color: .teal, label: "Plage de charge", value: "\(Int(socMin)) % – \(Int(socMax)) %")
+            LegendRow(color: batteryColor, label: "Plage de charge", value: "\(Int(socMin)) % – \(Int(socMax)) %")
         }
         if let allowed = state.feedInAllowed {
             LegendRow(color: allowed ? .green : .gray, label: "Injection du surplus",

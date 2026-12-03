@@ -15,6 +15,8 @@ struct DayCurvesView: View {
     /// Jour affiché (`yyyy-MM-dd`) — nil = aujourd'hui.
     @State private var selectedDay: String?
     @AppStorage("measuresScale") private var scale: Scale = .day
+    /// Jour demandé par un lien `zendure-monitor://history/day?date=`.
+    @ObservedObject private var navigation = HistoryNavigation.shared
     /// Un jour de la période affichée en Semaine / Mois / Année.
     @State private var periodAnchor = Date.now
     @State private var showsDatePicker = false
@@ -38,11 +40,12 @@ struct DayCurvesView: View {
         case day, week, month, year
     }
 
-    private let batteryColor = Color.green
-    private let socColor = Color.teal
-    private let homeColor = Color.indigo
-    private let gridColor = Color.orange
-    private let solarColor = Color.orange
+    private let batteryColor = EnergyPalette.battery
+    /// Le niveau de charge est une mesure de la batterie : même teinte.
+    private let socColor = EnergyPalette.battery
+    private let homeColor = EnergyPalette.home
+    private let gridColor = EnergyPalette.grid
+    private let solarColor = EnergyPalette.solar
 
     private var today: String { monitor.todayCurves.day }
     private var day: String { selectedDay ?? today }
@@ -73,6 +76,14 @@ struct DayCurvesView: View {
         .task(id: "\(latitude),\(longitude)") {
             weather.refresh(latitude: latitude, longitude: longitude)
         }
+        .onAppear(perform: applyPendingDay)
+        .onChange(of: navigation.pendingDay) { applyPendingDay() }
+    }
+
+    private func applyPendingDay() {
+        guard let pending = navigation.pendingDay else { return }
+        selectedDay = pending == today ? nil : pending
+        navigation.pendingDay = nil
     }
 
     private var dayContent: some View {
@@ -145,7 +156,9 @@ struct DayCurvesView: View {
                 if let previous { selectedDay = previous }
             } label: { Image(systemName: "chevron.left") }
             .disabled(previous == nil)
+            .keyboardShortcut(.leftArrow, modifiers: .command)
             .help("Jour mesuré précédent")
+            .accessibilityLabel(Text("Jour mesuré précédent"))
 
             Spacer()
             Button {
@@ -170,7 +183,9 @@ struct DayCurvesView: View {
                 if let next { selectedDay = next == today ? nil : next }
             } label: { Image(systemName: "chevron.right") }
             .disabled(next == nil)
+            .keyboardShortcut(.rightArrow, modifiers: .command)
             .help("Jour mesuré suivant")
+            .accessibilityLabel(Text("Jour mesuré suivant"))
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -200,6 +215,7 @@ struct DayCurvesView: View {
             VStack(alignment: .leading, spacing: 10) {
                 total("Production", Format.kilowattHours(curves.solarWh))
                 DayCurveChart(day: day, runs: Self.runs(curves.solar.means, scale: 1 / 1000),
+                              title: String(localized: "Production solaire"),
                               color: solarColor, unit: "kW", hover: $hoverDate)
             }
         }
@@ -215,6 +231,7 @@ struct DayCurvesView: View {
                 }
                 // Stockée décharge > 0 ; affichée charge en haut, décharge en bas.
                 DayCurveChart(day: day, runs: Self.runs(curves.battery.means, scale: -1 / 1000),
+                              title: String(localized: "Batterie : charge au-dessus de zéro, décharge en dessous"),
                               color: batteryColor, unit: "kW", signedAxis: true, hover: $hoverDate)
                 HStack {
                     Text("↑ charge").font(.caption2).foregroundStyle(.secondary)
@@ -237,6 +254,7 @@ struct DayCurvesView: View {
                     }
                 }
                 DayCurveChart(day: day, runs: Self.runs(curves.soc.means),
+                              title: String(localized: "Niveau de batterie"),
                               color: socColor, unit: "%", fixedDomain: 0...100, hover: $hoverDate)
             }
         }
@@ -260,6 +278,7 @@ struct DayCurvesView: View {
                     }
                 }
                 DayCurveChart(day: day, runs: Self.runs(curves.home.means, scale: 1 / 1000),
+                              title: String(localized: "Consommation"),
                               color: homeColor, unit: "kW", hover: $hoverDate)
             }
         }
@@ -282,6 +301,7 @@ struct DayCurvesView: View {
                 } else {
                     total("Du réseau", Format.kilowattHours(curves.gridToHomeWh))
                     DayCurveChart(day: day, runs: Self.runs(curves.grid.means),
+                                  title: String(localized: "Réseau"),
                                   color: gridColor, unit: "W", hover: $hoverDate)
                     Text("Soutirage de la maison, hors charge secteur du SolarFlow.")
                         .font(.caption2)
@@ -435,6 +455,8 @@ private struct DayCurveChart: View {
     let day: String
     /// Une entrée par segment mesuré, alignée sur les 288 tranches.
     let runs: [[Double?]]
+    /// Titre lu par VoiceOver (description du graphique).
+    let title: String
     let color: Color
     let unit: String
     var signedAxis = false
@@ -511,6 +533,9 @@ private struct DayCurveChart: View {
         .modifier(OptionalYDomain(domain: fixedDomain))
         .modifier(SharedHover(hover: $hover))
         .frame(height: DayChartLayout.height)
+        .accessibilityChartDescriptor(ChartDescriptor(
+            title: title, xTitle: String(localized: "Heure"), unit: unit,
+            series: [.init(name: title, points: points.map { (HourLabel.text($0.date), $0.value) })]))
     }
 
     private var domain: ClosedRange<Date> { midnight...midnight.addingTimeInterval(24 * 3600) }
@@ -580,6 +605,8 @@ private struct ForecastChart: View {
                     y: .value("kW", point.kw),
                     series: .value("Série", point.series)
                 )
+                // Prévision : même teinte pleine (contraste ≥ 3:1), en
+                // pointillés et sur un remplissage plus pâle.
                 .foregroundStyle(color)
                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: point.series == "forecast" ? [3, 3] : []))
             }
@@ -617,6 +644,14 @@ private struct ForecastChart: View {
         }
         .modifier(SharedHover(hover: $hover))
         .frame(height: DayChartLayout.height)
+        .accessibilityChartDescriptor(ChartDescriptor(
+            title: String(localized: "Prévision solaire"), xTitle: String(localized: "Heure"), unit: "kW",
+            series: [
+                .init(name: String(localized: "Mesuré"),
+                      points: measured.map { (HourLabel.text($0.date), $0.watts / 1000) }),
+                .init(name: String(localized: "Prévu"),
+                      points: forecast.map { (HourLabel.text($0.date), $0.watts / 1000) }),
+            ]))
     }
 
     /// Mesuré (si disponible à cette heure) et prévu, au quart d'heure le plus proche.

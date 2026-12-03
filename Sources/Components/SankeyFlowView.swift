@@ -30,11 +30,20 @@ struct SankeyFlowView: View {
 
     // Mêmes couleurs qu'EnergyFlowView : basculer d'une vue à l'autre ne doit
     // rien changer au code couleur.
-    private let pvColor = Color.yellow
-    private let homeColor = Color.blue
-    private let gridColor = Color.orange
-    private let batteryColor = Color.green
-    private let outletColor = Color.purple
+    private let pvColor = EnergyPalette.solar
+    private let homeColor = EnergyPalette.home
+    private let gridColor = EnergyPalette.grid
+    private let batteryColor = EnergyPalette.battery
+    private let outletColor = EnergyPalette.outlet
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Fenêtre visible à l'écran : sinon les tirets s'arrêtent.
+    @State private var windowVisible = true
+
+    /// Tirets défilants : jamais avec Réduire les animations (ils restent
+    /// alors fixes, le sens se lit de gauche à droite), et seulement quand la
+    /// fenêtre est visible.
+    private var animates: Bool { !reduceMotion && windowVisible }
 
     var body: some View {
         GeometryReader { geo in
@@ -49,6 +58,10 @@ struct SankeyFlowView: View {
                 idleView
             }
         }
+        .trackingWindowVisibility($windowVisible)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Flux d'énergie"))
+        .accessibilityValue(Text(verbatim: FlowAccessibility.summary(state: state, ctTotalPower: ctTotalPower)))
     }
 
     // MARK: - Valeurs partagées avec EnergyFlowView
@@ -72,10 +85,7 @@ struct SankeyFlowView: View {
     }
 
     private var socColor: Color {
-        let soc = state.electricLevel ?? 0
-        if soc < 15 { return .red }
-        if soc < 40 { return .orange }
-        return batteryColor
+        EnergyPalette.soc(state.electricLevel ?? 0)
     }
 
     private var flowText: String {
@@ -266,10 +276,11 @@ struct SankeyFlowView: View {
             guard let slot = slots[id] else { return }
             // `detail` compte double : à cette largeur de colonne il se replie
             // souvent sur deux lignes.
+            // Hauteurs calées sur .caption2 (10 pt, plus de texte à 9 pt).
             let labelHeight: CGFloat = 30
-                + (extra == nil ? 0 : 13)
-                + (detail == nil ? 0 : 26)
-                + (packs.isEmpty ? 0 : 16)
+                + (extra == nil ? 0 : 14)
+                + (detail == nil ? 0 : 28)
+                + (packs.isEmpty ? 0 : 17)
             nodes.append(SankeyNode(id: id, side: side, x: side == .left ? leftX : rightX,
                                     yTop: slot.top, height: slot.height, ghostHeight: slot.ghost,
                                     width: barW, color: color, title: title, value: value,
@@ -379,7 +390,7 @@ struct SankeyFlowView: View {
                              style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                 HStack(spacing: 3) {
                     Image(systemName: "questionmark.circle")
-                        .font(.system(size: 9))
+                        .font(.caption2)
                     Text("non mesuré")
                         .font(.caption2)
                 }
@@ -407,8 +418,8 @@ struct SankeyFlowView: View {
                 // ruban, jamais sur toute son épaisseur : un trait aussi large
                 // que la bande donne des dalles perpendiculaires au tracé, qui
                 // se pincent dans les courbes et masquent le ruban.
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
-                    let t = timeline.date.timeIntervalSinceReferenceDate
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animates)) { timeline in
+                    let t = animates ? timeline.date.timeIntervalSinceReferenceDate : 0
                     let speed = 12.0 + min(band.watts / 40.0, 48.0)
                     let phase = CGFloat((t * speed).truncatingRemainder(dividingBy: 26)) * -1
                     ZStack {
@@ -483,19 +494,19 @@ struct SankeyFlowView: View {
                 .foregroundStyle(node.dimmed ? .secondary : .primary)
             if let extra = node.extra {
                 Text(verbatim: extra)
-                    .font(.system(size: 9).monospacedDigit())
+                    .font(.caption2.monospacedDigit())
                     .foregroundStyle(socColor)
             }
             if let detail = node.detail {
                 Text(detail)
-                    .font(.system(size: 9))
+                    .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
             if !node.packs.isEmpty {
                 HStack(spacing: 3) {
                     ForEach(Array(node.packs.enumerated()), id: \.offset) { _, soc in
                         Text(verbatim: soc)
-                            .font(.system(size: 9).monospacedDigit())
+                            .font(.caption2.monospacedDigit())
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
                             .background(Capsule().fill(.regularMaterial))
@@ -524,14 +535,14 @@ struct SankeyFlowView: View {
         VStack(spacing: 1) {
             HStack(spacing: 4) {
                 Image(systemName: "bolt.horizontal.fill")
-                    .font(.system(size: 10))
+                    .font(.caption2)
                     .foregroundStyle(.teal)
                 Text(verbatim: "SolarFlow")
                     .font(.caption2.weight(.medium))
             }
             if let temp = state.deviceTemperature {
                 Text(verbatim: "\(Int(temp.rounded())) °C")
-                    .font(.system(size: 9).monospacedDigit())
+                    .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
         }

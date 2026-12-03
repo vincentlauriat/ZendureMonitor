@@ -204,11 +204,31 @@ struct HistoryView: View {
                     x: .value("Jour", date, unit: .day),
                     y: .value("Énergie", (day.fields[metric] ?? 0) / 1000)
                 )
-                .foregroundStyle(.teal)
+                .foregroundStyle(metricColor(metric))
             }
         }
         .chartYAxisLabel("kWh")
         .frame(height: 220)
+        .accessibilityChartDescriptor(ChartDescriptor(
+            title: EnergyMetricCatalog.label(for: metric), xTitle: String(localized: "Jour"), unit: "kWh",
+            series: [.init(name: EnergyMetricCatalog.label(for: metric),
+                           points: days.compactMap { day in
+                               day.dateValue.map { ($0.formatted(.dateTime.day().month(.wide).year()),
+                                                    (day.fields[metric] ?? 0) / 1000) }
+                           },
+                           isContinuous: false)]))
+    }
+
+    /// Teinte du rôle énergétique de la métrique (palette commune), neutre
+    /// pour les sorties sans rôle propre.
+    private func metricColor(_ key: String) -> Color {
+        switch key {
+        case "solar": EnergyPalette.solar
+        case "home": EnergyPalette.home
+        case "batteryInput", "batteryOutput": EnergyPalette.battery
+        case "gridInputTotal", "gridDirectTotal": EnergyPalette.grid
+        default: .teal
+        }
     }
 
     private func summaryRow(_ days: [EnergyDay], metric: String) -> some View {

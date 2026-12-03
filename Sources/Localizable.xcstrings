@@ -1726,8 +1726,62 @@
     "prévu %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "forecast %@" } } }
     },
+    "Batterie : charge au-dessus de zéro, décharge en dessous" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery: charge above zero, discharge below" } } }
+    },
+    "Batteries au repos" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Batteries idle" } } }
+    },
+    "Batteries en charge %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Batteries charging %@" } } }
+    },
+    "Batteries en décharge %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Batteries discharging %@" } } }
+    },
+    "Consommation totale de la maison %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Total home consumption %@" } } }
+    },
+    "Déployée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expanded" } } }
+    },
+    "Mesure" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reading" } } }
+    },
+    "Niveau de batterie %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery level %@" } } }
+    },
+    "Panneaux %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Panels %@" } } }
+    },
+    "Prise hors-réseau %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off-grid outlet %@" } } }
+    },
+    "Production quotidienne" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Daily production" } } }
+    },
+    "Prévu" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Forecast" } } }
+    },
+    "Repliée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Collapsed" } } }
+    },
+    "Réseau public %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Public grid %@" } } }
+    },
+    "Soutirage direct du réseau non mesuré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Direct grid draw not measured" } } }
+    },
+    "Tendance" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Trend" } } }
+    },
+    "Vers la maison %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "To home %@" } } }
+    },
     "%@ · %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ · %@" } } }
+    },
+    "Exporter l'historique CSV…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }
   },
   "version" : "1.0"

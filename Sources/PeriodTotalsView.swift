@@ -13,11 +13,12 @@ struct PeriodTotalsView: View {
     /// Totaux chargés hors de `body` (EnergyStore), avec la période concernée.
     @State private var loaded: (key: String, totals: [String: DayTotals])?
 
-    private let dischargeColor = Color.green
-    private let chargeColor = Color.teal
-    private let homeColor = Color.indigo
-    private let gridColor = Color.orange
-    private let solarColor = Color.yellow
+    /// Charge et décharge : une seule teinte (batterie) ; le sens se lit au
+    /// signe, la décharge sous zéro.
+    private let batteryColor = EnergyPalette.battery
+    private let homeColor = EnergyPalette.home
+    private let gridColor = EnergyPalette.grid
+    private let solarColor = EnergyPalette.solar
 
     private var today: String { monitor.todayCurves.day }
     private var days: [String] { PeriodCalendar.dayKeys(kind, containing: anchor) }
@@ -43,11 +44,12 @@ struct PeriodTotalsView: View {
                     .padding(.vertical, 24)
             } else {
                 batteryCard(bars, summary)
-                barCard(title: "Consommation", systemImage: "house.fill",
+                barCard(title: "Consommation", chartTitle: String(localized: "Consommation"), systemImage: "house.fill",
                         label: "Consommation totale", total: summary.homeWh,
                         bars: bars, value: \.homeWh, color: homeColor)
                 gridCard(bars, summary)
-                barCard(title: "Production solaire", systemImage: "sun.max.fill",
+                barCard(title: "Production solaire", chartTitle: String(localized: "Production solaire"),
+                        systemImage: "sun.max.fill",
                         label: "Production", total: summary.solarWh,
                         bars: bars, value: \.solarWh, color: solarColor)
             }
@@ -73,7 +75,9 @@ struct PeriodTotalsView: View {
                 Button {
                     anchor = PeriodCalendar.shift(kind, anchor, by: -1)
                 } label: { Image(systemName: "chevron.left") }
+                .keyboardShortcut(.leftArrow, modifiers: .command)
                 .help("Période précédente")
+                .accessibilityLabel(Text("Période précédente"))
 
                 Spacer()
                 Text(title)
@@ -85,7 +89,9 @@ struct PeriodTotalsView: View {
                     anchor = PeriodCalendar.shift(kind, anchor, by: 1)
                 } label: { Image(systemName: "chevron.right") }
                 .disabled(isCurrentPeriod)
+                .keyboardShortcut(.rightArrow, modifiers: .command)
                 .help("Période suivante")
+                .accessibilityLabel(Text("Période suivante"))
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -127,9 +133,11 @@ struct PeriodTotalsView: View {
                     Spacer()
                     total("Déchargé", summary.dischargedWh, alignment: .trailing)
                 }
-                PeriodBarChart(kind: kind, bars: bars, series: [
-                    .init(name: "charged", color: chargeColor) { $0.chargedWh },
-                    .init(name: "discharged", color: dischargeColor) { $0.dischargedWh.map { -$0 } },
+                PeriodBarChart(kind: kind, bars: bars, title: String(localized: "Batterie"), series: [
+                    .init(name: "charged", label: String(localized: "Chargé"),
+                          color: batteryColor) { $0.chargedWh },
+                    .init(name: "discharged", label: String(localized: "Déchargé"),
+                          color: batteryColor) { $0.dischargedWh.map { -$0 } },
                 ])
                 HStack {
                     Text("↑ charge").font(.caption2).foregroundStyle(.secondary)
@@ -145,8 +153,8 @@ struct PeriodTotalsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if let grid = summary.gridWh {
                     total("Du réseau", grid)
-                    PeriodBarChart(kind: kind, bars: bars, series: [
-                        .init(name: "grid", color: gridColor) { $0.gridWh },
+                    PeriodBarChart(kind: kind, bars: bars, title: String(localized: "Réseau"), series: [
+                        .init(name: "grid", label: String(localized: "Du réseau"), color: gridColor) { $0.gridWh },
                     ])
                     Text("Soutirage de la maison, hors charge secteur du SolarFlow. Les jours sans Smart CT joignable n'ont pas de barre.")
                         .font(.caption2)
@@ -161,14 +169,14 @@ struct PeriodTotalsView: View {
         }
     }
 
-    private func barCard(title: LocalizedStringKey, systemImage: String, label: LocalizedStringKey,
+    private func barCard(title: LocalizedStringKey, chartTitle: String, systemImage: String, label: LocalizedStringKey,
                          total value: Double, bars: [PeriodBar],
                          value path: KeyPath<PeriodBar, Double?>, color: Color) -> some View {
         MetricCard(title: title, systemImage: systemImage) {
             VStack(alignment: .leading, spacing: 10) {
                 total(label, value)
-                PeriodBarChart(kind: kind, bars: bars, series: [
-                    .init(name: "total", color: color) { $0[keyPath: path] },
+                PeriodBarChart(kind: kind, bars: bars, title: chartTitle, series: [
+                    .init(name: "total", label: chartTitle, color: color) { $0[keyPath: path] },
                 ])
             }
         }
@@ -189,12 +197,16 @@ struct PeriodTotalsView: View {
 private struct PeriodBarChart: View {
     struct Series {
         let name: String
+        /// Nom lu par VoiceOver.
+        let label: String
         let color: Color
         let value: (PeriodBar) -> Double?
     }
 
     let kind: PeriodKind
     let bars: [PeriodBar]
+    /// Titre lu par VoiceOver (description du graphique).
+    let title: String
     let series: [Series]
 
     private struct Point: Identifiable {
@@ -251,5 +263,18 @@ private struct PeriodBarChart: View {
             }
         }
         .frame(height: 170)
+        .accessibilityChartDescriptor(ChartDescriptor(
+            title: title, xTitle: String(localized: "Date"), unit: "kWh",
+            series: series.map { serie in
+                .init(name: serie.label, points: bars.compactMap { bar in
+                    serie.value(bar).map { (axisLabel(bar.start), $0 / 1000) }
+                }, isContinuous: false)
+            }))
+    }
+
+    private func axisLabel(_ date: Date) -> String {
+        kind == .year
+            ? date.formatted(.dateTime.month(.wide).year())
+            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 }
