@@ -517,7 +517,7 @@ final class Monitor: ObservableObject {
 
     // MARK: - Alertes de panne
 
-    /// Élévation solaire actuelle si la position est configurée (module Soleil),
+    /// Élévation solaire actuelle si la position est configurée (Réglages → Installation),
     /// sinon -90 (détection d'anomalie désactivée).
     private var currentSunElevation: Double {
         let latitude = defaults.double(forKey: "sunLatitude")

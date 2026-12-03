@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import ZendureCore
 
@@ -11,6 +12,11 @@ struct ZendureMonitorApp: App {
     @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
 
     init() {
+        // The read-only App Intents (Sources/Intents) read this same Monitor:
+        // built here so it can be registered before any intent runs.
+        let monitor = Monitor()
+        _monitor = StateObject(wrappedValue: monitor)
+        AppDependencyManager.shared.add(dependency: monitor)
         // Sparkle's own SwiftUI recipe: create the updater in the App's init,
         // which always runs at launch (unlike an adaptor's
         // applicationDidFinishLaunching, observed not to fire on every launch
@@ -51,6 +57,8 @@ struct ZendureMonitorApp: App {
         Settings {
             SettingsView()
                 .environmentObject(monitor)
+                // Avancé : connexion / déconnexion du compte Zendure.
+                .environmentObject(history)
         }
     }
 }

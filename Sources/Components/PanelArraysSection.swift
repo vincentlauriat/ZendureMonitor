@@ -31,7 +31,7 @@ struct PanelArraysSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Text("Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. SunRoad en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure.")
+            Text("Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. La section Soleil en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

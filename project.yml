@@ -13,8 +13,8 @@ packages:
     path: Packages/ZendureCore
 settings:
   base:
-    MARKETING_VERSION: "3.0.0-beta.2"
-    CURRENT_PROJECT_VERSION: 32
+    MARKETING_VERSION: "3.0.0-beta.3"
+    CURRENT_PROJECT_VERSION: 33
     SWIFT_VERSION: "5.9"
 targets:
   ZendureMonitor:
@@ -23,6 +23,8 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+      # Couleurs des rôles énergétiques, partagées avec le widget.
+      - EnergyPalette.xcassets
     dependencies:
       - package: Sparkle
       - package: ZendureCore
@@ -45,8 +47,8 @@ targets:
               - zendure-monitor
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Zendure Monitor communique avec votre batterie SolarFlow sur le réseau local pour lire la production solaire.
-        NSLocationUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (soleil, prévision, SunRoad). Jamais transmise.
-        NSLocationWhenInUseUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (soleil, prévision, SunRoad). Jamais transmise.
+        NSLocationUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (section Soleil, prévision de production), modifiable dans Réglages → Installation. Jamais transmise.
+        NSLocationWhenInUseUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (section Soleil, prévision de production), modifiable dans Réglages → Installation. Jamais transmise.
         NSBonjourServices:
           - _zendure._tcp
           - _http._tcp
@@ -100,6 +102,7 @@ targets:
       - path: Sources/EnergyStore.swift
       - path: Sources/Cloud/CloudService.swift
       - path: Sources/Cloud/KeychainHelper.swift
+      - path: Sources/Intents/SolarStatusSummary.swift
     dependencies:
       - package: ZendureCore
     settings:
@@ -118,6 +121,10 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: Sources/Localizable.xcstrings
+      # Même palette que l'app : jeux de couleurs (clair, sombre, contraste
+      # élevé) et leurs accesseurs.
+      - path: EnergyPalette.xcassets
+      - path: Sources/Theme/EnergyPalette.swift
       - path: ZendureWidget
         excludes:
           - "**/*.entitlements"
