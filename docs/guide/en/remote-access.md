@@ -14,11 +14,11 @@ The SolarFlow's local API only exists on your home network, and it has **no auth
 
 1. Install [Tailscale](https://tailscale.com) (or WireGuard) on a machine that stays home — a Mac, a NAS, a Raspberry Pi or the router — and enable **subnet routing** for your LAN (e.g. `192.168.68.0/24`).
 2. Install Tailscale on your Mac. When away, the SolarFlow's LAN IP stays reachable through the tunnel.
-3. In **Settings → Remote**, set that reachable address as the **fallback host** (e.g. the battery's LAN IP routed by the subnet router, or a Tailscale `100.x.y.z` IP if you expose the device another way).
+3. In **Settings → Connection**, set that reachable address as the **fallback host** (e.g. the battery's LAN IP routed by the subnet router, or a Tailscale `100.x.y.z` IP if you expose the device another way).
 
 ![Remote settings tab](../images/settings-remote.png)
 
-*The Remote tab: fallback host and 24/7 history server.*
+*The 2.x Remote tab; in 3.0 these fields are in Settings → Connection.*
 
 ## How the fallback host is used
 
@@ -36,8 +36,8 @@ Today's energy and the history are normally accumulated by the app: when the Mac
 - a Python script (standard library only, Python 3.9+) that polls **every SolarFlow and the Smart CT** continuously, records daily energy **and the 5-minute day curves** in a SQLite database, and serves a tiny read-only JSON API;
 - **on a Raspberry Pi** (new in 2.4, recommended): `Scripts/collector/deploy-raspberry.sh <pi>` installs it as a systemd service — copy `zendure-collector.env.example` to fill in your addresses and port (e.g. 8897). The Pi must be on the same local network as the batteries; to read it while away, open its port in your VPN (for Tailscale, in the ACL) and use its **MagicDNS name** (`pi.your-tailnet.ts.net:8897`): macOS refuses plain HTTP to a Tailscale `100.x` address, but the app allows it for `*.ts.net`, whose traffic is already encrypted by the tunnel;
 - **on an always-on Mac**: the LaunchAgent `fr.lauriat.zendure-collector.plist` does the same job;
-- in **Settings → Remote**, fill in **24/7 history server** as `host:port` (e.g. `raspberrypi.local:8897`);
-- the app then displays the collector's history (green "24/7 collector" badge on the dashboard's History card), keeps the best of both counts for each day, and fills the gaps of the History window's **Day** curves with the collector's measurements.
+- in **Settings → Connection**, fill in **24/7 history server** as `host:port` (e.g. `raspberrypi.local:8897`);
+- the app then displays the collector's history (green "24/7 collector" badge), keeps the best of both counts for each day, and fills the gaps of the **Day** curves of the Measurements section with the collector's measurements.
 
 ## What if the VPN goes down?
 

@@ -12,7 +12,7 @@ In **Settings → Notifications**, the **low battery alert** (on by default) sen
 
 ![Notification settings tab](../images/settings-notifications.png)
 
-*The Notifications tab: low battery alert and optional notifications.*
+*The Notifications pane: low battery alert and optional notifications.*
 
 ## Optional notifications
 
@@ -31,7 +31,7 @@ In **Settings → General**, **Savings** section:
 - **kWh price (€)** — default 0.20 €;
 - **CO₂ factor (g/kWh)** — default 55 g (roughly the French electricity mix; adjust it to your country).
 
-These two parameters feed **Today's savings** (Production card of the dashboard) and the 14-day cumulated estimate "**≈ X € · Y kg CO₂ avoided**" (History card of the dashboard).
+These two parameters feed **Today's savings** (on the Now section) and the 14-day cumulated estimate "**≈ X € · Y kg CO₂ avoided**" (on the Now section).
 
 ---
 

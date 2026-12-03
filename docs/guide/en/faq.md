@@ -27,7 +27,7 @@ In order:
 ## The panel shows "Offline" or "No data"
 
 - **Offline** (dimmed values): the app has data but the battery has not answered for more than 60 seconds. Check that the SolarFlow is powered and on Wi-Fi, and that the Mac is on the same network.
-- **No data**: no connection has succeeded yet. Check the address in **Settings → Device** (the **Test connection** button) and the local network permission (above).
+- **No data**: no connection has succeeded yet. Check the address in **Settings → Connection** (the **Test connection** button) and the local network permission (above).
 - Bonjour discovery finds nothing? The local API may be disabled: in the Zendure mobile app, add a **HEMS** integration and then quit it — this is the documented way to persistently enable it.
 
 ## The widget does not update
@@ -62,11 +62,11 @@ In the panel, **History** card, click the share button (arrow pointing up): the 
 
 ## How long is the history kept?
 
-Daily totals are kept for **90 days** on the Mac; the panel and the dashboard display the last 14. With the 24/7 collector, the complete history lives in the collector's SQLite database.
+Day curves and daily totals are kept for **two years** on the Mac (3.0 and 2.6; older versions kept 90 days); the Measurements section shows Day, Week, Month and Year. With the 24/7 collector, the complete history lives in the collector's SQLite database.
 
 ## Is the app safe for the battery?
 
-Monitoring is strictly **read-only** (it only reads `GET /properties/report`). Only the [Control](control.md) tab sends commands, always at your initiative, with a confirmation for risky values.
+Monitoring is strictly **read-only** (it only reads `GET /properties/report`). Only [Adjust Limits…](control.md) sends commands, always at your initiative, with a confirmation for risky values.
 
 ---
 

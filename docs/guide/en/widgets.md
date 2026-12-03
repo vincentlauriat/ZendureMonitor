@@ -6,6 +6,8 @@ title: Widgets
 
 # Widgets
 
+> **3.0:** the widgets are redesigned for macOS 26. **Small**: battery ring and solar power. **Medium**: solar, battery and home in three columns. **Large**: today's curve from midnight to midnight (hourly averages, gaps left empty), the day's savings and the 14-day bars. They use the app's energy colours, tinted and accented rendering, and VoiceOver labels. A tap opens the matching section of the main window. The screenshots on this page are from 2.6 and will be refreshed.
+
 Zendure Monitor ships a "Solar production" widget in **three sizes**, for the desktop or Notification Center.
 
 ## Adding a widget

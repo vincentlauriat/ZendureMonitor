@@ -1,5 +1,7 @@
 # La fenêtre Historique
 
+> **3.0 :** la fenêtre Historique devient deux sections de la fenêtre principale : **Mesures** (⌘2 : Jour, Semaine, Mois, Année) et **Historique** (⌘3 : votre compte Zendure, jusqu'à 365 jours). Les courbes et totaux du jour sont conservés sur votre Mac pendant deux ans. La connexion au compte Zendure est aussi disponible dans **Réglages → Avancé**. « Ouvrez-la avec l'horloge violette » signifie désormais choisir la section dans la barre latérale. Les captures de cette page datent de la 2.6 et seront renouvelées.
+
 *Nouveau en 1.12.*
 
 Jusqu'ici, l'app ne connaissait que ce qu'elle avait vu elle-même (ou via le collecteur 24/7). La fenêtre **Historique** va chercher l'énergie quotidienne **sur les serveurs Zendure** — jusqu'à **365 jours** en arrière, même pour les périodes où votre Mac était éteint.

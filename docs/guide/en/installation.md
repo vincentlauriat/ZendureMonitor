@@ -8,7 +8,7 @@ title: Installation
 
 ## Requirements
 
-- A Mac running **macOS 14 (Sonoma) or later**.
+- A Mac running **macOS 26 or later** for 3.0 (Macs on an older macOS stay on [2.6.0](https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v2.6.0)).
 - A **Zendure SolarFlow** battery on the same local network, with a recent firmware that ships the local zenSDK API (tested on a SolarFlow 2400 Pro; the 2400 AC / AC+ / AC Pro, 800 Pro/Plus, 1600 AC+, 3000 Mix AC+ and 4000 Mix models shipping the same API should work).
 
 No Zendure account, no MQTT broker, no API key: everything stays local.

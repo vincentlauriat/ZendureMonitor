@@ -6,9 +6,11 @@ title: The panel
 
 # The menu bar panel
 
+> **3.0:** the panel is now compact and styled like a system menu: the value rows you choose (Solar, Battery, Home, Grid), a mini flow, warnings, then **Open** (the main window), **Settings**, **Check for Updates** and **Quit**. The cards, the header icons (gauge, sun, clock, gear) and the double-click on charts described below belong to 2.x; their content now lives in the main window's sections. The screenshots on this page are from 2.6 and will be refreshed.
+
 Click the ☀️ icon to open the panel: five cards that sum everything up at a glance.
 
-Since 1.11, every card **collapses with a click on its header** (chevron on the right): collapsed, it keeps a single line with its key value — production in W, battery in %, home flow in W, total consumption in W, 14-day total in kWh. The state is remembered per card. And each card can be **hidden entirely** in *Settings → Display → Panel cards*.
+Since 1.11, every card **collapses with a click on its header** (chevron on the right): collapsed, it keeps a single line with its key value — production in W, battery in %, home flow in W, total consumption in W, 14-day total in kWh. The state is remembered per card. And each row can be **hidden** in *Settings → Menu Bar → Panel rows*.
 
 ![Panel, light theme](../images/panel-light.png)
 
@@ -72,15 +74,15 @@ If the battery stops answering (network outage, device off), the panel does not 
 
 ## Menu bar options
 
-In **Settings → Display**, choose what the menu bar shows next to the icon:
+In **Settings → Menu Bar**, choose what the menu bar shows next to the icon:
 
 - **Solar production (W)** — on by default;
 - **Battery level (%)**;
 - **Home consumption (W)**.
 
-**Icon colour (2.3.2).** With a Smart CT configured, the sun is **green** while the house runs on its own solar and battery, and **orange** once it draws more than 50 W from the grid (the SolarFlow's own AC charging is not counted). Without a reachable meter the grid draw is unknown, so the icon keeps its usual monochrome look.
+**Icon colour (3.0).** With a Smart CT configured, the sun shows where the house's power comes from: **green with a leaf** when production covers the house (battery charging or surplus), **blue with a battery** when the house runs on the battery (more than 20 W of discharge), **orange with a bolt** when it draws more than 50 W from the grid (the SolarFlow's own AC charging is not counted), and **red with an exclamation mark** when the installation is offline or its data is stale. Without a Smart CT the sun stays neutral.
 
-Unchecking everything shows only the ☀️ icon. The same tab offers the **Panel cards** section (show or hide each of the five cards) and the **theme**: Auto (follows macOS), Dark or Light.
+Unchecking everything shows only the ☀️ icon. The same pane offers the **Panel rows** section (solar, battery, home, grid, flow). The 2.x theme setting is gone: the app follows macOS light and dark mode.
 
 ---
 

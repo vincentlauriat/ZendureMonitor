@@ -14,11 +14,11 @@ L'API locale du SolarFlow n'existe que sur votre réseau domestique, et elle n'a
 
 1. Installez [Tailscale](https://tailscale.com) (ou WireGuard) sur une machine qui reste à la maison — un Mac, un NAS, un Raspberry Pi ou le routeur — et activez le **subnet routing** pour votre réseau local (par exemple `192.168.68.0/24`).
 2. Installez Tailscale sur votre Mac. En déplacement, l'IP locale du SolarFlow reste joignable à travers le tunnel.
-3. Dans **Réglages → Distant**, renseignez cette adresse comme **hôte de secours** (par exemple l'IP LAN de la batterie routée par le subnet router, ou une IP Tailscale `100.x.y.z` si vous exposez l'appareil autrement).
+3. Dans **Réglages → Connexion**, renseignez cette adresse comme **hôte de secours** (par exemple l'IP LAN de la batterie routée par le subnet router, ou une IP Tailscale `100.x.y.z` si vous exposez l'appareil autrement).
 
 ![Onglet Distant des réglages](../images/settings-remote.png)
 
-*L'onglet Distant : hôte de secours et serveur d'historique 24/7.*
+*L'onglet Distant de la 2.x ; en 3.0 ces champs sont dans Réglages → Connexion.*
 
 ## Comment l'hôte de secours est utilisé
 
@@ -36,8 +36,8 @@ L'énergie du jour et l'historique sont normalement accumulés par l'application
 - un script Python (bibliothèque standard uniquement, Python 3.9+) qui interroge **tous les SolarFlow et le Smart CT** en continu, enregistre l'énergie quotidienne **et les courbes 5 min de la journée** dans une base SQLite, et sert une petite API JSON en lecture seule ;
 - **sur un Raspberry Pi** (nouveau en 2.4, recommandé) : `Scripts/collector/deploy-raspberry.sh <pi>` l'installe comme service systemd — copiez `zendure-collector.env.example` pour y mettre vos adresses et le port (par exemple 8897). Le Pi doit être sur le même réseau local que les batteries ; pour le lire à distance, ouvrez son port dans votre VPN (pour Tailscale, dans l'ACL) et utilisez son **nom MagicDNS** (`pi.votre-tailnet.ts.net:8897`) : macOS refuse le HTTP en clair vers une adresse Tailscale `100.x`, mais l'app l'autorise pour `*.ts.net`, dont le trafic est déjà chiffré par le tunnel ;
 - **sur un Mac toujours allumé** : le LaunchAgent `fr.lauriat.zendure-collector.plist` fait le même travail ;
-- dans **Réglages → Distant**, renseignez **Serveur d'historique 24/7** au format `hôte:port` (par exemple `raspberrypi.local:8897`) ;
-- l'application affiche alors l'historique du collecteur (badge vert « collecteur 24/7 » sur la carte Historique du tableau de bord), garde le meilleur des deux comptages pour chaque jour, et comble les trous des courbes de l'onglet **Mesures** de la fenêtre Historique avec les mesures du collecteur, dont il fournit aussi les totaux Semaine / Mois / Année.
+- dans **Réglages → Connexion**, renseignez **Serveur d'historique 24/7** au format `hôte:port` (par exemple `raspberrypi.local:8897`) ;
+- l'application affiche alors l'historique du collecteur (badge vert « collecteur 24/7 »), garde le meilleur des deux comptages pour chaque jour, et comble les trous des courbes de la section **Mesures** avec les mesures du collecteur, dont il fournit aussi les totaux Semaine / Mois / Année.
 
 ## Et si le VPN tombe ?
 
