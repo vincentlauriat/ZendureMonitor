@@ -153,8 +153,42 @@ SPARKLE_SIG_LINE=$("$SPARKLE_TOOLS/bin/sign_update" --account "ZendureMonitor" "
 # not the marketing version — read the real one baked into the app.
 BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")
 
-echo "→ Writing appcast.xml (sparkle:version=$BUILD_NUMBER, shortVersionString=$VERSION)"
+# Minimum macOS comes from the built app, never from a hard-coded value: an
+# item that promised 14.0 for a 26.0-only build would be offered to Macs that
+# cannot launch it.
+MIN_SYSTEM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$APP/Contents/Info.plist")
+
+# CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1 publishes on Sparkle's beta
+# channel: only apps whose updater delegate allows "beta" (betaUpdates = true)
+# see it. A beta item is ADDED to the feed and every existing item is kept, so
+# stable users keep getting the stable item. A stable release replaces the
+# whole feed (it supersedes earlier betas).
+CHANNEL="${CHANNEL:-}"
+CHANNEL_TAG=""
+[ -n "$CHANNEL" ] && CHANNEL_TAG="<sparkle:channel>$CHANNEL</sparkle:channel>"
+
+echo "→ Writing appcast.xml (sparkle:version=$BUILD_NUMBER, shortVersionString=$VERSION, min macOS $MIN_SYSTEM, channel ${CHANNEL:-stable})"
 PUB_DATE=$(date -R)
+NEW_ITEM=$(cat <<ITEM
+    <item>
+      <title>v$VERSION</title>
+      <pubDate>$PUB_DATE</pubDate>
+      $CHANNEL_TAG
+      <sparkle:version>$BUILD_NUMBER</sparkle:version>
+      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>$MIN_SYSTEM</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v$VERSION</sparkle:releaseNotesLink>
+      <enclosure
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v$VERSION/ZendureMonitor-$VERSION.dmg"
+        type="application/octet-stream"
+        $SPARKLE_SIG_LINE />
+    </item>
+ITEM
+)
+OLD_ITEMS=""
+if [ -n "$CHANNEL" ] && [ -f "$ROOT/appcast.xml" ]; then
+  OLD_ITEMS=$(python3 -I -c 'import re,sys; print("\n".join("    "+m for m in re.findall(r"<item>.*?</item>", open(sys.argv[1]).read(), re.S)))' "$ROOT/appcast.xml")
+fi
 cat > "$ROOT/appcast.xml" <<APPCAST
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -163,21 +197,13 @@ cat > "$ROOT/appcast.xml" <<APPCAST
     <link>https://raw.githubusercontent.com/vincentlauriat/ZendureMonitor/main/appcast.xml</link>
     <description>ZendureMonitor release feed</description>
     <language>en</language>
-    <item>
-      <title>v$VERSION</title>
-      <pubDate>$PUB_DATE</pubDate>
-      <sparkle:version>$BUILD_NUMBER</sparkle:version>
-      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v$VERSION</sparkle:releaseNotesLink>
-      <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v$VERSION/ZendureMonitor-$VERSION.dmg"
-        type="application/octet-stream"
-        $SPARKLE_SIG_LINE />
-    </item>
+$NEW_ITEM
+$OLD_ITEMS
   </channel>
 </rss>
 APPCAST
+# The feed must stay well-formed XML: Sparkle silently ignores a broken one.
+python3 -I -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' "$ROOT/appcast.xml"
 
 DMG_SIZE=$(ls -lh "$DMG" | awk '{print $5}')
 echo ""
@@ -189,4 +215,4 @@ echo "Next steps:"
 # elles dans ce rappel, elles restent non suivies — c'est ce qui est arrivé à
 # la 2.1.0, seule version manquante sur les 21.
 echo "  1. git add appcast.xml release/release-notes-$VERSION.md && git commit -m 'chore: appcast and release notes for v$VERSION' && push/merge to main"
-echo "  2. gh release create v$VERSION $DMG --title \"v$VERSION\" --notes-file release/release-notes-$VERSION.md"
+echo "  2. gh release create v$VERSION $DMG --title \"v$VERSION\" ${CHANNEL:+--prerelease} --notes-file release/release-notes-$VERSION.md"
