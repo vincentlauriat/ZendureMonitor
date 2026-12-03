@@ -1792,6 +1792,63 @@
     "Zendure Monitor" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor" } } }
     },
+    "%@ aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ today" } } }
+    },
+    "Au repos" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Idle" } } }
+    },
+    "Aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today" } } }
+    },
+    "Charge %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Charging %@" } } }
+    },
+    "Décharge %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Discharging %@" } } }
+    },
+    "autonomie %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ remaining" } } }
+    },
+    "Cloud" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud" } } }
+    },
+    "Local" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local" } } }
+    },
+    "Local (secours)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local (fallback)" } } }
+    },
+    "Hôte" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Host" } } }
+    },
+    "Dernière mise à jour" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Last update" } } }
+    },
+    "État de la connexion" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connection status" } } }
+    },
+    "Injection" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export" } } }
+    },
+    "Soutirage" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } } }
+    },
+    "La courbe du jour se remplit pendant que l'app tourne." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's curve fills in while the app is running." } } }
+    },
+    "Mesurée avec le Smart CT" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured with the Smart CT" } } }
+    },
+    "Non mesuré sans Smart CT" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not measured without a Smart CT" } } }
+    },
+    "Smart CT injoignable" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT unreachable" } } }
+    },
+    "Économies du jour ≈ %@ · %@ de CO₂ évités" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's savings ≈ %1$@ · %2$@ of CO₂ avoided" } } }
+    },
     "Exporter l'historique CSV…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }
