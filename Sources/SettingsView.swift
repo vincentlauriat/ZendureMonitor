@@ -553,13 +553,13 @@ private struct ControlSettingsTab: View {
     @State private var status: String?
     @State private var statusOK = false
     /// Commande en attente de confirmation (limite à 0 W, injection autorisée).
-    @State private var pending: [String: Any]?
+    @State private var pending: LimitChange?
     @State private var confirmZero = false
     @State private var confirmFeedIn = false
     @State private var confirmReserve = false
     /// Cible : un appareil précis, ou tous (`allTag`) — jamais l'agrégat.
     @State private var targetID: String?
-    private static let allTag = "*all*"
+    private static let allTag = LimitTarget.all
 
     /// Appareils pilotables : ont répondu, avec un SN et un hôte connus.
     private var controllable: [DeviceReading] {
@@ -568,9 +568,8 @@ private struct ControlSettingsTab: View {
 
     /// Appareils visés par la prochaine commande.
     private var targets: [DeviceReading] {
-        if controllable.count == 1 { return controllable }
-        if targetID == Self.allTag { return controllable }
-        return controllable.filter { $0.id == targetID }
+        let ids = LimitTarget.resolve(controllable: controllable.map(\.id), selection: targetID)
+        return controllable.filter { ids.contains($0.id) }
     }
 
     var body: some View {
@@ -628,7 +627,7 @@ private struct ControlSettingsTab: View {
                         Text("La batterie ne descend pas sous \(Int(reserve)) %")
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Appliquer la réserve") { send(["minSoc": Int(reserve * 10)]) }
+                        Button("Appliquer la réserve") { send(.reserve(percent: reserve)) }
                             .disabled(sending || targets.isEmpty)
                     }
                 }
@@ -641,7 +640,7 @@ private struct ControlSettingsTab: View {
                         Text("Charge jusqu'à \(Int(chargeMax)) %")
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Appliquer la charge maximale") { send(["socSet": Int(chargeMax * 10)]) }
+                        Button("Appliquer la charge maximale") { send(.chargeMax(percent: chargeMax)) }
                             .disabled(sending || targets.isEmpty)
                     }
                 }
@@ -652,7 +651,7 @@ private struct ControlSettingsTab: View {
                 }
                 HStack {
                     Spacer()
-                    Button("Appliquer l'injection") { send(["gridReverse": feedIn]) }
+                    Button("Appliquer l'injection") { send(.feedIn(feedIn)) }
                         .disabled(sending || targets.isEmpty)
                 }
 
@@ -669,7 +668,7 @@ private struct ControlSettingsTab: View {
                 }
                 HStack {
                     Spacer()
-                    Button("Appliquer le mode") { send(["acMode": acMode]) }
+                    Button("Appliquer le mode") { send(.acMode(acMode)) }
                         .disabled(sending || targets.isEmpty)
                 }
 
@@ -680,7 +679,7 @@ private struct ControlSettingsTab: View {
                     HStack {
                         Text(verbatim: "\(Int(outputLimit)) W").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Appliquer la limite de sortie") { send(["outputLimit": Int(outputLimit)]) }
+                        Button("Appliquer la limite de sortie") { send(.outputLimit(watts: outputLimit)) }
                             .disabled(sending || targets.isEmpty)
                     }
                 }
@@ -692,7 +691,7 @@ private struct ControlSettingsTab: View {
                     HStack {
                         Text(verbatim: "\(Int(inputLimit)) W").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Appliquer la limite de charge") { send(["inputLimit": Int(inputLimit)]) }
+                        Button("Appliquer la limite de charge") { send(.inputLimit(watts: inputLimit)) }
                             .disabled(sending || targets.isEmpty)
                     }
                 }
@@ -748,64 +747,70 @@ private struct ControlSettingsTab: View {
     private func seedFromDevice() {
         guard !seeded, let state = targets.first?.state else { return }
         seeded = true
-        if let mode = state.acMode, mode == 1 || mode == 2 { acMode = mode }
-        if let output = state.outputLimit { outputLimit = min(max(output, 0), 2400) }
-        if let input = state.inputLimit { inputLimit = min(max(input, 0), 2400) }
-        if let socMin = state.socMin { reserve = min(max((socMin / 5).rounded() * 5, 0), 50) }
-        if let socMax = state.socMax { chargeMax = min(max((socMax / 5).rounded() * 5, 70), 100) }
-        if let reverse = state.gridReverse { feedIn = reverse == 1 ? 1 : 2 }
+        var values = LimitControlValues()
+        values.acMode = acMode
+        values.outputLimit = outputLimit
+        values.inputLimit = inputLimit
+        values.reserve = reserve
+        values.chargeMax = chargeMax
+        values.feedIn = feedIn
+        values.seed(from: state.limitSnapshot)
+        acMode = values.acMode
+        outputLimit = values.outputLimit
+        inputLimit = values.inputLimit
+        reserve = values.reserve
+        chargeMax = values.chargeMax
+        feedIn = values.feedIn
     }
 
     private func confirmPending() {
-        guard let props = pending else { return }
-        perform(props)
+        guard let change = pending else { return }
+        perform(change)
         pending = nil
     }
 
-    private func send(_ properties: [String: Any]) {
+    private func send(_ change: LimitChange) {
         // Une limite à 0 W coupe réellement un flux, et autoriser l'injection
         // engage vis-à-vis du réseau : confirmation dans les deux cas.
-        let zeroesSomething = properties.contains { ($0.key == "outputLimit" || $0.key == "inputLimit") && ($0.value as? Int) == 0 }
-        let enablesFeedIn = (properties["gridReverse"] as? Int) == 1
-        let reserveAboveLevel = (properties["minSoc"] as? Int).map { tenths in
-            targets.contains { $0.state?.reserveWouldChargeFromGrid(Double(tenths) / 10) == true }
-        } ?? false
-        if zeroesSomething || enablesFeedIn || reserveAboveLevel {
-            pending = properties
-            if reserveAboveLevel { confirmReserve = true }
-            else if enablesFeedIn { confirmFeedIn = true }
-            else { confirmZero = true }
-            return
+        switch change.confirmation(targetLevels: targets.map { $0.state?.electricLevel }) {
+        case .none:
+            perform(change)
+        case .reserveChargesFromGrid:
+            pending = change
+            confirmReserve = true
+        case .enableFeedIn:
+            pending = change
+            confirmFeedIn = true
+        case .zeroLimit:
+            pending = change
+            confirmZero = true
         }
-        perform(properties)
     }
 
     /// Envoie la commande à chaque appareil visé, l'un après l'autre ; le
     /// premier échec interrompt la série et dit où elle s'est arrêtée.
-    private func perform(_ properties: [String: Any]) {
+    private func perform(_ change: LimitChange) {
         let ids = targets.map(\.id)
         guard !ids.isEmpty else { return }
         sending = true
         status = nil
         Task {
-            var done = 0
-            do {
-                for id in ids {
-                    try await monitor.writeProperties(properties, to: id)
-                    done += 1
-                }
+            let outcome = await LimitWriter.run(ids: ids) { id in
+                try await monitor.writeProperties(change.payload, to: id)
+            }
+            if let failure = outcome.failure {
+                statusOK = false
+                status = ids.count > 1
+                    ? String(localized: "Échec après \(outcome.done)/\(ids.count) appareil(s) : \(failure.error.localizedDescription)")
+                    : failure.error.localizedDescription
+            } else {
                 statusOK = true
                 status = ids.count > 1
                     ? String(localized: "Commande envoyée aux \(ids.count) appareils.")
                     : String(localized: "Commande envoyée.")
-            } catch {
-                statusOK = false
-                status = ids.count > 1
-                    ? String(localized: "Échec après \(done)/\(ids.count) appareil(s) : \(error.localizedDescription)")
-                    : error.localizedDescription
             }
             // Anti double-envoi : les boutons restent inactifs 2 s après la réponse.
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: LimitWriter.resendGuard)
             sending = false
         }
     }
