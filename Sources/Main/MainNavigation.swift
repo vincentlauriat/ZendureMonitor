@@ -64,7 +64,8 @@ extension MainSection {
     var title: LocalizedStringKey {
         switch self {
         case .now: "Maintenant"
-        case .energy: "Énergie"
+        case .energy: "Mesures"
+        case .history: "Historique"
         case .sun: "Soleil"
         case .devices: "Appareils"
         }
@@ -73,7 +74,8 @@ extension MainSection {
     var systemImage: String {
         switch self {
         case .now: "gauge.with.needle"
-        case .energy: "chart.bar.xaxis"
+        case .energy: "chart.xyaxis.line"
+        case .history: "calendar"
         case .sun: "sun.horizon.fill"
         case .devices: "battery.100percent.bolt"
         }
@@ -83,8 +85,9 @@ extension MainSection {
         switch self {
         case .now: "1"
         case .energy: "2"
-        case .sun: "3"
-        case .devices: "4"
+        case .history: "3"
+        case .sun: "4"
+        case .devices: "5"
         }
     }
 }

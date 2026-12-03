@@ -3,7 +3,9 @@ import Foundation
 /// Sections of the main window sidebar. Raw values are persisted under
 /// `defaultsKey`: keep them stable.
 public enum MainSection: String, CaseIterable, Sendable {
-    case now, energy, sun, devices
+    /// `energy` is the Measurements screen (raw value kept from 3.0 beta 1,
+    /// where it held both histories); `history` is the Zendure account history.
+    case now, energy, history, sun, devices
 
     /// UserDefaults key holding the selected section (restored on launch).
     public static let defaultsKey = "mainSection"

@@ -14,9 +14,9 @@ struct HistoryView: View {
     /// Métrique choisie par appareil (id → clé) — chaque source renvoie sa
     /// propre liste de champs (Hub 2000 : 4, Hyper : 5…).
     @State private var metricByDevice: [String: String] = [:]
-    /// Onglet affiché : courbes du jour (enregistrées par l'app) ou historique
-    /// quotidien du compte Zendure.
-    @AppStorage("historyTab") private var tab: Tab = .day
+    /// Contenu affiché : les mesures de l'app (sidebar « Mesures ») ou
+    /// l'historique quotidien du compte Zendure (sidebar « Historique »).
+    let content: Tab
 
     enum Tab: String {
         case day, history
@@ -25,16 +25,7 @@ struct HistoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Picker("Vue", selection: $tab) {
-                    Text("Mesures").tag(Tab.day)
-                    Text("Historique").tag(Tab.history)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 260)
-                .frame(maxWidth: .infinity)
-
-                if tab == .day {
+                if content == .day {
                     DayCurvesView()
                 } else {
                     cloudHistory

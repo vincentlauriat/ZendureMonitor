@@ -14,9 +14,8 @@ final class HistoryNavigation: ObservableObject {
     /// window keeps the tab and scale the user left it on.
     func show(_ link: DeepLink) {
         guard case .history(let day?) = link else { return }
-        // Same keys as HistoryView (`historyTab`) and DayCurvesView
-        // (`measuresScale`): @AppStorage picks the change up.
-        UserDefaults.standard.set("day", forKey: "historyTab")
+        // The link opens the Mesures section; DayCurvesView reads
+        // `measuresScale` through @AppStorage and picks the change up.
         UserDefaults.standard.set("day", forKey: "measuresScale")
         pendingDay = day
     }
