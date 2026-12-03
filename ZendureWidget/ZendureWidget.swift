@@ -93,9 +93,9 @@ struct SolarWidgetView: View {
                         .minimumScaleFactor(0.7)
                 }
                 if let soc = snapshot.electricLevel {
-                    Label("\(Int(soc)) %", systemImage: "battery.100percent")
+                    Label("\(Int(soc)) %", systemImage: BatteryStyle.symbol(soc))
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(soc <= 15 ? .red : .secondary)
+                        .foregroundStyle(BatteryStyle.color(soc))
                 }
                 Label(WidgetFormat.watts(snapshot.outputHomePower), systemImage: "house")
                     .font(.caption.monospacedDigit())
@@ -144,9 +144,9 @@ struct SolarWidgetView: View {
                 }
                 Spacer()
                 if let soc = snapshot.electricLevel {
-                    Label("\(Int(soc)) %", systemImage: "battery.100percent")
+                    Label("\(Int(soc)) %", systemImage: BatteryStyle.symbol(soc))
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(soc <= 15 ? .red : .secondary)
+                        .foregroundStyle(BatteryStyle.color(soc))
                 }
                 Label(WidgetFormat.watts(snapshot.outputHomePower), systemImage: "house")
                     .font(.callout.monospacedDigit())
@@ -257,5 +257,25 @@ enum WidgetFormat {
     static func kilowattHours(_ wh: Double) -> String {
         wh >= 1000 ? String(format: "%.2f kWh", locale: .current, wh / 1000)
                    : "\(Int(wh.rounded())) Wh"
+    }
+}
+
+/// Niveau de charge : mêmes seuils que l'app (BatteryLevel, ZendureCore).
+/// La couleur d'état est doublée par la forme du symbole et le pourcentage.
+private enum BatteryStyle {
+    static func color(_ soc: Double) -> Color {
+        switch BatteryLevel.severity(soc) {
+        case .low: .red
+        case .warning: .orange
+        case .normal: .secondary
+        }
+    }
+
+    static func symbol(_ soc: Double) -> String {
+        switch BatteryLevel.severity(soc) {
+        case .low: "battery.0percent"
+        case .warning: "battery.25percent"
+        case .normal: "battery.100percent"
+        }
     }
 }
