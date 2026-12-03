@@ -1849,6 +1849,30 @@
     "Économies du jour ≈ %@ · %@ de CO₂ évités" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's savings ≈ %1$@ · %2$@ of CO₂ avoided" } } }
     },
+    "%@ → %@ %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ → %2$@ %3$@" } } }
+    },
+    "Installation hors ligne" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "System offline" } } }
+    },
+    "Notifications refusées" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Notifications denied" } } }
+    },
+    "Ouvrir Zendure Monitor" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Zendure Monitor" } } }
+    },
+    "batterie vers maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "battery to home" } } }
+    },
+    "réseau vers maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "grid to home" } } }
+    },
+    "solaire vers batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "solar to battery" } } }
+    },
+    "solaire vers maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "solar to home" } } }
+    },
     "Exporter l'historique CSV…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }
