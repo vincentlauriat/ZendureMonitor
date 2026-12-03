@@ -73,12 +73,16 @@ struct AdjustLimitsSheet: View {
             Divider()
             HStack {
                 Spacer()
+                // Pas de fermeture pendant une série : rouvrir la feuille
+                // remettrait l'anti double-envoi à zéro et masquerait l'échec.
                 Button("Terminé") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(sending)
             }
             .padding(12)
         }
         .frame(minWidth: 540, idealWidth: 580, minHeight: 560, idealHeight: 720)
+        .interactiveDismissDisabled(sending)
         .onAppear {
             seedFromDevice()
             logEntries = log.entries
