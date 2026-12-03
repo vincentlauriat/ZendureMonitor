@@ -1780,6 +1780,18 @@
     "%@ · %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ · %@" } } }
     },
+    "Aller" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Go" } } }
+    },
+    "Installation" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Installation" } } }
+    },
+    "Suivi" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Monitor" } } }
+    },
+    "Zendure Monitor" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor" } } }
+    },
     "Exporter l'historique CSV…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }

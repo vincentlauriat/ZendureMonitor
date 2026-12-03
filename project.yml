@@ -36,9 +36,9 @@ targets:
         CFBundleDisplayName: Zendure Monitor
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        LSUIElement: true
-        # Deep links (widget, Shortcuts, `open`) : zendure-monitor://dashboard,
-        # ://history, ://history/day?date=YYYY-MM-DD, ://sunroad.
+        # Deep links (widget, Shortcuts, `open`) : zendure-monitor://dashboard
+        # (Maintenant), ://history, ://history/day?date=YYYY-MM-DD (Énergie),
+        # ://sunroad (Soleil) — ouvrent la fenêtre principale.
         CFBundleURLTypes:
           - CFBundleURLName: fr.lauriat.ZendureMonitor
             CFBundleURLSchemes:

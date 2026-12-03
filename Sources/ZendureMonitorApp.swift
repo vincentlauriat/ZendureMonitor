@@ -3,18 +3,39 @@ import ZendureCore
 
 @main
 struct ZendureMonitorApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var monitor = Monitor()
     @StateObject private var history = HistoryService()
+    /// Menu-bar extra shown (Settings → Menu Bar); the Dock and the main
+    /// window keep the app reachable when it is hidden.
+    @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
+
     init() {
         // Sparkle's own SwiftUI recipe: create the updater in the App's init,
         // which always runs at launch (unlike an adaptor's
         // applicationDidFinishLaunching, observed not to fire on every launch
         // of this menu-bar app).
         Updater.start()
+        // 2.x panel card toggles → 3.0 panel rows (once, keeps the old keys).
+        PanelRows.migrate(.standard)
     }
 
     var body: some Scene {
-        MenuBarExtra {
+        // First window scene: the one macOS reopens from the Dock. Suppressed
+        // at launch, the app delegate opens it unless launched at login.
+        Window("Zendure Monitor", id: MainNavigation.windowID) {
+            MainWindowView()
+                .environmentObject(monitor)
+                .environmentObject(history)
+        }
+        .defaultSize(width: 1040, height: 720)
+        .defaultLaunchBehavior(.suppressed)
+        // Deep links (widget, Shortcuts, `open`): the 2.x window names now
+        // open the matching section here.
+        .handlesExternalEvents(matching: ["dashboard", "history", "sunroad"])
+        .commands { AppCommands(monitor: monitor) }
+
+        MenuBarExtra(isInserted: $showMenuBarExtra) {
             MenuView()
                 .environmentObject(monitor)
         } label: {
@@ -27,29 +48,27 @@ struct ZendureMonitorApp: App {
                 .environmentObject(monitor)
         }
 
-        // Window scenes are single-instance: a deep link (`zendure-monitor://…`)
-        // opens or focuses the matching window, never a second copy.
-        // Their ⌘1/⌘2/⌘3 shortcuts appear on their items in the Window menu.
+        // 2.x windows, still reachable during the 3.0 beta (Window menu).
+        // They no longer take deep links or ⌘1–⌘3, and never open by
+        // themselves at launch (silent login launch).
         Window("Tableau de bord", id: "dashboard") {
             DashboardView()
                 .environmentObject(monitor)
         }
         .defaultSize(width: 820, height: 720)
-        .keyboardShortcut("1", modifiers: .command)
-        .handlesExternalEvents(matching: ["dashboard"])
-        .commands { AppCommands(monitor: monitor) }
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .handlesExternalEvents(matching: [])
 
         Window("Historique", id: "history") {
             HistoryView()
                 .environmentObject(history)
                 .environmentObject(monitor)
-                .onOpenURL { url in
-                    if let link = DeepLink.parse(url) { HistoryNavigation.shared.show(link) }
-                }
         }
         .defaultSize(width: 820, height: 720)
-        .keyboardShortcut("2", modifiers: .command)
-        .handlesExternalEvents(matching: ["history"])
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .handlesExternalEvents(matching: [])
 
         Window("SunRoad", id: "sunroad") {
             SunRoadView()
@@ -58,17 +77,21 @@ struct ZendureMonitorApp: App {
         // Dimensionnée pour tenir en entier sur un portable 13" (1710×1026
         // points utiles) : scène ≥ 1000 pt + panneau latéral 332 pt.
         .defaultSize(width: 1400, height: 980)
-        .keyboardShortcut("3", modifiers: .command)
-        .handlesExternalEvents(matching: ["sunroad"])
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .handlesExternalEvents(matching: [])
     }
 }
 
-/// Menu bar commands (visible while a window is open: the app is LSUIElement
-/// and only switches to `.regular` with a window, see WindowPolicy).
+/// Menu bar commands: sections (⌘1–⌘4), refresh, CSV export, updates.
 struct AppCommands: Commands {
     let monitor: Monitor
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // The app delegate and the menu-bar panel open the main window
+        // through MainNavigation, which needs this scene action.
+        let _ = MainNavigation.shared.register(openWindow)
         CommandGroup(after: .appInfo) {
             Button("Rechercher des mises à jour…") { Updater.checkForUpdates() }
         }
@@ -80,26 +103,16 @@ struct AppCommands: Commands {
             Button("Actualiser") { monitor.restart() }
                 .keyboardShortcut("r", modifiers: .command)
         }
-    }
-}
-
-/// L'app est LSUIElement : tant qu'au moins une fenêtre (tableau de bord,
-/// Soleil…) est ouverte, elle doit apparaître dans le Dock et Cmd-Tab.
-/// Compteur partagé pour ne repasser en .accessory qu'à la dernière fermeture.
-@MainActor
-enum WindowPolicy {
-    private static var openWindows = 0
-
-    static func retain() {
-        openWindows += 1
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    static func release() {
-        openWindows = max(0, openWindows - 1)
-        if openWindows == 0 {
-            NSApp.setActivationPolicy(.accessory)
+        CommandMenu("Aller") {
+            ForEach(MainSection.allCases, id: \.self) { section in
+                Button(section.title) { MainNavigation.shared.show(section) }
+                    .keyboardShortcut(section.shortcut, modifiers: .command)
+            }
+        }
+        CommandGroup(before: .windowList) {
+            Button("Zendure Monitor") { MainNavigation.shared.openMainWindow() }
+                .keyboardShortcut("0", modifiers: .command)
+            Divider()
         }
     }
 }

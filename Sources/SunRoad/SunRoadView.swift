@@ -132,8 +132,6 @@ struct SunRoadView: View {
         }
         .frame(minWidth: 700, minHeight: 500)
         .onReceive(clock) { now = $0 }
-        .onAppear { WindowPolicy.retain() }
-        .onDisappear { WindowPolicy.release() }
     }
 
     // MARK: - HUD
