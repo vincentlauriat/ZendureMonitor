@@ -103,33 +103,97 @@ struct MenuBarLabel: View {
 
     @ViewBuilder
     private var content: some View {
-        if monitor.offlineAlert {
-            // Appareil injoignable au-delà du seuil : état d'alerte franc,
-            // plus visible que le simple grisage du panneau.
-            let image = Image(systemName: "exclamationmark.triangle.fill")
-            Text("\(image) \(String(localized: "hors ligne"))")
-        } else if let state = monitor.state {
-            let symbol = state.solarInputPower > 0 ? "sun.max.fill" : "sun.min"
-            let text = segments(state).joined(separator: "  ")
-            if let badge = gridBadge(state) {
-                // Soleil en symbole template (la barre de menu le recolore :
-                // clair, sombre, sélection) + pastille colorée dont la FORME
-                // porte aussi l'état : feuille verte en autoconsommation,
-                // éclair orange quand la maison tire du réseau. Une image
-                // non-template est la seule façon de garder la couleur.
-                HStack(spacing: 1) {
-                    Image(systemName: symbol)
-                    Image(nsImage: badge)
-                    if !text.isEmpty { Text(verbatim: " \(text)") }
-                }
-            } else {
-                let image = Image(systemName: symbol)
-                Text(text.isEmpty ? "\(image)" : "\(image) \(text)")
+        let text = labelText
+        if let glyph = Self.glyph(symbol: sunSymbol, state: glyphState) {
+            // Une seule image composée (soleil + pastille) suivie du texte,
+            // dans un HStack comme en 2.5 : une image non-template insérée
+            // DANS un Text n'est pas affichée par la barre de menu, et un
+            // HStack de deux images n'en montrait qu'une.
+            HStack(spacing: 4) {
+                Image(nsImage: glyph)
+                if !text.isEmpty { Text(verbatim: text) }
             }
         } else {
-            let image = Image(systemName: "sun.max.trianglebadge.exclamationmark")
-            Text("\(image) — W")
+            let image = Image(systemName: sunSymbol)
+            Text(text.isEmpty ? "\(image)" : "\(image) \(text)")
         }
+    }
+
+    /// État porté par la couleur ET la forme de la pastille de l'icône.
+    enum GlyphState: Equatable {
+        /// Pas de Smart CT : origine de l'électricité inconnue, soleil neutre.
+        case neutral
+        /// La maison vit sur son solaire et sa batterie : vert, feuille.
+        case selfSupplied
+        /// La maison tire du réseau : orange, éclair.
+        case drawingFromGrid
+        /// Hors ligne, données périmées ou injoignables : rouge, point d'exclamation.
+        case problem
+    }
+
+    private var glyphState: GlyphState {
+        let status = ConnectionStatus(monitor: monitor)
+        if monitor.offlineAlert || status.isStale || (monitor.state == nil && monitor.lastError != nil) {
+            return .problem
+        }
+        guard let state = monitor.state, let ct = monitor.ctReport else { return .neutral }
+        return EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
+            ? .drawingFromGrid : .selfSupplied
+    }
+
+    private var sunSymbol: String {
+        guard let state = monitor.state else { return "sun.max.fill" }
+        return state.solarInputPower > 0 ? "sun.max.fill" : "sun.min.fill"
+    }
+
+    private var labelText: String {
+        if monitor.offlineAlert { return String(localized: "hors ligne") }
+        guard let state = monitor.state else { return "— W" }
+        return segments(state).joined(separator: "  ")
+    }
+
+    /// Soleil teinté avec, en bas à droite, une pastille dont la forme dit
+    /// l'état (la couleur seule ne suffit pas). nil pour l'état neutre : le
+    /// soleil reste alors un symbole template que la barre recolore.
+    static func glyph(symbol: String, state: GlyphState) -> NSImage? {
+        let color: NSColor
+        let badgeName: String
+        switch state {
+        case .neutral: return nil
+        case .selfSupplied: color = .systemGreen; badgeName = "leaf.fill"
+        case .drawingFromGrid: color = .systemOrange; badgeName = "bolt.fill"
+        case .problem: color = .systemRed; badgeName = "exclamationmark"
+        }
+        let sunConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        let badgeConfig = NSImage.SymbolConfiguration(pointSize: 8, weight: .heavy)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let sun = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(sunConfig),
+              let badge = NSImage(systemSymbolName: badgeName, accessibilityDescription: nil)?
+                .withSymbolConfiguration(badgeConfig) else { return nil }
+        let size = NSSize(width: sun.size.width + badge.size.width * 0.55,
+                          height: max(sun.size.height, 16))
+        // Rendu immédiat dans un bitmap @2x : la barre de menu n'affiche pas
+        // une image à dessin différé (NSImage(size:flipped:drawingHandler:))
+        // insérée dans un Text — l'emplacement restait vide.
+        let scale: CGFloat = 2
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        sun.draw(in: NSRect(x: 0, y: (size.height - sun.size.height) / 2,
+                            width: sun.size.width, height: sun.size.height))
+        badge.draw(in: NSRect(x: size.width - badge.size.width, y: 0,
+                              width: badge.size.width, height: badge.size.height))
+        NSGraphicsContext.restoreGraphicsState()
+        let image = NSImage(size: size)
+        image.addRepresentation(rep)
+        image.isTemplate = false
+        return image
     }
 
     /// Résumé lu par VoiceOver : toutes les valeurs connues, quel que soit
@@ -152,26 +216,6 @@ struct MenuBarLabel: View {
                          : String(localized: "la maison vit sur son solaire et sa batterie"))
         }
         return String(localized: "Zendure Monitor : \(parts.joined(separator: ", "))")
-    }
-
-    /// Pastille d'origine de l'électricité de la maison — nil sans Smart CT :
-    /// sans compteur, le soutirage réseau est inconnu et seul le soleil
-    /// (template) s'affiche.
-    private func gridBadge(_ state: DeviceState) -> NSImage? {
-        guard let ct = monitor.ctReport else { return nil }
-        let drawing = EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
-        return drawing
-            ? Self.badge("bolt.fill", color: .systemOrange)
-            : Self.badge("leaf.fill", color: .systemGreen)
-    }
-
-    private static func badge(_ name: String, color: NSColor) -> NSImage? {
-        let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(config) else { return nil }
-        image.isTemplate = false
-        return image
     }
 
     /// Menu bar segments per the visibility settings ("Barre de menu" section).

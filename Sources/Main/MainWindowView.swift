@@ -14,6 +14,7 @@ struct MainWindowView: View {
                 Section("Suivi") {
                     row(.now)
                     row(.energy)
+                    row(.history)
                     row(.sun)
                 }
                 Section("Installation") {
@@ -53,8 +54,9 @@ struct MainWindowView: View {
         case .now:
             NowScreen()
         case .energy:
-            // Phase 3b merges both histories; for now the 2.x History content.
-            HistoryView()
+            HistoryView(content: .day)
+        case .history:
+            HistoryView(content: .history)
         case .sun:
             SunRoadView()
         case .devices:
