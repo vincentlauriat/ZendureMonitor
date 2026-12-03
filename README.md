@@ -1,7 +1,7 @@
 # Zendure Monitor
 
 [![Release](https://img.shields.io/github/v/release/vincentlauriat/ZendureMonitor)](https://github.com/vincentlauriat/ZendureMonitor/releases)
-![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-blue)
+![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 A tiny macOS menu bar app that shows the **live solar production of a Zendure SolarFlow battery** — local-first (on your LAN: no cloud account, no broker, no credentials), with an **optional Zendure Cloud mode** for when the local API isn't reachable.
@@ -10,11 +10,13 @@ A tiny macOS menu bar app that shows the **live solar production of a Zendure So
 ☀️ 842 W          ← in your menu bar, refreshed every 5 s
 ```
 
-Click the icon for the details: battery state of charge, charge/discharge power, per-pack SOC/temperature, output to home, grid input, per-MPPT PV input, and today's solar energy.
+Click the icon for a compact panel (the rows you choose: solar, battery, home, grid, a mini flow), or open the main window for the full picture: the energy flow as a Sankey, per-pack SOC/temperature, per-MPPT PV input, day curves, week/month/year totals, a 3D sun scene and battery limits.
+
+**Requirements:** macOS 26 or later (3.0). Macs on an older macOS stay on [2.6.0](https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v2.6.0).
+
+New in 3.0: a **new Mac app built around one main window** with a sidebar (*Now*, *Measurements*, *History*, *Sun*, *Devices*), a regular Dock app with a *Go* menu (⌘1–⌘5), a compact **menu-bar panel** whose sun is tinted by where the house's power comes from (green leaf, blue battery, orange bolt, red offline), the **Sankey** as the hero of *Now*, a full-bleed **Sun** section with an inspector, a Layers menu and Liquid Glass, **Adjust Limits…** with the same safety confirmations plus a dated write log and *Restore previous values*, **six-pane Settings**, a skippable **first-run welcome**, **redesigned widgets** (small ring, medium three columns, large 0–24 h curve with savings and 14-day bars), read-only **Shortcuts/Siri** actions, a new layered **app icon**, and two years of local history. See the [3.0 release notes](release/release-notes-3.0.0.md).
 
 New in 2.6: day curves and totals are kept **on your Mac for two years**, every view uses **one colour per energy source**, VoiceOver describes every chart and *Reduce Motion* is honoured, plus **keyboard shortcuts** (⌘1–⌘3, ⌘R, ⇧⌘E, ⌘←/⌘→) and `zendure-monitor://` links.
-
-**3.0 beta** (beta channel, macOS 26+): one main window with a sidebar (Now, Energy, Sun, Devices), a regular Dock app, a compact menu-bar panel, *Adjust Limits…* with a dated write log and restore, and six-pane Settings. See [release notes](release/release-notes-3.0.0-beta.1.md).
 
 New in 2.5.2: battery charts now draw **charging above zero and discharging below**, the solar forecast is **overlaid on the measured production**, and every day chart shares **one time scale with a hover cursor** to read correlations — plus a VoiceOver label for the menu bar item and 121 labels translated into English.
 
@@ -56,30 +58,40 @@ New in 1.4: a **dashboard window** and an optional **24/7 collector** (`Scripts/
 
 New in 1.3: a **macOS widget** (small/medium), a **battery control tab** (AC mode, output/charge limits via `POST /properties/write`) and **CSV export** of the production history.
 
-Options: choose what the menu bar shows (solar W, battery %, home W — or icon only), launch at login, low-battery notification with a configurable threshold, theme override (auto/dark/light), and an optional fallback host for remote access over a VPN. UI localized in **French and English**.
+Options: choose what the menu bar shows (solar W, battery %, home W — or icon only) and which rows the panel lists, launch at login, low-battery notification with a configurable threshold, and an optional fallback host for remote access over a VPN. From 3.0 the app follows the macOS light/dark appearance (the 2.x theme override is gone). UI localized in **French and English**.
 
 ## Screenshots
+
+> The images below are the 2.6 captures; 3.0 captures replace them with the next landing-page update. The features they show carry over: the 3.0 main window hosts the same energy flow, History and Sun scene.
 
 | Light | Dark |
 |:---:|:---:|
 | ![Panel, light theme](docs/panel-light.png) | ![Panel, dark theme](docs/panel-dark.png) |
 
-![SunRoad — the neighborhood in 3D under the sun's real arc, with the sidebar](docs/sunroad.png)
+![Sun — the neighborhood in 3D under the sun's real arc, with the sidebar](docs/sunroad.png)
 
-**Dashboard window** — the energy flow in **two readings you can switch between** (the choice is remembered), plus every indicator the local API exposes:
+**The main window** (sidebar: *Now*, *Measurements*, *History*, *Sun*, *Devices*)
+
+- **Now** — the energy flow as the hero, four tiles (Solar, Battery ring with the reserve, Home, Grid), today's curve with the forecast, the day's savings and a status pill with Retry. In 3.0 the flow is shown as the **Sankey**; *Devices* carries the installation diagram.
+- **Measurements** — Day curves (battery power and level, consumption, grid draw, 24 h forecast on one time scale with a shared hover cursor) and Week / Month / Year totals with a calendar.
+- **History** — your Zendure account's daily energy over up to 365 days, per device.
+- **Sun** — the 3D scene full-bleed, with an inspector (Forecast, Sun, Panel arrays), a Layers menu and a ±48 h timeline.
+- **Devices** — installation diagram, one card per SolarFlow, Smart CT, connection, and *Adjust Limits…*.
+
+**Energy flow** — shown as a **Sankey** on *Now*; the 2.x dashboard offered both and let you switch (the choice was remembered):
 
 - **Schematic** — the hub-centric animated diagram: SolarFlow at the center, panels, batteries, public grid, home and the off-grid outlet around it. Shows the *topology* of the installation.
 - **Sankey** — the same flows as proportional ribbons: ribbon width is watts, so the *split* reads at a glance (how much PV goes to the house vs into the battery). Sources on the left, uses on the right, and because a Sankey visually asserts that everything in comes back out, the hub's residual is drawn explicitly as a grey "Pertes & conversion" (or "Écart de mesure") ribbon rather than silently absorbed. Without a Smart CT the unmeasured grid→home draw keeps a **fixed, hatched, non-proportional** band — giving it a width would invent a number, dropping it would claim it is zero.
 
-![Dashboard, schematic reading](docs/dashboard.png)
+![Energy flow, schematic reading (2.6 capture)](docs/dashboard.png)
 
 The same moment and the same numbers, read as a Sankey — the grid (1.19 kW) feeds the house as a wide band that bypasses the hub entirely, while the solar production (435 W) flows through it:
 
-![Dashboard, Sankey reading](docs/dashboard-sankey.png)
+![Energy flow, Sankey reading (2.6 capture)](docs/dashboard-sankey.png)
 
-**SunRoad** — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene, with a ±48 h timeline, real shadows, the day's sun arc and your panel arrays; its sidebar holds a per-array breakdown with **azimuth and tilt sliders** that re-aim an array live, local ephemerides (NOAA algorithm, nothing leaves the Mac), the clear-sky theoretical output and the local weather (Open-Meteo) with a cloud-adjusted forecast. (SunRoad replaced the 1.x Sun window and its sky dome in 2.0.)
+**Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene, with a ±48 h timeline, real shadows, the day's sun arc and your panel arrays; its inspector holds a per-array breakdown with **azimuth and tilt sliders** that re-aim an array live, local ephemerides (NOAA algorithm, nothing leaves the Mac), the clear-sky theoretical output and the local weather (Open-Meteo) with a cloud-adjusted forecast. (SunRoad replaced the 1.x Sun window and its sky dome in 2.0; in 3.0 it became the *Sun* section of the main window, with the side panel as a standard inspector.)
 
-![SunRoad](docs/sunroad.png)
+![Sun](docs/sunroad.png)
 
 ## Supported hardware
 
@@ -90,7 +102,9 @@ Tested on a **SolarFlow 2400 Pro**. Any Zendure device that ships the local zenS
 1. Download the latest `ZendureMonitor-x.y.z.dmg` from [Releases](https://github.com/vincentlauriat/ZendureMonitor/releases) (signed & notarized).
 2. Drag **ZendureMonitor.app** to `/Applications` and launch it.
 3. Accept the **local network** permission prompt (required to reach the battery).
-4. Click the ☀️ icon → *Réglages…* → *Rechercher sur le réseau* (or type the device IP) → *Tester*.
+4. On first run a three-step **welcome** offers to find the SolarFlow (network search or Cloud Key), to use this Mac's location for the Sun section and forecast, and to add a Smart CT and a 24/7 collector — every step is skippable, and it never comes back once closed. Otherwise: ☀️ icon → *Settings…* → *Connection* → search the network (or type the device IP) → *Test*.
+
+Requires **macOS 26** or later; on an older macOS, install [2.6.0](https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v2.6.0).
 
 Updates are delivered in-app via [Sparkle](https://sparkle-project.org).
 
@@ -98,7 +112,7 @@ Updates are delivered in-app via [Sparkle](https://sparkle-project.org).
 
 ## Documentation
 
-- **[User guide — Français](docs/guide/fr/)** · **[English](docs/guide/en/)** — installation, first setup, every window explained, widgets, battery control, remote access, FAQ & troubleshooting ([index](docs/guide/README.md))
+- **[User guide — Français](docs/guide/fr/)** · **[English](docs/guide/en/)** — installation, first setup, the panel and the main window's sections, widgets, battery control, remote access, FAQ & troubleshooting ([index](docs/guide/README.md))
 - **[Project wiki](https://github.com/vincentlauriat/ZendureMonitor/wiki)** — same guide, browsable online
 - **[Landing page](https://vincentlauriat.github.io/ZendureMonitor/)** — overview with screenshots
 - **[Project documents](project/)** — the working docs behind the app (PRD, plan, change log, decisions, request log), in French with English translations, anonymized
@@ -139,13 +153,13 @@ which returns everything in one JSON document:
 
 Field reference: [zenSDK `en_properties.md`](https://github.com/Zendure/zenSDK/blob/main/docs/en_properties.md). The parser (`Sources/DeviceState.swift`) is deliberately tolerant: it accepts the payload with or without the `properties` nesting (older firmwares return it flat) and numbers as Int, Double or String.
 
-Writing uses `POST /properties/write` with `{"sn": …, "properties": {"acMode": 2}}`. The app only writes from the **Control** settings tab (local mode only; the cloud mode is read-only), one property at a time, after an explicit *Apply*, with a confirmation for the risky values (a reserve above the current level makes the firmware charge from the grid at up to ≈2.4 kW per unit; enabling surplus feed-in; a 0 W output limit). Everything else is read-only.
+Writing uses `POST /properties/write` with `{"sn": …, "properties": {"acMode": 2}}`. The app only writes from the **Adjust Limits…** sheet (*Devices* section; local mode only, the cloud mode is read-only), one property at a time, after an explicit *Apply*, with a confirmation for the risky values (a reserve above the current level makes the firmware charge from the grid at up to ≈2.4 kW per unit; enabling surplus feed-in; a 0 W output limit) and a 2-second guard against double sends. Since 3.0 every write is appended to a **dated log** (`ControlLog` in ZendureCore) from which *Restore previous values* re-applies the earlier settings. Everything else is read-only — including Shortcuts/Siri and the widgets, which never expose battery control.
 
 ### 2. The optional Cloud mode (1.10)
 
-When the local API isn't reachable (device offline on the LAN, or you're away without a VPN), the app can read the same data through Zendure's servers. The protocol is the one used by Zendure's own Home Assistant integration: the **Authorization Cloud Key** copied from the mobile app is base64 for `<apiUrl>.<appKey>`; a SHA1-signed `POST /api/ha/deviceList` returns the account's devices plus **MQTT credentials**; the app then subscribes to `/{productKey}/{deviceKey}/#` (both topic forms) and merges the device's partial `properties/report` messages, with a `getAll` safety poll every 60 s. The MQTT client is a dependency-free MQTT 3.1.1 implementation on Network.framework (`Sources/Cloud/`). The key lives in the **macOS Keychain**, the raw token never leaves the Mac, and cloud mode is **read-only** — the control tab stays local-only. `Scripts/cloud-probe.swift` is a CLI probe that dumps every topic and key the cloud publishes for your account.
+When the local API isn't reachable (device offline on the LAN, or you're away without a VPN), the app can read the same data through Zendure's servers. The protocol is the one used by Zendure's own Home Assistant integration: the **Authorization Cloud Key** copied from the mobile app is base64 for `<apiUrl>.<appKey>`; a SHA1-signed `POST /api/ha/deviceList` returns the account's devices plus **MQTT credentials**; the app then subscribes to `/{productKey}/{deviceKey}/#` (both topic forms) and merges the device's partial `properties/report` messages, with a `getAll` safety poll every 60 s. The MQTT client is a dependency-free MQTT 3.1.1 implementation on Network.framework (`Sources/Cloud/`). The key lives in the **macOS Keychain**, the raw token never leaves the Mac, and cloud mode is **read-only** — Adjust Limits stays local-only. `Scripts/cloud-probe.swift` is a CLI probe that dumps every topic and key the cloud publishes for your account.
 
-**Smart CT:** the SmartMeter3CT is *not* exposed by the cloud's HA endpoint — but it answers on the LAN like any zenSDK device (`GET /properties/report` → per-phase and total apparent power at the panel). The app polls it directly (Settings → Network, with Bonjour detection) in both modes, which is what turns the flow diagram's grid→home arc into a measured value and yields the home's total consumption.
+**Smart CT:** the SmartMeter3CT is *not* exposed by the cloud's HA endpoint — but it answers on the LAN like any zenSDK device (`GET /properties/report` → per-phase and total apparent power at the panel). The app polls it directly (Settings → Installation, with Bonjour detection) in both modes, which is what turns the flow diagram's grid→home arc into a measured value and yields the home's total consumption.
 
 ### 3. Device discovery — a firmware quirk worth knowing
 
@@ -168,44 +182,77 @@ Pure Swift / SwiftUI, no third-party dependency besides Sparkle. Generated with 
 
 ```
 Sources/
-  ZendureMonitorApp.swift   @main — MenuBarExtra (LSUIElement agent app), Settings scene,
-                            dashboard, History and SunRoad windows, shared Dock activation
-                            policy; starts the Sparkle updater at launch
-  Components/               reusable card/gauge/sparkline views (Swift Charts), the energy-flow
-                            diagram and the Sun card — shared design language with MacInside
+  ZendureMonitorApp.swift   @main — one `Window` scene (main window), `MenuBarExtra` (panel),
+                            `Settings` scene (six panes), app commands (Go menu ⌘1–⌘5, ⌘0,
+                            ⌘R, ⇧⌘E); starts the Sparkle updater at launch. A regular Dock
+                            app (no LSUIElement since 3.0)
+  Main/                     main window: MainWindowView (NavigationSplitView sidebar),
+                            MainNavigation (selected section, deep-link routing, window
+                            opening from anywhere), NowScreen, DevicesScreen,
+                            AdjustLimitsSheet (limits + write log), OnboardingSheet
+                            (first run), ConnectionStatus (status pill), AppDelegate
+  SunRoad/                  Sun section: SceneKit scene (OSM buildings/roads via Overpass,
+                            sun arc, panels, shadows), inspector (Forecast, Sun, Panel
+                            arrays with live azimuth/tilt sliders), Layers menu, ±48 h
+                            timeline on Liquid Glass; GeoProjection, SunRoadGeometry
+  Intents/                  App Intents (read-only): Open a section, Solar status;
+                            AppShortcuts provider for Shortcuts, Siri and Spotlight
+  Components/               reusable views (Swift Charts): gauges, metric cards, Sankey and
+                            schematic flow views, chart descriptors and flow accessibility
+                            (VoiceOver), Smart CT controls, Zendure account sign-in
+  Theme/EnergyPalette       one colour per source (solar amber, home blue, battery green,
+                            grid orange), increased-contrast variants
   Monitor.swift             @MainActor ObservableObject: async polling loop (2–60 s, URLSession,
                             5 s timeout), local/cloud data source switch, daily curve/peak
                             persistence, savings, notifications
+  EnergyStore.swift         actor: local history kept 2 years, one versioned JSON file per
+                            month under Application Support (atomic writes, merge-only,
+                            corrupt files set aside, cross-process safe), all disk work off
+                            the main thread
   Cloud/                    optional cloud mode: Cloud Key decoding, SHA1-signed deviceList,
                             dependency-free MQTT 3.1.1 client (Network.framework), partial-report
-                            merging, Keychain storage — read-only by design
+                            merging, Keychain storage — read-only by design; Zendure-account
+                            energy history (HistoryService)
   DeviceState.swift         zenSDK payload model + tolerant JSONSerialization parser
   SmartCT.swift             SmartMeter3CT local report (per-phase + total grid draw)
   Discovery.swift           Bonjour browser (_zendure._tcp + _http._tcp) resolving hostnames
-  MenuView.swift            dropdown panel (header with icon actions, cards, period selector)
-  SunRoad/                  SunRoad window: SceneKit scene (OSM buildings/roads, sun arc,
-                            panels, shadows), HUD, timeline, sidebar (arrays with live
-                            azimuth/tilt sliders, ephemerides, twilights, yield, weather)
-  HistoryView.swift         History window: Measurements (DayCurvesView, PeriodTotalsView)
-                            and the Zendure-account history (HistoryService)
-  SettingsView.swift        tabs: device (local/cloud source), display, sun, notifications,
-                            control, network (Smart CT, fallback host, collector), general
+  MenuView.swift            compact menu-bar panel (value rows, mini flow, warnings, menu items)
+  DayCurvesView / PeriodTotalsView / HistoryView / HistoryNavigation
+                            Measurements (Day, Week/Month/Year) and History screens
+  SettingsView.swift        six panes: General, Menu Bar, Connection, Installation,
+                            Notifications, Advanced
   LocationFetcher.swift     one-shot CoreLocation fix to prefill the sun position
-  PermissionsStatus.swift   upfront permissions check (local network, location, notifications)
-  Updater.swift             Sparkle SPUStandardUpdaterController wiring
+  PermissionsStatus.swift   permissions check (local network, location, notifications)
+  Updater.swift             Sparkle SPUStandardUpdaterController wiring (beta channel)
+ZendureWidget/              WidgetKit extension: small (battery ring + solar), medium (three
+                            columns), large (0–24 h curve, savings, 14-day bars); tinted and
+                            accented rendering, VoiceOver labels; reads the App Group snapshot
+ZendureMonitor.icon         layered Icon Composer app icon (Liquid Glass, light/dark/tinted);
+                            AppIcon.appiconset kept as fallback
 Packages/ZendureCore/       local Swift package (Foundation only), linked by the app, the widget
                             and the tests: Format, SunCalc (NOAA ephemerides, twilights,
                             solstices), SolarGeometry (panel arrays, incidence, clear-sky
                             output), EnergyMath, DailyAccumulator, DayCurves, PeriodTotals,
-                            SolarForecast, OutageWatchdog, BatteryAlerts, widget snapshot
-Tests/                      unit tests (parser, SunCalc, SolarGeometry, Format) — CI on every PR
+                            SolarForecast, OutageWatchdog, BatteryAlerts, BatteryLevel,
+                            LimitControl and ControlLog (battery limits + write log),
+                            MainSection, DeepLink, Onboarding, WidgetSnapshot
+Tests/                      unit tests (parser, Cloud, Smart CT, SunCalc, SolarGeometry, Format,
+                            EnergyStore, DayCurves, PeriodTotals, limits and write log, deep
+                            links, main shell, onboarding, widget snapshot, intents summary…)
+                            — CI (build + test) on every PR
+```
 ```
 
 Design choices:
 
-- **`MenuBarExtra` with `.window` style** — the label is plain `Text` with an interpolated SF Symbol, so the menu bar shows live wattage (`☀️ 842 W`, `— W` when unconfigured). When the grid status is known (Smart CT), the label switches to an `HStack` with a non-template `NSImage` symbol (`SymbolConfiguration(paletteColors:)`): a template image would be recoloured by the system and lose its tint.
+- **One window, one navigation state.** The main window is a single SwiftUI `Window` scene with a `NavigationSplitView`; `MainNavigation` holds the selected section (persisted, so the window reopens where you left it) and is the only way in — menu commands, deep links, the menu-bar panel, the Dock and the app delegate all go through it. The 2.x Dashboard, History and SunRoad windows no longer exist; `zendure-monitor://dashboard|history|sunroad` map to sections.
+- **`MenuBarExtra` with a compact panel** — the label is plain `Text` with an interpolated SF Symbol, so the menu bar shows live wattage (`☀️ 842 W`, `— W` when unconfigured). With a Smart CT the label switches to an `HStack` with a non-template `NSImage` symbol (`SymbolConfiguration(paletteColors:)`): a template image would be recoloured by the system and lose its tint. The symbol encodes the supply state: **green + leaf** when production covers the house (battery charging or surplus), **blue + battery** when the house runs on the battery (discharge above 20 W), **orange + bolt** when it draws from the grid (above 50 W, the SolarFlow's own AC charging excluded), **red + “!”** when the installation is offline or its data is stale; neutral without a Smart CT.
+- **Local history off the main thread.** `EnergyStore` is an actor owning all disk work; writes merge (never lose a slice or a total), a month file is only rewritten if it was read successfully, newer-schema files are left untouched and unreadable ones are set aside. Pruning keeps 730 days.
+- **Read-only surfaces.** App Intents (Shortcuts, Siri, Spotlight) and widgets only read the shared snapshot; the single write path is *Adjust Limits…*.
+- **Pure logic in a package.** Everything testable without UI (limits and their confirmations, write log, onboarding rules, deep links, section model, totals, forecast, alerts) lives in `ZendureCore`, shared by the app, the widget and the tests.
 - **Polling, not push.** The device has no local push channel; a 5 s `GET` of a ~2 KB JSON is negligible for both sides. The loop is a cancellable `Task` that restarts when host or interval changes.
 - **Stale-data policy:** on errors the last reading stays visible (with a warning row) for 60 s, then the display falls back to "no data" — avoids flapping on a single missed poll.
+- **Security & privacy:** the zenSDK API has no authentication, so the app never exposes it beyond the LAN (VPN only, see below); the Cloud Key and the Zendure account password live in the macOS **Keychain**; cloud mode is read-only; writes need an explicit *Apply* and a confirmation for risky values; ephemerides are computed locally (NOAA) and only the weather forecast is fetched from Open-Meteo; the widget and intents get a read-only snapshot through an App Group.
 - **Privacy/entitlements:** `NSLocalNetworkUsageDescription` + `NSBonjourServices` (macOS local-network privacy), `NSAllowsLocalNetworking` for cleartext HTTP to `.local` hosts. IP literals are ATS-exempt.
 
 ### 5. Release & auto-update pipeline
@@ -231,7 +278,7 @@ The zenSDK API only exists on your LAN, and it has **no authentication** — so 
 
 1. Run [Tailscale](https://tailscale.com) (or WireGuard) on a machine that stays home (a Mac, a NAS, a Raspberry Pi, a router) and enable **subnet routing** for your LAN (e.g. `192.168.68.0/24`), or use the Zendure's IP through the tunnel.
 2. Install Tailscale on your Mac; when away, the SolarFlow's LAN IP stays reachable through the tunnel.
-3. In Zendure Monitor → *Réglages* → *Accès distant*, set the reachable address as **fallback host**. The app polls the primary (local) address first and switches to the fallback automatically when the primary doesn't answer.
+3. In Zendure Monitor → *Settings* → *Connection* → *Remote access*, set the reachable address as **fallback host**. The app polls the primary (local) address first and switches to the fallback automatically when the primary doesn't answer.
 
 Alternative for Home Assistant users: keep HA as the single LAN client of the device (e.g. [Zendure-HA-zenSDK](https://github.com/Gielz1986/Zendure-HA-zenSDK)) and access HA remotely; this app remains the local, zero-dependency companion.
 
@@ -249,24 +296,28 @@ open build/Build/Products/Debug/ZendureMonitor.app
 
 ### Deep links and keyboard shortcuts
 
-The app registers the `zendure-monitor://` URL scheme (`CFBundleURLTypes` in `project.yml`; parsing in `ZendureCore/DeepLink.swift`, unit-tested). Each link opens or focuses its single-instance window:
+The app registers the `zendure-monitor://` URL scheme (`CFBundleURLTypes` in `project.yml`; parsing in `ZendureCore/DeepLink.swift`, unit-tested). Since 3.0 each link selects a section of the single main window (the 2.x window names are kept so existing links and widgets still work):
 
 | URL | Opens |
 |---|---|
-| `zendure-monitor://dashboard` | Dashboard (also the widget tap target) |
-| `zendure-monitor://history` | History (also the large widget's 14-day bars) |
-| `zendure-monitor://history/day?date=2026-11-28` | History → Measures → Day, on that date |
-| `zendure-monitor://sunroad` | SunRoad |
+| `zendure-monitor://dashboard` | *Now* (also the widget tap target) |
+| `zendure-monitor://history` | *History* (also the large widget's 14-day bars) |
+| `zendure-monitor://history/day?date=2026-11-28` | *Measurements* → Day, on that date |
+| `zendure-monitor://sunroad` | *Sun* |
 
 ```bash
 open "zendure-monitor://history/day?date=2026-11-28"
 ```
 
-While a window is open (the menu bar is hidden otherwise, the app being `LSUIElement`): ⌘1 Dashboard, ⌘2 History, ⌘3 SunRoad (Window menu), ⌘R Refresh, ⇧⌘E Export history CSV, ⌘← / ⌘→ previous / next day or period in History, and *Check for Updates…* in the app menu.
+Keyboard: the *Go* menu selects a section — ⌘1 Now, ⌘2 Measurements, ⌘3 History, ⌘4 Sun, ⌘5 Devices — ⌘0 brings the main window back, ⌘R Refresh, ⇧⌘E Export history CSV, ⌘← / ⌘→ previous / next day or period, and *Check for Updates…* is in the app menu.
+
+### Shortcuts, Siri and Spotlight
+
+Two App Intents (`Sources/Intents/`, French source strings with `AppShortcuts.xcstrings` translations), both **read-only**: *Open a section* (Now, Measurements, History, Sun, Devices) and *Solar status* (`SolarStatusSummary`: solar, battery, home and grid in one sentence). Battery control is deliberately never an intent.
 
 ### Beta update channel
 
-Sparkle only offers appcast items without a `<sparkle:channel>` by default. To also receive items tagged `<sparkle:channel>beta</sparkle:channel>` (from 3.0, also Settings → Advanced → Beta updates):
+Sparkle only offers appcast items without a `<sparkle:channel>` by default. To also receive items tagged `<sparkle:channel>beta</sparkle:channel>` (also Settings → Advanced → Beta updates):
 
 ```bash
 defaults write fr.lauriat.ZendureMonitor betaUpdates -bool true    # opt in
@@ -306,7 +357,7 @@ To publish a beta: `CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1`. The script 
 - [x] v2.5.0 — Measurements tab: date picker, Week / Month / Year totals (app + collector `/totals`, coverage shown)
 - [x] v2.5.1 — automatic update checks start at launch (they previously waited for a first manual check)
 - [x] v2.5.2 — battery charts charge-up / discharge-down, forecast overlaid on measured production, day charts on one time scale with a shared hover cursor, cloud connection row, VoiceOver menu bar label, 121 missing translations, history renders without disk reads
-- [ ] v3.0 — **full UX overhaul** (beta 1 out: main window, Now, Devices, Adjust Limits, Settings, menu-bar panel; next: Energy merge, widgets, App Intents)
+- [x] v3.0 — **full UX overhaul** (macOS 26): one main window with sidebar (Now, Measurements, History, Sun, Devices), regular Dock app, compact menu-bar panel with a four-state supply-tinted sun, Sankey hero, full-bleed Sun with inspector/Layers/Liquid Glass, Adjust Limits with dated write log and restore, six-pane Settings, first-run welcome, redesigned widgets, read-only Shortcuts/Siri actions, layered app icon, EnergyStore (2-year local history)
 - [ ] Next — SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
 - [x] v2.6.0 — file-backed history kept 2 years, shared energy palette and SOC thresholds, VoiceOver chart descriptors, Reduce Motion, menu commands and shortcuts, `zendure-monitor://` deep links, widget links
 - [ ] v2.5 — off-peak/peak-hours optimizer (local scheduler via `POST /properties/write`)
