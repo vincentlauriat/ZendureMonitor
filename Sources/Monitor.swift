@@ -807,7 +807,10 @@ final class Monitor: ObservableObject {
             batteryFlow: state.batteryFlow,
             energyTodayWh: energyTodayWh,
             solarHistory: Array(solarHistory.suffix(24)),
-            dailyEnergy: dailyEnergy.map { WidgetSnapshot.DayWh(day: $0.day, wh: $0.wh) }
+            dailyEnergy: dailyEnergy.map { WidgetSnapshot.DayWh(day: $0.day, wh: $0.wh) },
+            homeHistory: Array(homeHistory.suffix(24)),
+            kwhPrice: kwhPrice,
+            co2GramsPerKWh: co2Factor
         ))
         // Widgets refresh on their own timeline; a reload every 2 min keeps
         // them reasonably fresh without hammering WidgetKit's budget.

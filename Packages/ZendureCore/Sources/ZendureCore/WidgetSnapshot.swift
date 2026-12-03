@@ -24,10 +24,18 @@ public struct WidgetSnapshot: Codable, Equatable {
     /// 14 derniers jours, du plus ancien au plus récent (aujourd'hui inclus).
     /// Optionnel : les snapshots écrits par les versions < 1.7 ne l'ont pas.
     public var dailyEnergy: [DayWh]?
+    /// Courbe de consommation maison, mêmes instants que `solarHistory`.
+    /// Optionnel : absent des snapshots écrits avant 3.0 beta 4.
+    public var homeHistory: [Double]?
+    /// Tarif (€/kWh) et facteur CO₂ (g/kWh) réglés dans l'app, pour la ligne
+    /// d'économies du widget large. Optionnels pour la même raison.
+    public var kwhPrice: Double?
+    public var co2GramsPerKWh: Double?
 
     public init(capturedAt: Date, solarInputPower: Double, electricLevel: Double? = nil,
                 outputHomePower: Double, batteryFlow: Double, energyTodayWh: Double,
-                solarHistory: [Double], dailyEnergy: [DayWh]? = nil) {
+                solarHistory: [Double], dailyEnergy: [DayWh]? = nil,
+                homeHistory: [Double]? = nil, kwhPrice: Double? = nil, co2GramsPerKWh: Double? = nil) {
         self.capturedAt = capturedAt
         self.solarInputPower = solarInputPower
         self.electricLevel = electricLevel
@@ -36,6 +44,9 @@ public struct WidgetSnapshot: Codable, Equatable {
         self.energyTodayWh = energyTodayWh
         self.solarHistory = solarHistory
         self.dailyEnergy = dailyEnergy
+        self.homeHistory = homeHistory
+        self.kwhPrice = kwhPrice
+        self.co2GramsPerKWh = co2GramsPerKWh
     }
 
     public static let sample = WidgetSnapshot(
@@ -48,7 +59,10 @@ public struct WidgetSnapshot: Codable, Equatable {
         solarHistory: [220, 380, 520, 610, 590, 700, 820, 842],
         dailyEnergy: [1820, 2540, 900, 3100, 2870, 1500, 2200, 2954, 3417].enumerated().map {
             DayWh(day: "J-\(8 - $0.offset)", wh: Double($0.element))
-        }
+        },
+        homeHistory: [300, 280, 350, 420, 380, 450, 400, 410],
+        kwhPrice: 0.20,
+        co2GramsPerKWh: 55
     )
 }
 
