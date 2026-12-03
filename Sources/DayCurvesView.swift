@@ -613,7 +613,10 @@ private struct ForecastChart: View {
             RuleMark(x: .value("Maintenant", now))
                 .foregroundStyle(Color.primary.opacity(0.6))
                 .lineStyle(StrokeStyle(lineWidth: 1))
-                .annotation(position: .top, alignment: .center) {
+                // Tenue dans la zone du graphique : au-dessus, elle mordait
+                // sur les totaux de la carte (« Encore attendu aujourd'hui »).
+                .annotation(position: .top, alignment: .center, spacing: 2,
+                            overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                     Text("Maintenant")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white)
