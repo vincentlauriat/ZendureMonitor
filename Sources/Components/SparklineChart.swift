@@ -9,6 +9,9 @@ struct SparklineChart: View {
     /// Trace une ligne de référence (ex. 0 pour un flux charge/décharge) pour
     /// rendre lisibles les valeurs négatives.
     var baseline: Double? = nil
+    /// Titre et unité lus par VoiceOver (description du graphique).
+    var accessibilityTitle: String = String(localized: "Tendance")
+    var unit: String = "W"
 
     var body: some View {
         if values.count < 2 {
@@ -52,6 +55,10 @@ struct SparklineChart: View {
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
+            .accessibilityChartDescriptor(ChartDescriptor(
+                title: accessibilityTitle, xTitle: String(localized: "Mesure"), unit: unit,
+                series: [.init(name: accessibilityTitle,
+                               points: values.enumerated().map { ("\($0.offset + 1)", $0.element) })]))
         }
     }
 }

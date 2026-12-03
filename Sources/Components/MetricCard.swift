@@ -13,6 +13,7 @@ struct MetricCard<Content: View>: View {
     var collapsedSummary: String? = nil
     @ViewBuilder var content: () -> Content
     @State private var collapsed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(title: LocalizedStringKey,
          systemImage: String? = nil,
@@ -41,17 +42,45 @@ struct MetricCard<Content: View>: View {
         )
     }
 
+    /// Repliable : l'en-tête est un vrai bouton (clavier, VoiceOver) habillé
+    /// comme avant ; sinon un simple titre.
+    @ViewBuilder
     private var header: some View {
+        if let collapseKey {
+            Button {
+                if reduceMotion {
+                    collapsed.toggle()
+                } else {
+                    withAnimation(.easeInOut(duration: 0.18)) { collapsed.toggle() }
+                }
+                UserDefaults.standard.set(collapsed, forKey: collapseKey)
+            } label: {
+                headerLabel
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(Text("Replier / déployer la carte"))
+            .accessibilityValue(collapsed ? Text("Repliée") : Text("Déployée"))
+            .accessibilityAddTraits(.isHeader)
+        } else {
+            headerLabel
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var headerLabel: some View {
         HStack(spacing: 6) {
             if let systemImage {
                 Image(systemName: systemImage)
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             Text(title)
                 .font(.headline)
                 .lineLimit(1)
             Spacer()
-            if let collapseKey {
+            if collapseKey != nil {
                 if collapsed, let collapsedSummary {
                     Text(collapsedSummary)
                         .font(.callout.monospacedDigit())
@@ -64,13 +93,6 @@ struct MetricCard<Content: View>: View {
                     .accessibilityHidden(true)
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            guard let collapseKey else { return }
-            withAnimation(.easeInOut(duration: 0.18)) { collapsed.toggle() }
-            UserDefaults.standard.set(collapsed, forKey: collapseKey)
-        }
-        .help(collapseKey != nil ? Text("Replier / déployer la carte") : Text(verbatim: ""))
     }
 }
 

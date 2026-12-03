@@ -28,11 +28,13 @@ struct DashboardContent: View {
     @EnvironmentObject var monitor: Monitor
     @AppStorage("energyFlowStyle") private var flowStyle: FlowStyle = .schematic
 
-    private let solarColor = Color.yellow
-    private let homeColor = Color.blue
-    private let gridColor = Color.orange
-    private let chargeColor = Color.green
-    private let dischargeColor = Color.orange
+    private let solarColor = EnergyPalette.solar
+    private let homeColor = EnergyPalette.home
+    private let gridColor = EnergyPalette.grid
+    // Le sens n'est pas une teinte : charge et décharge prennent la couleur
+    // batterie, le libellé et le signe disent le sens.
+    private let chargeColor = EnergyPalette.battery
+    private let dischargeColor = EnergyPalette.battery
 
     var body: some View {
         Group {
@@ -135,7 +137,8 @@ struct DashboardContent: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                SparklineChart(values: monitor.solarHistory, color: solarColor)
+                SparklineChart(values: monitor.solarHistory, color: solarColor,
+                               accessibilityTitle: String(localized: "Production solaire"))
                     .frame(height: 56)
                 VStack(spacing: 5) {
                     ForEach(Array(state.solarChannels.enumerated()), id: \.offset) { index, watts in
@@ -173,7 +176,7 @@ struct DashboardContent: View {
                 HStack(spacing: 16) {
                     CircularGauge(
                         segments: [GaugeSegment(value: state.electricLevel ?? 0,
-                                                color: (state.electricLevel ?? 0) < 15 ? .red : chargeColor)],
+                                                color: EnergyPalette.soc(state.electricLevel ?? 0))],
                         centerText: "\(Int(state.electricLevel ?? 0)) %",
                         centerSubtext: batterySubtext(state)
                     )
@@ -194,11 +197,12 @@ struct DashboardContent: View {
                 }
                 SparklineChart(values: monitor.flowHistory,
                                color: state.batteryFlow >= 0 ? chargeColor : dischargeColor,
-                               baseline: 0)
+                               baseline: 0,
+                               accessibilityTitle: String(localized: "Batterie : charge au-dessus de zéro, décharge en dessous"))
                     .frame(height: 40)
                 VStack(spacing: 5) {
                     ForEach(Array(state.packs.enumerated()), id: \.element.id) { index, pack in
-                        LegendRow(color: .teal, label: "Pack \(index + 1)", value: packSummary(pack))
+                        LegendRow(color: EnergyPalette.battery, label: "Pack \(index + 1)", value: packSummary(pack))
                     }
                     if let socMin = state.socMin, let socMax = state.socMax {
                         LegendRow(color: .gray, label: "Plage SOC configurée",
