@@ -5,6 +5,8 @@ import ZendureCore
 /// selected section's screen.
 struct MainWindowView: View {
     @ObservedObject private var navigation = MainNavigation.shared
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView {
@@ -24,6 +26,12 @@ struct MainWindowView: View {
                 .navigationTitle(Text(navigation.section.title))
         }
         .frame(minWidth: 780, minHeight: 520)
+        .onAppear {
+            MainNavigation.shared.register(openWindow)
+            if LaunchContext.shouldHideFirstWindow() {
+                dismissWindow(id: MainNavigation.windowID)
+            }
+        }
         .onOpenURL { url in
             if let link = DeepLink.parse(url) { navigation.handle(link) }
         }

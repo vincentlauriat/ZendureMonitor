@@ -134,11 +134,19 @@ private struct NowTiles: View {
     let state: DeviceState
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
-            solarTile
-            batteryTile
-            homeTile
-            gridTile
+        // Quatre tuiles sur une ligne quand la place le permet, sinon 2 × 2 —
+        // jamais 3 + 1.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                solarTile.frame(minWidth: 200)
+                batteryTile.frame(minWidth: 200)
+                homeTile.frame(minWidth: 200)
+                gridTile.frame(minWidth: 200)
+            }
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                GridRow { solarTile; batteryTile }
+                GridRow { homeTile; gridTile }
+            }
         }
     }
 

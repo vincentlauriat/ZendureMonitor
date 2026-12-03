@@ -31,7 +31,10 @@ struct ZendureMonitorApp: App {
         .defaultSize(width: 1040, height: 720)
         // Its Window-menu item (added by SwiftUI) takes ⌘0.
         .keyboardShortcut("0", modifiers: .command)
-        .defaultLaunchBehavior(.suppressed)
+        // Presented by SwiftUI at launch (the app delegate's
+        // didFinishLaunching proved unreliable here); MainWindowView closes
+        // it right away when macOS launched the app as a login item.
+        .defaultLaunchBehavior(.presented)
         // Deep links (widget, Shortcuts, `open`): the 2.x window names now
         // open the matching section here.
         .handlesExternalEvents(matching: ["dashboard", "history", "sunroad"])
@@ -49,39 +52,6 @@ struct ZendureMonitorApp: App {
             SettingsView()
                 .environmentObject(monitor)
         }
-
-        // 2.x windows, still reachable during the 3.0 beta (Window menu).
-        // They no longer take deep links or ⌘1–⌘3, and never open by
-        // themselves at launch (silent login launch).
-        Window("Tableau de bord", id: "dashboard") {
-            DashboardView()
-                .environmentObject(monitor)
-        }
-        .defaultSize(width: 820, height: 720)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-        .handlesExternalEvents(matching: [])
-
-        Window("Historique", id: "history") {
-            HistoryView()
-                .environmentObject(history)
-                .environmentObject(monitor)
-        }
-        .defaultSize(width: 820, height: 720)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-        .handlesExternalEvents(matching: [])
-
-        Window("SunRoad", id: "sunroad") {
-            SunRoadView()
-                .environmentObject(monitor)
-        }
-        // Dimensionnée pour tenir en entier sur un portable 13" (1710×1026
-        // points utiles) : scène ≥ 1000 pt + panneau latéral 332 pt.
-        .defaultSize(width: 1400, height: 980)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-        .handlesExternalEvents(matching: [])
     }
 }
 
@@ -116,9 +86,15 @@ struct AppCommands: Commands {
 
 struct MenuBarLabel: View {
     @ObservedObject var monitor: Monitor
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         content
+            // Le libellé est rendu dès le lancement, même quand l'app démarre
+            // en arrière-plan (les commandes, elles, ne sont construites qu'à
+            // l'activation) : il enregistre l'ouverture de la fenêtre
+            // principale pour que l'app delegate puisse l'ouvrir.
+            .onAppear { MainNavigation.shared.register(openWindow) }
             // Une seule phrase pour VoiceOver : la couleur de l'icône et les
             // abréviations (⌂, W) ne se lisent pas.
             .accessibilityElement(children: .ignore)
