@@ -6,6 +6,8 @@ title: Les widgets
 
 # Les widgets
 
+> **3.0 :** les widgets sont repensés pour macOS 26. **Petit** : anneau de batterie et puissance solaire. **Moyen** : solaire, batterie et maison en trois colonnes. **Grand** : courbe du jour de minuit à minuit (moyennes horaires, trous laissés vides), économies du jour et barres sur 14 jours. Ils reprennent les couleurs d'énergie de l'app, le rendu teinté et accentué, et des libellés VoiceOver. Un clic ouvre la section correspondante de la fenêtre principale. Les captures de cette page datent de la 2.6 et seront renouvelées.
+
 Zendure Monitor fournit un widget « Production solaire » en **trois tailles**, à poser sur le bureau ou dans le centre de notifications.
 
 ## Ajouter un widget

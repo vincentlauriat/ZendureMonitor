@@ -1,12 +1,14 @@
 # The SunRoad window (3D)
 
+> **3.0:** SunRoad is now the **Sun** section of the main window (⌘4). The 3D scene fills the window; the sidebar described below is a standard **inspector** (toolbar button) grouped into Forecast, Sun and Panel arrays; the layer checkboxes are a **Layers** menu in the toolbar, and the readouts and ±48 h timeline use Liquid Glass. Location and panel arrays are configured in **Settings → Installation**. The screenshots on this page are from 2.6 and will be refreshed.
+
 *New in 2.0.*
 
 ![The SunRoad window: the OpenStreetMap neighborhood in 3D, the house in amber, the sun's arc, the ±48 h timeline and the sidebar](../images/sunroad.png)
 
 SunRoad puts **your house, your neighborhood and the sun in a real 3D scene** — inspired by the [Helios](https://github.com/ReikanYsora/helios) Home Assistant card, but in native 3D: the sun is an actual light source, and the cast shadows are real.
 
-Open it with the **orange sun** in the panel header. Since 2.0, SunRoad **replaces the former Sun window**: the sky dome and solar compass give way to the 3D scene, and everything else (ephemerides, theoretical output, weather, orientation sliders) lives in a collapsible **sidebar**. Location and panel arrays are configured in *Settings → Sun*.
+Open it with the **Sun** section of the main window. Since 2.0, SunRoad **replaces the former Sun window**: the sky dome and solar compass give way to the 3D scene, and everything else (ephemerides, theoretical output, weather, orientation sliders) lives in a collapsible **sidebar**. Location and panel arrays are configured in *Settings → Installation*.
 
 ## The scene
 

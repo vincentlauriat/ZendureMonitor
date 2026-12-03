@@ -9,7 +9,7 @@ Par défaut, l'app lit le SolarFlow **en local** (API zenSDK sur votre réseau) 
 ### Activer le mode Cloud
 
 1. Dans l'app mobile Zendure, avec le **compte principal** : *Profil → « Authorization Cloud Key »* (selon la version : *Réglages → Développeur*). Copiez la clé.
-2. Dans Zendure Monitor : *Réglages → Appareil*, basculez « Source des données » sur **Cloud Zendure**.
+2. Dans Zendure Monitor : *Réglages → Connexion*, basculez « Source des données » sur **Cloud Zendure**.
 3. Collez la clé, « Tester la clé » (la liste de vos appareils s'affiche), puis « Enregistrer et connecter ».
 4. Le statut passe par « Connexion au compte Zendure… » → « Connexion au flux temps réel… » → **« Connecté — données en temps réel »**.
 
@@ -17,7 +17,7 @@ Les données arrivent alors en **MQTT temps réel** depuis les serveurs Zendure,
 
 ### La bascule automatique (nouveau en 1.11)
 
-Plus besoin de changer de source à la main : dans *Réglages → Appareil → Source des données*, activez **« Basculer automatiquement »**. Ensuite :
+Plus besoin de changer de source à la main : dans *Réglages → Connexion → Source des données*, activez **« Basculer automatiquement »**. Ensuite :
 
 - **En local**, après **2 relevés consécutifs en échec** (l'hôte de secours compris) et si une Cloud Key est enregistrée, l'app passe seule en mode Cloud — typiquement quand votre Mac quitte la maison.
 - **En mode Cloud**, elle sonde l'hôte local toutes les 60 secondes et **revient en local** dès que le SolarFlow répond à nouveau.
@@ -28,7 +28,7 @@ L'option est désactivée par défaut. Deux échecs (une dizaine de secondes) su
 ### Ce qu'il faut savoir
 
 - **La clé reste sur votre Mac** : elle est conservée dans le trousseau macOS et sert uniquement à obtenir les identifiants MQTT auprès de Zendure. Le jeton brut ne quitte jamais la machine.
-- **Lecture seule** : l'onglet Contrôle est désactivé en mode Cloud. Pour piloter la batterie (mode AC, limites), repassez en mode API locale.
+- **Lecture seule** : Ajuster les limites est désactivé en mode Cloud. Pour piloter la batterie (mode AC, limites), repassez en mode API locale.
 - Un compte **partagé** ne fonctionne pas (liste d'appareils vide) : utilisez la clé du compte principal.
 - Si le flux s'interrompt, l'app se reconnecte toute seule (nouvelle session complète en ~15 s).
 
@@ -36,8 +36,8 @@ L'option est désactivée par défaut. Deux échecs (une dizaine de secondes) su
 
 Si un **Zendure SmartMeter3CT** est posé dans votre tableau électrique, l'app peut afficher ce que le SolarFlow ne sait pas : le **soutirage réel de la maison sur le réseau public** et sa **consommation totale**.
 
-1. *Réglages → Réseau → « Compteur Smart CT »* : cliquez **« Détecter sur le réseau »** (le compteur s'annonce en Bonjour, comme le SolarFlow), puis « Utiliser » et « Tester ».
-2. Dans le tableau de bord, l'arc **Réseau → Maison** du schéma de flux devient un vrai flux mesuré (animé, avec sa puissance), et le nœud Maison affiche la consommation totale (réseau + injection du SolarFlow). La note sous le schéma détaille les trois phases.
+1. *Réglages → Installation → « Compteur Smart CT »* : cliquez **« Détecter sur le réseau »** (le compteur s'annonce en Bonjour, comme le SolarFlow), puis « Utiliser » et « Tester ».
+2. Dans les sections **Maintenant** et **Appareils**, le flux **Réseau → Maison** devient un vrai flux mesuré (animé, avec sa puissance), et le nœud Maison affiche la consommation totale (réseau + injection du SolarFlow). La note sous le schéma détaille les trois phases.
 
 Le Smart CT est interrogé **en local uniquement** — le cloud Zendure ne relaie pas ses mesures. Hors de la maison (sans VPN), l'arc repasse honnêtement en « non mesuré » plutôt que d'afficher une valeur figée.
 

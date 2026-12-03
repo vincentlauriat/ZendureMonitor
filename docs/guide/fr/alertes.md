@@ -12,7 +12,7 @@ Dans **Réglages → Notifications**, l'**alerte batterie faible** (activée par
 
 ![Onglet Notifications des réglages](../images/settings-notifications.png)
 
-*L'onglet Notifications : alerte batterie faible et notifications optionnelles.*
+*Le volet Notifications : alerte batterie faible et notifications optionnelles.*
 
 ## Notifications optionnelles
 
@@ -31,7 +31,7 @@ Dans **Réglages → Général**, section **Économies** :
 - **Prix du kWh (€)** — 0,20 € par défaut ;
 - **Facteur CO₂ (g/kWh)** — 55 g par défaut (ordre de grandeur du mix électrique français ; adaptez-le à votre pays).
 
-Ces deux paramètres alimentent l'**Économie du jour** (carte Production du tableau de bord) et l'estimation cumulée sur 14 jours « **≈ X € · Y kg CO₂ évités** » (carte Historique du tableau de bord).
+Ces deux paramètres alimentent l'**Économie du jour** (section Maintenant) et l'estimation cumulée sur 14 jours « **≈ X € · Y kg CO₂ évités** » (section Maintenant).
 
 ---
 

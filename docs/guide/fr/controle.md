@@ -6,13 +6,15 @@ title: Contrôle de la batterie
 
 # Contrôle de la batterie
 
-L'onglet **Réglages → Contrôle** permet de piloter quelques réglages du SolarFlow directement depuis le Mac.
+> **3.0 :** l'onglet Contrôle des Réglages est remplacé par la feuille **Ajuster les limites…** de la section Appareils. Mêmes règles de sécurité (un Appliquer par réglage, confirmations pour une recharge depuis le réseau, l'injection du surplus et une limite à 0 W, garde de 2 secondes contre le double envoi, lecture seule en mode Cloud), plus un **journal daté de chaque écriture** avec **Restaurer les valeurs précédentes**. Le contrôle de la batterie n'est jamais accessible depuis Raccourcis, Siri ni les widgets.
+
+**Ajuster les limites…** (dans la section **Appareils**) permet de piloter quelques réglages du SolarFlow directement depuis le Mac.
 
 > ⚠️ **Ces commandes agissent réellement sur la batterie.** Elles sont envoyées à l'appareil via son API locale (`POST /properties/write`), exactement comme le ferait l'application Zendure. Modifiez ces réglages en connaissance de cause.
 
 ![Onglet Contrôle des réglages](../images/settings-control.png)
 
-*L'onglet Contrôle : mode AC et limites de charge/sortie.*
+*L'onglet Contrôle de la 2.x ; en 3.0 les mêmes commandes sont dans la feuille Ajuster les limites.*
 
 ## Mode AC
 
@@ -26,7 +28,7 @@ Deux modes, à valider avec **Appliquer le mode** :
 - **Limite de sortie** — plafond de la puissance délivrée par la batterie, réglable de 0 à 2400 W par pas de 50 W ;
 - **Limite de charge** — plafond de la puissance de charge, réglable de 0 à 2400 W par pas de 100 W.
 
-Chaque curseur a son bouton **Appliquer**. Les curseurs sont pré-remplis avec les valeurs actuelles de l'appareil à l'ouverture de l'onglet.
+Chaque curseur a son bouton **Appliquer**. Les curseurs sont pré-remplis avec les valeurs actuelles de l'appareil à l'ouverture de la feuille.
 
 ## Garde-fous
 
@@ -34,7 +36,7 @@ Chaque curseur a son bouton **Appliquer**. Les curseurs sont pré-remplis avec l
 - Après chaque envoi, les boutons restent inactifs 2 secondes pour éviter un double envoi.
 - Les commandes sont désactivées tant que l'application n'a pas de connexion à la batterie. Elles partent vers l'hôte actif du moment (le local, ou l'hôte de secours si vous êtes à distance).
 
-En dehors de cet onglet, l'application est strictement **en lecture seule** : la supervision n'écrit jamais rien sur la batterie.
+En dehors de cette feuille, l'application est strictement **en lecture seule** : la supervision n'écrit jamais rien sur la batterie.
 
 ---
 

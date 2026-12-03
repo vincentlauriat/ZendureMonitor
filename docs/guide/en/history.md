@@ -1,5 +1,7 @@
 # The History window
 
+> **3.0:** the History window is now two sections of the main window: **Measurements** (⌘2: Day, Week, Month, Year) and **History** (⌘3: your Zendure account, up to 365 days). Day curves and totals are kept on your Mac for two years. The Zendure account sign-in is also available in **Settings → Advanced**. "Open it with the purple clock" below now means selecting the section in the sidebar. The screenshots on this page are from 2.6 and will be refreshed.
+
 *New in 1.12.*
 
 Until now the app only knew what it had seen itself (or through the 24/7 collector). The **History window** fetches your daily energy **from Zendure's servers** — up to **365 days** back, including periods when your Mac was off.

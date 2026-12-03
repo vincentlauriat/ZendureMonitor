@@ -27,7 +27,7 @@ Dans l'ordre :
 ## Le panneau affiche « Hors ligne » ou « Pas de données »
 
 - **Hors ligne** (valeurs grisées) : l'application a des données mais la batterie ne répond plus depuis plus de 60 secondes. Vérifiez que le SolarFlow est allumé et connecté au Wi-Fi, et que le Mac est sur le même réseau.
-- **Pas de données** : aucune connexion n'a encore abouti. Vérifiez l'adresse dans **Réglages → Appareil** (bouton **Tester la connexion**) et l'autorisation réseau local (ci-dessus).
+- **Pas de données** : aucune connexion n'a encore abouti. Vérifiez l'adresse dans **Réglages → Connexion** (bouton **Tester la connexion**) et l'autorisation réseau local (ci-dessus).
 - La recherche Bonjour ne trouve rien ? L'API locale est peut-être désactivée : dans l'application mobile Zendure, ajoutez une intégration **HEMS** puis quittez-la — c'est la méthode documentée pour l'activer durablement.
 
 ## Le widget ne se met pas à jour
@@ -62,11 +62,11 @@ Dans le panneau, carte **Historique**, cliquez sur le bouton de partage (flèche
 
 ## Combien de temps l'historique est-il conservé ?
 
-Les totaux quotidiens sont conservés **90 jours** sur le Mac ; le panneau et le tableau de bord en affichent les 14 derniers. Avec le collecteur 24/7, l'historique complet vit dans la base SQLite du collecteur.
+Les courbes et totaux quotidiens sont conservés **deux ans** sur le Mac (3.0 et 2.6 ; les versions antérieures gardaient 90 jours) ; la section Mesures affiche Jour, Semaine, Mois et Année. Avec le collecteur 24/7, l'historique complet vit dans la base SQLite du collecteur.
 
 ## L'application est-elle sûre pour la batterie ?
 
-La supervision est strictement en **lecture seule** (elle ne fait que lire `GET /properties/report`). Seul l'onglet [Contrôle](controle.md) envoie des commandes, toujours à votre initiative, avec confirmation pour les valeurs à risque.
+La supervision est strictement en **lecture seule** (elle ne fait que lire `GET /properties/report`). Seul [Ajuster les limites…](controle.md) envoie des commandes, toujours à votre initiative, avec confirmation pour les valeurs à risque.
 
 ---
 

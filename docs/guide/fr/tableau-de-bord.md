@@ -6,6 +6,8 @@ title: Le tableau de bord
 
 # La fenêtre Tableau de bord
 
+> **3.0 :** il n'y a plus de fenêtre Tableau de bord. Le flux d'énergie est le héros de la section **Maintenant** de la fenêtre principale (en Sankey, avec les tuiles Solaire, Batterie, Maison et Réseau, la courbe du jour avec la prévision et les économies du jour), et le schéma de l'installation, une carte par SolarFlow et le Smart CT sont dans **Appareils**. Ouvrez la fenêtre principale depuis le Dock, l'élément **Ouvrir** du panneau ou ⌘0 ; ⌘1 sélectionne Maintenant et ⌘5 Appareils. Les cartes d'indicateurs décrites ci-dessous sont désormais réparties entre ces deux sections. Les captures de cette page datent de la 2.6 et seront renouvelées.
+
 Ouvrez-la depuis l'icône **jauge bleue** de l'en-tête du panneau, ou d'un double-clic sur n'importe quel graphique du panneau. Tant qu'elle est ouverte, l'application apparaît aussi dans le Dock et dans Cmd-Tab.
 
 ![Tableau de bord](../images/dashboard-light.png)

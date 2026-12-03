@@ -6,13 +6,15 @@ title: Battery control
 
 # Battery control
 
-The **Settings → Control** tab lets you drive a few SolarFlow settings straight from the Mac.
+> **3.0:** the Control tab of Settings is replaced by the **Adjust Limits…** sheet of the Devices section. Same safety rules (one Apply per setting, confirmations for a grid recharge, surplus feed-in and a 0 W limit, a 2-second double-send guard, read-only in Cloud mode), plus a **dated log of every write** with **Restore previous values**. Battery control is never available from Shortcuts, Siri or widgets.
+
+**Adjust Limits…** (in the **Devices** section) lets you drive a few SolarFlow settings straight from the Mac.
 
 > ⚠️ **These commands really act on the battery.** They are sent to the device through its local API (`POST /properties/write`), exactly like the Zendure app would. Change these settings knowingly.
 
 ![Control settings tab](../images/settings-control.png)
 
-*The Control tab: AC mode and charge/output limits.*
+*The 2.x Control tab; in 3.0 the same controls are in the Adjust Limits sheet.*
 
 ## AC mode
 
@@ -26,7 +28,7 @@ Two modes, confirmed with **Apply mode**:
 - **Output limit** — cap on the power the battery delivers, adjustable from 0 to 2400 W in 50 W steps;
 - **Charge limit** — cap on the charging power, adjustable from 0 to 2400 W in 100 W steps.
 
-Each slider has its own **Apply** button. The sliders are pre-filled with the device's current values when the tab opens.
+Each slider has its own **Apply** button. The sliders are pre-filled with the device's current values when the sheet opens.
 
 ## Safeguards
 
@@ -34,7 +36,7 @@ Each slider has its own **Apply** button. The sliders are pre-filled with the de
 - After each send, the buttons stay disabled for 2 seconds to prevent double sends.
 - The commands are disabled while the app has no connection to the battery. They go to the currently active host (the local one, or the fallback host when you are away).
 
-Outside this tab, the app is strictly **read-only**: monitoring never writes anything to the battery.
+Outside this sheet, the app is strictly **read-only**: monitoring never writes anything to the battery.
 
 ---
 

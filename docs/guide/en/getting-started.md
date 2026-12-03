@@ -6,17 +6,19 @@ title: Getting started
 
 # Getting started
 
+> **3.0:** the six Settings panes are General, Menu Bar, Connection, Installation, Notifications and Advanced. The old *Device*, *Network* and *Remote* tabs are now **Connection** (data source, SolarFlow addresses, fallback host, 24/7 collector, refresh) and **Installation** (position, panel arrays, Smart CT).
+
 On first launch the menu bar shows `☀️ — W`: the app does not yet know your SolarFlow's address. Setup takes a minute.
 
 ## Finding the SolarFlow on the network
 
-1. Click the ☀️ icon, then the gear (**Settings**), **Device** tab.
+1. On first run, the **welcome** sheet can find the SolarFlow for you (network search or Cloud Key). Otherwise click the ☀️ icon, then **Settings…**, **Connection** pane.
 2. Click **Search on the network**. The app browses the network over Bonjour/mDNS and lists the Zendure devices it finds (names like `Zendure-solarFlow2400Pro-…`).
 3. Click **Use** next to the discovered device, then **Test connection**. On success, the green line shows "Connected", the current production, the battery level and the serial number.
 
 ![Device settings tab](../images/settings-device.png)
 
-*The Device tab: network discovery, connection test and refresh interval.*
+*The 2.x Device tab (now the Connection pane): network discovery, connection test and refresh interval.*
 
 ### Manual entry
 
@@ -37,7 +39,7 @@ If the block persists after toggling the switch off and on, restart the Mac. The
 
 ## Refresh interval
 
-Still in the **Device** tab, the **Refresh** slider sets how often the battery is polled, from **2 to 60 seconds** (default 5 s). Each poll transfers only about 2 KB of JSON, so the default suits most setups.
+Still in the **Connection** pane, the **Refresh** slider sets how often the battery is polled, from **2 to 60 seconds** (default 5 s). Each poll transfers only about 2 KB of JSON, so the default suits most setups.
 
 Once connected, the menu bar shows the live production (e.g. `☀️ 842 W`) and the panel fills up. Menu bar display options are described in [The panel](panel.md#menu-bar-options).
 

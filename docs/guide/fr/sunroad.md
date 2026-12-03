@@ -1,12 +1,14 @@
 # La fenêtre SunRoad (3D)
 
+> **3.0 :** SunRoad devient la section **Soleil** de la fenêtre principale (⌘4). La scène 3D occupe toute la fenêtre ; le panneau latéral décrit ci-dessous est un **inspecteur** standard (bouton de la barre d'outils) groupé en Prévision, Soleil et Champs de panneaux ; les cases de calques deviennent un menu **Calques** dans la barre d'outils, et les affichages et la timeline ±48 h utilisent le Liquid Glass. La position et les champs de panneaux se configurent dans **Réglages → Installation**. Les captures de cette page datent de la 2.6 et seront renouvelées.
+
 *Nouveau en 2.0.*
 
 ![La fenêtre SunRoad : le quartier OpenStreetMap en 3D, la maison en ambre, l'arc du soleil, la timeline ±48 h et le panneau latéral](../images/sunroad.png)
 
 SunRoad met **ta maison, ton quartier et le soleil dans une vraie scène 3D** — inspirée de l'extension Home Assistant [Helios](https://github.com/ReikanYsora/helios), mais en 3D native : le soleil y est une véritable source de lumière, et les ombres portées sont réelles.
 
-Ouvre-la avec le **soleil orange** dans l'en-tête du panneau. Depuis la 2.0, SunRoad **remplace l'ancienne fenêtre Soleil** : le dôme céleste et le compas solaire cèdent la place à la scène 3D, et tout le reste (éphémérides, productible, météo, sliders d'orientation) vit dans un **panneau latéral** repliable. La position et les champs de panneaux se configurent dans *Réglages → Soleil*.
+Ouvre-la avec la section **Soleil** de la fenêtre principale. Depuis la 2.0, SunRoad **remplace l'ancienne fenêtre Soleil** : le dôme céleste et le compas solaire cèdent la place à la scène 3D, et tout le reste (éphémérides, productible, météo, sliders d'orientation) vit dans un **panneau latéral** repliable. La position et les champs de panneaux se configurent dans *Réglages → Installation*.
 
 ## La scène
 

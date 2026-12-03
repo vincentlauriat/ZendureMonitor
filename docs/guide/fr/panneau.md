@@ -6,6 +6,8 @@ title: Le panneau
 
 # Le panneau de la barre de menu
 
+> **3.0 :** le panneau est désormais compact et stylé comme un menu système : les lignes de valeur de votre choix (Solaire, Batterie, Maison, Réseau), un mini flux, les avertissements, puis **Ouvrir** (la fenêtre principale), **Réglages**, **Rechercher des mises à jour…** et **Quitter**. Les cartes, les icônes d'en-tête (jauge, soleil, horloge, engrenage) et le double-clic sur les graphiques décrits ci-dessous relèvent de la 2.x ; leur contenu vit maintenant dans les sections de la fenêtre principale. Avec un Smart CT, le soleil de la barre des menus est **vert avec une feuille** quand la production couvre la maison (batterie en charge ou surplus), **bleu avec une batterie** quand la maison tourne sur la batterie (décharge au-dessus de 20 W), **orange avec un éclair** quand elle tire plus de 50 W du réseau (recharge AC du SolarFlow exclue) et **rouge avec « ! »** quand l'installation est hors ligne ou ses données périmées ; sans Smart CT il reste neutre. Le réglage de thème de la 2.x a disparu : l'app suit l'apparence clair/sombre de macOS. Les lignes du panneau se choisissent dans *Réglages → Barre des menus*. Les captures de cette page datent de la 2.6 et seront renouvelées.
+
 Cliquez sur l'icône ☀️ pour ouvrir le panneau : cinq cartes qui résument l'essentiel en un coup d'œil.
 
 Depuis la 1.11, chaque carte se **replie d'un clic sur son en-tête** (chevron à droite) : repliée, elle ne garde qu'une ligne avec sa valeur clé — production en W, batterie en %, flux maison en W, consommation totale en W, total 14 jours en kWh. L'état est mémorisé carte par carte. Et chaque carte peut être **masquée entièrement** dans *Réglages → Affichage → Cartes du panneau*.
@@ -72,7 +74,7 @@ Si la batterie ne répond plus (coupure réseau, appareil éteint), le panneau n
 
 ## Options de la barre de menu
 
-Dans **Réglages → Affichage**, choisissez ce que la barre de menu affiche à côté de l'icône :
+Dans **Réglages → Barre des menus**, choisissez ce que la barre de menu affiche à côté de l'icône :
 
 - **Production solaire (W)** — activé par défaut ;
 - **Niveau de batterie (%)** ;
