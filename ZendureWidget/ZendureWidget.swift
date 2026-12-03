@@ -35,6 +35,9 @@ struct SolarProductionWidget: Widget {
         StaticConfiguration(kind: "SolarProduction", provider: SolarProvider()) { entry in
             SolarWidgetView(entry: entry)
                 .containerBackground(for: .widget) { Color.clear }
+                // Tap anywhere opens the dashboard; the large family's 14-day
+                // bars link to the history instead.
+                .widgetURL(URL(string: "zendure-monitor://dashboard"))
         }
         .configurationDisplayName("Production solaire")
         .description(String(localized: "Production, batterie et énergie du jour."))
@@ -154,18 +157,24 @@ struct SolarWidgetView: View {
             }
             MiniSparkline(values: snapshot.solarHistory)
                 .frame(height: 42)
-            if let days = snapshot.dailyEnergy, days.count > 1 {
-                MiniBars(days: days)
-                    .frame(maxHeight: .infinity)
-                HStack {
-                    Text("\(days.count) derniers jours")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    let total = days.reduce(0) { $0 + $1.wh }
-                    Text("Total : \(WidgetFormat.kilowattHours(total))")
-                        .monospacedDigit()
+            if let days = snapshot.dailyEnergy, days.count > 1,
+               let historyURL = URL(string: "zendure-monitor://history") {
+                Link(destination: historyURL) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        MiniBars(days: days)
+                            .frame(maxHeight: .infinity)
+                        HStack {
+                            Text("\(days.count) derniers jours")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            let total = days.reduce(0) { $0 + $1.wh }
+                            Text("Total : \(WidgetFormat.kilowattHours(total))")
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                        }
+                        .font(.caption2)
+                    }
                 }
-                .font(.caption2)
             } else {
                 Spacer(minLength: 0)
             }

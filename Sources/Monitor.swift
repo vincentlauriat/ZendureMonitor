@@ -849,10 +849,7 @@ final class Monitor: ObservableObject {
 
     /// CSV of every stored day (up to 90), oldest first: `date,wh`.
     func historyCSV() -> String {
-        let all = collectDailyEnergy()
-        var lines = ["date,wh"]
-        lines += all.map { "\($0.day),\(Int($0.wh.rounded()))" }
-        return lines.joined(separator: "\n") + "\n"
+        EnergyCSV.daily(collectDailyEnergy().map { ($0.day, $0.wh) })
     }
 
     private func fetchReport(host: String) async throws -> DeviceState {

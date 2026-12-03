@@ -75,6 +75,7 @@ struct PeriodTotalsView: View {
                 Button {
                     anchor = PeriodCalendar.shift(kind, anchor, by: -1)
                 } label: { Image(systemName: "chevron.left") }
+                .keyboardShortcut(.leftArrow, modifiers: .command)
                 .help("Période précédente")
                 .accessibilityLabel(Text("Période précédente"))
 
@@ -88,6 +89,7 @@ struct PeriodTotalsView: View {
                     anchor = PeriodCalendar.shift(kind, anchor, by: 1)
                 } label: { Image(systemName: "chevron.right") }
                 .disabled(isCurrentPeriod)
+                .keyboardShortcut(.rightArrow, modifiers: .command)
                 .help("Période suivante")
                 .accessibilityLabel(Text("Période suivante"))
             }

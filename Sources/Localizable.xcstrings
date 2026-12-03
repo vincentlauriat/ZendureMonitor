@@ -1779,6 +1779,9 @@
     },
     "%@ · %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ · %@" } } }
+    },
+    "Exporter l'historique CSV…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }
   },
   "version" : "1.0"
