@@ -27,7 +27,9 @@ struct DailyBarChart: View {
         }
         .chartYAxis(.hidden)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: max(1, days.count / 4))) { _ in
+            // Au plus trois repères : à 280–440 pt, davantage d'étiquettes
+            // « 12 déc. » se chevauchent sous les 14 barres.
+            AxisMarks(values: .stride(by: .day, count: max(1, (days.count + 2) / 3))) { _ in
                 AxisValueLabel(format: .dateTime.day().month(), centered: true)
                     .font(.caption2)
                     .foregroundStyle(.secondary)

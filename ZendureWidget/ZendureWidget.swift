@@ -84,34 +84,72 @@ struct SolarWidgetView: View {
         // Au-delà de 15 min, le snapshot est probablement figé (app fermée) :
         // on grise et on affiche l'ancienneté plutôt que de faire croire au temps réel.
         let stale = entry.date.timeIntervalSince(snapshot.capturedAt) > 15 * 60
-        if family == .systemLarge {
-            largeContent(snapshot, stale: stale)
-        } else {
-            smallMediumContent(snapshot, stale: stale)
-        }
-    }
-
-    private func smallMediumContent(_ snapshot: WidgetSnapshot, stale: Bool) -> some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                SolarValue(watts: snapshot.solarInputPower, font: .system(.title3, design: .rounded).weight(.semibold))
-                if let soc = snapshot.electricLevel {
-                    BatteryValue(soc: soc, font: .subheadline)
-                }
-                HomeValue(watts: snapshot.outputHomePower, font: .subheadline)
-                Spacer(minLength: 0)
-                TodayValue(wh: snapshot.energyTodayWh, font: .subheadline)
-                UpdatedValue(capturedAt: snapshot.capturedAt, stale: stale)
-            }
-            if family == .systemMedium {
-                MiniSparkline(values: snapshot.solarHistory)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Group {
+            switch family {
+            case .systemSmall: smallContent(snapshot, stale: stale)
+            case .systemMedium: mediumContent(snapshot, stale: stale)
+            default: largeContent(snapshot, stale: stale)
             }
         }
         .opacity(stale ? 0.55 : 1)
     }
 
-    // MARK: - Grand format : en-tête + histogramme 14 jours
+    // MARK: - Petit : l'anneau de charge, puis la production
+
+    private func smallContent(_ snapshot: WidgetSnapshot, stale: Bool) -> some View {
+        VStack(spacing: 6) {
+            SocRing(soc: snapshot.electricLevel)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            SolarValue(watts: snapshot.solarInputPower, font: .system(.title3, design: .rounded).weight(.semibold))
+            UpdatedValue(capturedAt: snapshot.capturedAt, stale: stale)
+        }
+    }
+
+    // MARK: - Moyen : trois colonnes (solaire, batterie, maison)
+
+    private func mediumContent(_ snapshot: WidgetSnapshot, stale: Bool) -> some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                column(title: "Solaire") {
+                    SolarValue(watts: snapshot.solarInputPower,
+                               font: .system(.title2, design: .rounded).weight(.semibold))
+                }
+                column(title: "Batterie") {
+                    if let soc = snapshot.electricLevel {
+                        BatteryValue(soc: soc, font: .system(.title2, design: .rounded).weight(.semibold))
+                    } else {
+                        Text(verbatim: "–").font(.title2).foregroundStyle(.secondary)
+                    }
+                }
+                column(title: "Maison") {
+                    HomeValue(watts: snapshot.outputHomePower,
+                              font: .system(.title2, design: .rounded).weight(.semibold))
+                }
+            }
+            .frame(maxHeight: .infinity)
+            HStack {
+                TodayValue(wh: snapshot.energyTodayWh, font: .subheadline)
+                Spacer()
+                UpdatedValue(capturedAt: snapshot.capturedAt, stale: stale)
+            }
+        }
+    }
+
+    private func column<Content: View>(title: LocalizedStringKey,
+                                       @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            content()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Grand : courbe du jour, économies, histogramme 14 jours
 
     private func largeContent(_ snapshot: WidgetSnapshot, stale: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -123,8 +161,12 @@ struct SolarWidgetView: View {
                 }
                 HomeValue(watts: snapshot.outputHomePower, font: .callout)
             }
-            MiniSparkline(values: snapshot.solarHistory)
-                .frame(height: 42)
+            TodayChart(solar: snapshot.todaySolarHourly ?? [], home: snapshot.todayHomeHourly ?? [])
+                .frame(height: 64)
+            if let price = snapshot.kwhPrice, let co2 = snapshot.co2GramsPerKWh {
+                SavingsLine(savings: Format.savings(wh: snapshot.energyTodayWh,
+                                                    pricePerKWh: price, co2GramsPerKWh: co2))
+            }
             if let days = snapshot.dailyEnergy, days.count > 1,
                let historyURL = URL(string: "zendure-monitor://history") {
                 Link(destination: historyURL) {
@@ -154,7 +196,6 @@ struct SolarWidgetView: View {
                 UpdatedValue(capturedAt: snapshot.capturedAt, stale: stale)
             }
         }
-        .opacity(stale ? 0.55 : 1)
     }
 }
 
@@ -270,6 +311,58 @@ private struct UpdatedValue: View {
     }
 }
 
+/// Anneau de charge fixe 0–100 % : couleur d'état en plein couleur, primaire
+/// en rendu teinté ; le pourcentage au centre double la couleur.
+private struct SocRing: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    var soc: Double?
+
+    var body: some View {
+        let tint = renderingMode == .fullColor ? EnergyPalette.soc(soc ?? 100) : Color.primary
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.15), lineWidth: 9)
+            Circle()
+                .trim(from: 0, to: CGFloat(min(max(soc ?? 0, 0), 100) / 100))
+                .stroke(tint, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+            VStack(spacing: 0) {
+                Image(systemName: BatteryValue.symbol(soc ?? 100))
+                    .font(.subheadline)
+                    .foregroundStyle(tint)
+                Text(verbatim: soc.map { "\(Int($0)) %" } ?? "–")
+                    .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.75)
+            }
+        }
+        .padding(4)
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Batterie"))
+        .accessibilityValue(Text(verbatim: soc.map { "\(Int($0)) %" } ?? "–"))
+    }
+}
+
+/// Économies du jour, même texte que l'écran Maintenant.
+private struct SavingsLine: View {
+    var savings: (money: String, co2: String)
+
+    var body: some View {
+        Label {
+            Text("Économies du jour ≈ \(savings.money) · \(savings.co2) de CO₂ évités")
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        } icon: {
+            Image(systemName: "leaf.fill")
+                .foregroundStyle(EnergyPalette.battery)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 // MARK: - Graphiques
 
 /// Histogramme quotidien sans dépendance Charts — la barre du jour en plein,
@@ -299,40 +392,77 @@ struct MiniBars: View {
     }
 }
 
-/// Mini-courbe sans dépendance Charts : un simple Path lissé suffit ici.
-struct MiniSparkline: View {
+/// Courbe du jour : production solaire en aire, consommation de la maison en
+/// ligne pointillée ; les deux partagent l'échelle. La valeur courante est
+/// lue dans l'en-tête, le graphique n'est donc pas exposé à VoiceOver.
+struct TodayChart: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
-    var values: [Double]
+    /// 24 moyennes horaires (0 h → 23 h), nil = heure sans mesure : un trou.
+    var solar: [Double?]
+    var home: [Double?]
 
     var body: some View {
-        let tint = renderingMode == .fullColor ? EnergyPalette.solar : Color.primary
+        let full = renderingMode == .fullColor
+        let maxValue = (solar + home).compactMap { $0 }.max() ?? 0
         GeometryReader { geo in
-            if values.count > 1, let maxValue = values.max(), maxValue > 0 {
-                let points = values.enumerated().map { index, value in
-                    CGPoint(
-                        x: geo.size.width * CGFloat(index) / CGFloat(values.count - 1),
-                        y: geo.size.height * (1 - CGFloat(value / maxValue) * 0.9)
-                    )
-                }
+            if maxValue > 0 {
                 ZStack {
-                    Path { path in
-                        path.move(to: CGPoint(x: points[0].x, y: geo.size.height))
-                        points.forEach { path.addLine(to: $0) }
-                        path.addLine(to: CGPoint(x: points[points.count - 1].x, y: geo.size.height))
-                        path.closeSubpath()
+                    ForEach(Array(Self.runs(solar).enumerated()), id: \.offset) { _, run in
+                        let points = Self.points(run, in: geo.size, maxValue: maxValue)
+                        if points.count > 1 {
+                            Path { path in
+                                path.move(to: CGPoint(x: points[0].x, y: geo.size.height))
+                                points.forEach { path.addLine(to: $0) }
+                                path.addLine(to: CGPoint(x: points[points.count - 1].x, y: geo.size.height))
+                                path.closeSubpath()
+                            }
+                            .fill((full ? EnergyPalette.solar : Color.primary).opacity(0.28))
+                            Path { path in
+                                path.move(to: points[0])
+                                points.dropFirst().forEach { path.addLine(to: $0) }
+                            }
+                            .stroke(full ? EnergyPalette.solar : Color.primary,
+                                    style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                            .widgetAccentable()
+                        }
                     }
-                    .fill(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.02)],
-                                         startPoint: .top, endPoint: .bottom))
-                    Path { path in
-                        path.move(to: points[0])
-                        points.dropFirst().forEach { path.addLine(to: $0) }
+                    ForEach(Array(Self.runs(home).enumerated()), id: \.offset) { _, run in
+                        let points = Self.points(run, in: geo.size, maxValue: maxValue)
+                        if points.count > 1 {
+                            Path { path in
+                                path.move(to: points[0])
+                                points.dropFirst().forEach { path.addLine(to: $0) }
+                            }
+                            // Pointillé : distingue la maison de la production
+                            // sans dépendre de la teinte (rendu teinté).
+                            .stroke(full ? EnergyPalette.home : Color.primary.opacity(0.7),
+                                    style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [4, 3]))
+                        }
                     }
-                    .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .widgetAccentable()
                 }
             }
         }
-        // Tendance seulement : la valeur courante est lue juste à côté.
         .accessibilityHidden(true)
+    }
+
+    /// Plages continues d'heures mesurées, avec leur position sur 0–24 h.
+    private static func runs(_ values: [Double?]) -> [[(hour: Int, value: Double)]] {
+        var result: [[(hour: Int, value: Double)]] = []
+        var current: [(hour: Int, value: Double)] = []
+        for (hour, value) in values.enumerated() {
+            if let value { current.append((hour, value)) }
+            else if !current.isEmpty { result.append(current); current = [] }
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    /// Axe fixe de 0 h à 24 h : chaque heure est placée en son milieu.
+    private static func points(_ run: [(hour: Int, value: Double)], in size: CGSize,
+                               maxValue: Double) -> [CGPoint] {
+        run.map { item in
+            CGPoint(x: size.width * (CGFloat(item.hour) + 0.5) / 24,
+                    y: size.height * (1 - CGFloat(max(item.value, 0) / maxValue) * 0.9))
+        }
     }
 }

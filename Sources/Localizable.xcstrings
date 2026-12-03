@@ -2056,6 +2056,33 @@
     "injection réseau %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "exporting %@ to the grid" } } }
     },
+    "Bienvenue dans Zendure Monitor" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Welcome to Zendure Monitor" } } }
+    },
+    "Étape %lld sur %lld — chaque étape est facultative, tout se règle aussi plus tard dans les Réglages." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Step %lld of %lld — every step is optional, and everything can also be set later in Settings." } } }
+    },
+    "Tout passer" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Skip All" } } }
+    },
+    "Précédent" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Back" } } }
+    },
+    "Passer cette étape" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Skip This Step" } } }
+    },
+    "Suivant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Next" } } }
+    },
+    "Terminer" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } } }
+    },
+    "Trouver le SolarFlow" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Find Your SolarFlow" } } }
+    },
+    "Saisir les coordonnées et les panneaux dans les Réglages…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter Coordinates and Panels in Settings…" } } }
+    },
     "Exporter l'historique CSV…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }

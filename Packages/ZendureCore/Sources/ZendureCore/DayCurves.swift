@@ -32,6 +32,16 @@ public struct DayCurves: Codable, Equatable {
             zip(sum, count).map { $1 > 0 ? $0 / Double($1) : nil }
         }
 
+        /// Moyenne par heure (24 valeurs), nil pour une heure sans échantillon.
+        public var hourlyMeans: [Double?] {
+            let perHour = 60 / DayCurves.bucketMinutes
+            return (0..<24).map { hour in
+                let range = (hour * perHour)..<((hour + 1) * perHour)
+                let n = range.reduce(0) { $0 + count[$1] }
+                return n > 0 ? range.reduce(0) { $0 + sum[$1] } / Double(n) : nil
+            }
+        }
+
         public var isEmpty: Bool { !count.contains { $0 > 0 } }
 
         /// Bien formée : exactement `bucketCount` tranches (un JSON venu du
