@@ -29,6 +29,8 @@ struct ZendureMonitorApp: App {
                 .environmentObject(history)
         }
         .defaultSize(width: 1040, height: 720)
+        // Its Window-menu item (added by SwiftUI) takes ⌘0.
+        .keyboardShortcut("0", modifiers: .command)
         .defaultLaunchBehavior(.suppressed)
         // Deep links (widget, Shortcuts, `open`): the 2.x window names now
         // open the matching section here.
@@ -108,11 +110,6 @@ struct AppCommands: Commands {
                 Button(section.title) { MainNavigation.shared.show(section) }
                     .keyboardShortcut(section.shortcut, modifiers: .command)
             }
-        }
-        CommandGroup(before: .windowList) {
-            Button("Zendure Monitor") { MainNavigation.shared.openMainWindow() }
-                .keyboardShortcut("0", modifiers: .command)
-            Divider()
         }
     }
 }
