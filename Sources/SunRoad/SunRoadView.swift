@@ -132,8 +132,6 @@ struct SunRoadView: View {
         }
         .frame(minWidth: 700, minHeight: 500)
         .onReceive(clock) { now = $0 }
-        .onAppear { WindowPolicy.retain() }
-        .onDisappear { WindowPolicy.release() }
     }
 
     // MARK: - HUD
@@ -356,7 +354,7 @@ struct SunRoadView: View {
                 .foregroundStyle(.secondary)
             Text("SunRoad a besoin de la position de la maison")
                 .font(.headline)
-            Text("Renseignez la latitude et la longitude dans Réglages → Soleil — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact.")
+            Text("Renseignez la latitude et la longitude dans Réglages → Installation — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

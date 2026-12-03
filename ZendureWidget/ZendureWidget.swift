@@ -35,8 +35,8 @@ struct SolarProductionWidget: Widget {
         StaticConfiguration(kind: "SolarProduction", provider: SolarProvider()) { entry in
             SolarWidgetView(entry: entry)
                 .containerBackground(for: .widget) { Color.clear }
-                // Tap anywhere opens the dashboard; the large family's 14-day
-                // bars link to the history instead.
+                // Tap anywhere opens the main window on Now (`dashboard` is
+                // the 2.x name); the large family's 14-day bars link to Energy.
                 .widgetURL(URL(string: "zendure-monitor://dashboard"))
         }
         .configurationDisplayName("Production solaire")

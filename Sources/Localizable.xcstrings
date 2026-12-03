@@ -1780,6 +1780,303 @@
     "%@ · %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ · %@" } } }
     },
+    "Aller" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Go" } } }
+    },
+    "Installation" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Installation" } } }
+    },
+    "Suivi" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Monitor" } } }
+    },
+    "Zendure Monitor" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor" } } }
+    },
+    "%@ aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ today" } } }
+    },
+    "Au repos" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Idle" } } }
+    },
+    "Aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today" } } }
+    },
+    "Charge %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Charging %@" } } }
+    },
+    "Décharge %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Discharging %@" } } }
+    },
+    "autonomie %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ remaining" } } }
+    },
+    "(rétablissement)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "(restore)" } } }
+    },
+    "Afficher dans la barre des menus" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show in menu bar" } } }
+    },
+    "Ajuster les limites…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Adjust Limits…" } } }
+    },
+    "Alerte quand le SolarFlow répond mais ne produit ni n'injecte rien pendant 30 min alors que le soleil est à plus de 20° (nécessite la position configurée dans Réglages → Installation) — signe d'un défaut ou d'une batterie pleine sans exutoire." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Alert when the SolarFlow responds but neither produces nor feeds anything for 30 min while the sun is above 20° (requires the location set in Settings → Installation): a sign of a fault, or of a full battery with nowhere to send the surplus." } } }
+    },
+    "Aucun SolarFlow pour l'instant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No SolarFlow yet" } } }
+    },
+    "Aucun appareil pilotable pour l'instant : il doit répondre en local, avec son numéro de série." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No controllable device yet: it must respond on the local network, with its serial number." } } }
+    },
+    "Aucun compteur" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No meter" } } }
+    },
+    "Aucune écriture enregistrée." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No writes recorded." } } }
+    },
+    "Avancé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Advanced" } } }
+    },
+    "Barre des menus" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Menu Bar" } } }
+    },
+    "Bascule automatique" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Automatic switch" } } }
+    },
+    "Ces commandes pilotent réellement la batterie (POST /properties/write)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "These commands really control the battery (POST /properties/write)." } } }
+    },
+    "Cloud" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud" } } }
+    },
+    "Local" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local" } } }
+    },
+    "Local (secours)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local (fallback)" } } }
+    },
+    "Collecteur 24/7" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "24/7 collector" } } }
+    },
+    "Collecteur 24/7 (optionnel)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "24/7 collector (optional)" } } }
+    },
+    "Compteur au tableau électrique : mesure le soutirage réseau réel de la maison. Interrogé en local uniquement (le cloud ne relaie pas ses mesures). L'hôte se règle dans Réglages → Installation." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter in the electrical panel: measures the home's actual grid draw. Read on the local network only (the cloud does not relay its readings). Set its host in Settings → Installation." } } }
+    },
+    "Décrivez vos champs de panneaux dans Réglages → Installation (puissance crête, azimut, inclinaison) : ils apparaîtront dans la scène et ici, avec leurs curseurs d'orientation." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Describe your panel arrays in Settings → Installation (peak power, azimuth, tilt): they will appear in the scene and here, with their orientation sliders." } } }
+    },
+    "En ligne" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Online" } } }
+    },
+    "Hors ligne" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Offline" } } }
+    },
+    "Hôte" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Host" } } }
+    },
+    "Dernière mise à jour" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Last update" } } }
+    },
+    "État de la connexion" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connection status" } } }
+    },
+    "Injection" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export" } } }
+    },
+    "Soutirage" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } } }
+    },
+    "La courbe du jour se remplit pendant que l'app tourne." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's curve fills in while the app is running." } } }
+    },
+    "Mesurée avec le Smart CT" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured with the Smart CT" } } }
+    },
+    "Non mesuré sans Smart CT" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not measured without a Smart CT" } } }
+    },
+    "Smart CT injoignable" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT unreachable" } } }
+    },
+    "Économies du jour ≈ %@ · %@ de CO₂ évités" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's savings ≈ %1$@ · %2$@ of CO₂ avoided" } } }
+    },
+    "%@ → %@ %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ → %2$@ %3$@" } } }
+    },
+    "Installation hors ligne" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "System offline" } } }
+    },
+    "Notifications refusées" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Notifications denied" } } }
+    },
+    "Ouvrir Zendure Monitor" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Zendure Monitor" } } }
+    },
+    "batterie vers maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "battery to home" } } }
+    },
+    "réseau vers maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "grid to home" } } }
+    },
+    "solaire vers batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "solar to battery" } } }
+    },
+    "solaire vers maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "solar to home" } } }
+    },
+    "Hôtes" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Hosts" } } }
+    },
+    "Injoignable (réseau local uniquement)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unreachable (local network only)" } } }
+    },
+    "Joignable — soutirage %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reachable — grid draw %@" } } }
+    },
+    "Journal des écritures" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Write Log" } } }
+    },
+    "Le soutirage réseau se mesure avec un Smart CT : configurez-le dans Réglages → Installation." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid draw is measured with a Smart CT: set it up in Settings → Installation." } } }
+    },
+    "Les mesures ne sont relevées que pendant que l'app est ouverte : la quitter arrête la collecte des données (sauf avec un collecteur 24/7)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Readings are only taken while the app is open: quitting it stops data collection (unless you use a 24/7 collector)." } } }
+    },
+    "Libellé dans la barre des menus" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Menu bar label" } } }
+    },
+    "Lignes affichées dans le panneau qui s'ouvre depuis la barre des menus." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rows shown in the panel that opens from the menu bar." } } }
+    },
+    "Lignes du panneau" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Panel rows" } } }
+    },
+    "Masquée, l'app reste accessible par le Dock et sa fenêtre principale." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "When hidden, the app stays available from the Dock and its main window." } } }
+    },
+    "Mises à jour" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Updates" } } }
+    },
+    "Mode" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mode" } } }
+    },
+    "Montre les échanges avec l'API de l'app Zendure dans la fenêtre Historique (mot de passe masqué). La connexion et la déconnexion du compte se font dans cette même fenêtre." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Shows the exchanges with the Zendure app API in the History window (password hidden). You sign in to and out of the account in that same window." } } }
+    },
+    "Phases" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Phases" } } }
+    },
+    "Propose aussi les préversions lors des recherches de mises à jour. Elles peuvent contenir des défauts." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Also offers pre-release versions when checking for updates. They may contain bugs." } } }
+    },
+    "Recevoir les versions bêta" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Receive beta versions" } } }
+    },
+    "Refusée (facultatif — sert à SunRoad)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Denied (optional, used by SunRoad)" } } }
+    },
+    "Renseignez au moins un champ de panneaux dans Réglages → Installation pour estimer le productible et le rendement." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add at least one panel array in Settings → Installation to estimate potential output and efficiency." } } }
+    },
+    "Renseignez la latitude et la longitude dans Réglages → Installation — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the latitude and longitude in Settings → Installation. SunRoad uses this location and the panel arrays described there. You can then click your house in the scene to refine the exact centre." } } }
+    },
+    "Renseignez la position de l'installation (Réglages → Installation) pour obtenir une prévision." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the installation's location (Settings → Installation) to get a forecast." } } }
+    },
+    "Renseignez vos champs de panneaux (Réglages → Installation) pour obtenir une prévision." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter your panel arrays (Settings → Installation) to get a forecast." } } }
+    },
+    "Renvoie la valeur précédente à cet appareil, avec les mêmes confirmations." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sends the previous value back to this device, with the same confirmations." } } }
+    },
+    "Réserve, charge maximale, injection, mode AC et limites de puissance" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reserve, maximum charge, feed-in, AC mode and power limits" } } }
+    },
+    "Rétablir les valeurs précédentes" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore Previous Values" } } }
+    },
+    "Sert aux éphémérides de SunRoad (lever, coucher, élévation) et à la prévision de production. Jamais transmise." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Used for SunRoad's ephemerides (sunrise, sunset, elevation) and the production forecast. Never sent anywhere." } } }
+    },
+    "Service désactivé pour tout le système (facultatif — sert à SunRoad)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Service turned off system-wide (optional, used by SunRoad)" } } }
+    },
+    "Signal Wi-Fi" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Wi-Fi signal" } } }
+    },
+    "Smart CT" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT" } } }
+    },
+    "Terminé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } } }
+    },
+    "Tous les appareils sont interrogés à chaque rafraîchissement : l'app affiche le total de l'installation et le détail par appareil. L'hôte de secours (plus bas) s'applique au premier." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Every device is polled at each refresh: the app shows the installation total and the per-device detail. The fallback host (below) applies to the first one." } } }
+    },
+    "Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. SunRoad en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "One array per roof orientation. Azimuth: 0° = north, 90° = east, 180° = due south, 270° = west. Tilt: 0° flat, 30° for a typical roof, 90° on a wall. SunRoad derives the sun's incidence on each array, its clear-sky output and its best hour." } } }
+    },
+    "Utilisé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In use" } } }
+    },
+    "active" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "on" } } }
+    },
+    "active — passé en Cloud" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "on, switched to Cloud" } } }
+    },
+    "bon" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "good" } } }
+    },
+    "charge %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "charge %@" } } }
+    },
+    "collecteur 24/7 — %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "24/7 collector — %@" } } }
+    },
+    "désactivée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "disabled" } } }
+    },
+    "en cours d'utilisation — %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "in use — %@" } } }
+    },
+    "envoyée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "sent" } } }
+    },
+    "faible" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "weak" } } }
+    },
+    "injoignable — %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "unreachable — %@" } } }
+    },
+    "moyen" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "fair" } } }
+    },
+    "non configuré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "not set up" } } }
+    },
+    "non envoyée (échec précédent)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "not sent (earlier failure)" } } }
+    },
+    "sortie %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "output %@" } } }
+    },
+    "État" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Status" } } }
+    },
+    "échec" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "failed" } } }
+    },
+    "▲ charge" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "▲ charging" } } }
+    },
+    "▼ décharge" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "▼ discharging" } } }
+    },
     "Exporter l'historique CSV…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Export History as CSV…" } } }
     }

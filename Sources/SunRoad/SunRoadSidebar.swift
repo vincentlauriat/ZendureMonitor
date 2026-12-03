@@ -66,7 +66,7 @@ struct SunRoadSidebar: View {
                    collapseKey: "sunroadCollapseArrays",
                    collapsedSummary: Format.watts(SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation, sunAzimuth: sun.azimuth))) {
             if arrays.isEmpty {
-                Text("Décrivez vos champs de panneaux dans Réglages → Soleil (puissance crête, azimut, inclinaison) : ils apparaîtront dans la scène et ici, avec leurs curseurs d'orientation.")
+                Text("Décrivez vos champs de panneaux dans Réglages → Installation (puissance crête, azimut, inclinaison) : ils apparaîtront dans la scène et ici, avec leurs curseurs d'orientation.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -195,7 +195,7 @@ struct SunRoadSidebar: View {
         MetricCard(title: "Productible théorique", systemImage: "gauge.with.needle",
                    collapseKey: "sunroadCollapseYield") {
             if arrays.isEmpty {
-                Text("Renseignez au moins un champ de panneaux dans Réglages → Soleil pour estimer le productible et le rendement.")
+                Text("Renseignez au moins un champ de panneaux dans Réglages → Installation pour estimer le productible et le rendement.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -1,4 +1,5 @@
 import Foundation
+import ZendureCore
 
 /// One physical battery pack, from the `packData` array of the report.
 struct PackInfo: Identifiable, Equatable {
@@ -48,8 +49,14 @@ struct DeviceState {
     /// de protection du firmware DEPUIS LE RÉSEAU, à pleine puissance
     /// (~2,4 kW par SolarFlow 2400 Pro, constaté le 2026-10-03).
     func reserveWouldChargeFromGrid(_ reserve: Double) -> Bool {
-        guard let level = electricLevel else { return false }
-        return level < reserve
+        ReserveRule.wouldChargeFromGrid(level: electricLevel, reserve: reserve)
+    }
+
+    /// Valeurs pilotables actuelles (réglage des limites, journal des écritures).
+    var limitSnapshot: LimitSnapshot {
+        LimitSnapshot(electricLevel: electricLevel, socMin: socMin, socMax: socMax,
+                      gridReverse: gridReverse, acMode: acMode,
+                      outputLimit: outputLimit, inputLimit: inputLimit)
     }
 
     /// Le surplus peut-il partir sur le réseau ? nil si l'appareil ne le dit pas.

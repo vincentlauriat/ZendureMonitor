@@ -2,7 +2,7 @@ name: ZendureMonitor
 options:
   bundleIdPrefix: fr.lauriat
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "26.0"
   createIntermediateGroups: true
 packages:
   Sparkle:
@@ -36,17 +36,17 @@ targets:
         CFBundleDisplayName: Zendure Monitor
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        LSUIElement: true
-        # Deep links (widget, Shortcuts, `open`) : zendure-monitor://dashboard,
-        # ://history, ://history/day?date=YYYY-MM-DD, ://sunroad.
+        # Deep links (widget, Shortcuts, `open`) : zendure-monitor://dashboard
+        # (Maintenant), ://history, ://history/day?date=YYYY-MM-DD (Énergie),
+        # ://sunroad (Soleil) — ouvrent la fenêtre principale.
         CFBundleURLTypes:
           - CFBundleURLName: fr.lauriat.ZendureMonitor
             CFBundleURLSchemes:
               - zendure-monitor
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Zendure Monitor communique avec votre batterie SolarFlow sur le réseau local pour lire la production solaire.
-        NSLocationUsageDescription: Utilisée une seule fois pour préremplir la position du module Soleil (lever/coucher du soleil). Jamais transmise.
-        NSLocationWhenInUseUsageDescription: Utilisée une seule fois pour préremplir la position du module Soleil (lever/coucher du soleil). Jamais transmise.
+        NSLocationUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (soleil, prévision, SunRoad). Jamais transmise.
+        NSLocationWhenInUseUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (soleil, prévision, SunRoad). Jamais transmise.
         NSBonjourServices:
           - _zendure._tcp
           - _http._tcp
@@ -115,7 +115,7 @@ targets:
   ZendureWidget:
     type: app-extension
     platform: macOS
-    deploymentTarget: "14.0"
+    deploymentTarget: "26.0"
     sources:
       - path: Sources/Localizable.xcstrings
       - path: ZendureWidget

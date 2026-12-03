@@ -3,18 +3,44 @@ import ZendureCore
 
 @main
 struct ZendureMonitorApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var monitor = Monitor()
     @StateObject private var history = HistoryService()
+    /// Menu-bar extra shown (Settings → Menu Bar); the Dock and the main
+    /// window keep the app reachable when it is hidden.
+    @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
+
     init() {
         // Sparkle's own SwiftUI recipe: create the updater in the App's init,
         // which always runs at launch (unlike an adaptor's
         // applicationDidFinishLaunching, observed not to fire on every launch
         // of this menu-bar app).
         Updater.start()
+        // 2.x panel card toggles → 3.0 panel rows (once, keeps the old keys).
+        PanelRows.migrate(.standard)
     }
 
     var body: some Scene {
-        MenuBarExtra {
+        // First window scene: the one macOS reopens from the Dock. Suppressed
+        // at launch, the app delegate opens it unless launched at login.
+        Window("Zendure Monitor", id: MainNavigation.windowID) {
+            MainWindowView()
+                .environmentObject(monitor)
+                .environmentObject(history)
+        }
+        .defaultSize(width: 1040, height: 720)
+        // Its Window-menu item (added by SwiftUI) takes ⌘0.
+        .keyboardShortcut("0", modifiers: .command)
+        // Presented by SwiftUI at launch (the app delegate's
+        // didFinishLaunching proved unreliable here); MainWindowView closes
+        // it right away when macOS launched the app as a login item.
+        .defaultLaunchBehavior(.presented)
+        // Deep links (widget, Shortcuts, `open`): the 2.x window names now
+        // open the matching section here.
+        .handlesExternalEvents(matching: ["dashboard", "history", "sunroad"])
+        .commands { AppCommands(monitor: monitor) }
+
+        MenuBarExtra(isInserted: $showMenuBarExtra) {
             MenuView()
                 .environmentObject(monitor)
         } label: {
@@ -26,49 +52,18 @@ struct ZendureMonitorApp: App {
             SettingsView()
                 .environmentObject(monitor)
         }
-
-        // Window scenes are single-instance: a deep link (`zendure-monitor://…`)
-        // opens or focuses the matching window, never a second copy.
-        // Their ⌘1/⌘2/⌘3 shortcuts appear on their items in the Window menu.
-        Window("Tableau de bord", id: "dashboard") {
-            DashboardView()
-                .environmentObject(monitor)
-        }
-        .defaultSize(width: 820, height: 720)
-        .keyboardShortcut("1", modifiers: .command)
-        .handlesExternalEvents(matching: ["dashboard"])
-        .commands { AppCommands(monitor: monitor) }
-
-        Window("Historique", id: "history") {
-            HistoryView()
-                .environmentObject(history)
-                .environmentObject(monitor)
-                .onOpenURL { url in
-                    if let link = DeepLink.parse(url) { HistoryNavigation.shared.show(link) }
-                }
-        }
-        .defaultSize(width: 820, height: 720)
-        .keyboardShortcut("2", modifiers: .command)
-        .handlesExternalEvents(matching: ["history"])
-
-        Window("SunRoad", id: "sunroad") {
-            SunRoadView()
-                .environmentObject(monitor)
-        }
-        // Dimensionnée pour tenir en entier sur un portable 13" (1710×1026
-        // points utiles) : scène ≥ 1000 pt + panneau latéral 332 pt.
-        .defaultSize(width: 1400, height: 980)
-        .keyboardShortcut("3", modifiers: .command)
-        .handlesExternalEvents(matching: ["sunroad"])
     }
 }
 
-/// Menu bar commands (visible while a window is open: the app is LSUIElement
-/// and only switches to `.regular` with a window, see WindowPolicy).
+/// Menu bar commands: sections (⌘1–⌘4), refresh, CSV export, updates.
 struct AppCommands: Commands {
     let monitor: Monitor
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // The app delegate and the menu-bar panel open the main window
+        // through MainNavigation, which needs this scene action.
+        let _ = MainNavigation.shared.register(openWindow)
         CommandGroup(after: .appInfo) {
             Button("Rechercher des mises à jour…") { Updater.checkForUpdates() }
         }
@@ -80,35 +75,26 @@ struct AppCommands: Commands {
             Button("Actualiser") { monitor.restart() }
                 .keyboardShortcut("r", modifiers: .command)
         }
-    }
-}
-
-/// L'app est LSUIElement : tant qu'au moins une fenêtre (tableau de bord,
-/// Soleil…) est ouverte, elle doit apparaître dans le Dock et Cmd-Tab.
-/// Compteur partagé pour ne repasser en .accessory qu'à la dernière fermeture.
-@MainActor
-enum WindowPolicy {
-    private static var openWindows = 0
-
-    static func retain() {
-        openWindows += 1
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    static func release() {
-        openWindows = max(0, openWindows - 1)
-        if openWindows == 0 {
-            NSApp.setActivationPolicy(.accessory)
+        CommandMenu("Aller") {
+            ForEach(MainSection.allCases, id: \.self) { section in
+                Button(section.title) { MainNavigation.shared.show(section) }
+                    .keyboardShortcut(section.shortcut, modifiers: .command)
+            }
         }
     }
 }
 
 struct MenuBarLabel: View {
     @ObservedObject var monitor: Monitor
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         content
+            // Le libellé est rendu dès le lancement, même quand l'app démarre
+            // en arrière-plan (les commandes, elles, ne sont construites qu'à
+            // l'activation) : il enregistre l'ouverture de la fenêtre
+            // principale pour que l'app delegate puisse l'ouvrir.
+            .onAppear { MainNavigation.shared.register(openWindow) }
             // Une seule phrase pour VoiceOver : la couleur de l'icône et les
             // abréviations (⌂, W) ne se lisent pas.
             .accessibilityElement(children: .ignore)
@@ -125,13 +111,16 @@ struct MenuBarLabel: View {
         } else if let state = monitor.state {
             let symbol = state.solarInputPower > 0 ? "sun.max.fill" : "sun.min"
             let text = segments(state).joined(separator: "  ")
-            if let color = gridStatusColor(state), let tinted = Self.tintedSymbol(symbol, color: color) {
-                // Icône colorée : vert en autoconsommation, orange quand la
-                // maison tire du réseau. Une image non-template est la seule
-                // façon de garder la couleur dans la barre de menu.
-                HStack(spacing: 4) {
-                    Image(nsImage: tinted)
-                    if !text.isEmpty { Text(text) }
+            if let badge = gridBadge(state) {
+                // Soleil en symbole template (la barre de menu le recolore :
+                // clair, sombre, sélection) + pastille colorée dont la FORME
+                // porte aussi l'état : feuille verte en autoconsommation,
+                // éclair orange quand la maison tire du réseau. Une image
+                // non-template est la seule façon de garder la couleur.
+                HStack(spacing: 1) {
+                    Image(systemName: symbol)
+                    Image(nsImage: badge)
+                    if !text.isEmpty { Text(verbatim: " \(text)") }
                 }
             } else {
                 let image = Image(systemName: symbol)
@@ -165,17 +154,19 @@ struct MenuBarLabel: View {
         return String(localized: "Zendure Monitor : \(parts.joined(separator: ", "))")
     }
 
-    /// Couleur de l'icône selon l'origine de l'électricité de la maison —
-    /// nil sans Smart CT : sans compteur, le soutirage réseau est inconnu et
-    /// l'icône reste monochrome.
-    private func gridStatusColor(_ state: DeviceState) -> NSColor? {
+    /// Pastille d'origine de l'électricité de la maison — nil sans Smart CT :
+    /// sans compteur, le soutirage réseau est inconnu et seul le soleil
+    /// (template) s'affiche.
+    private func gridBadge(_ state: DeviceState) -> NSImage? {
         guard let ct = monitor.ctReport else { return nil }
-        return EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
-            ? .systemOrange : .systemGreen
+        let drawing = EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
+        return drawing
+            ? Self.badge("bolt.fill", color: .systemOrange)
+            : Self.badge("leaf.fill", color: .systemGreen)
     }
 
-    private static func tintedSymbol(_ name: String, color: NSColor) -> NSImage? {
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+    private static func badge(_ name: String, color: NSColor) -> NSImage? {
+        let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(config) else { return nil }

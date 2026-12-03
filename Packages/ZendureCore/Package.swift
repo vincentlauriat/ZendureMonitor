@@ -4,7 +4,7 @@ import PackageDescription
 // Logique pure partagée par l'app, le widget et les tests (Foundation seul).
 let package = Package(
     name: "ZendureCore",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("26.0")],
     products: [
         .library(name: "ZendureCore", targets: ["ZendureCore"]),
     ],

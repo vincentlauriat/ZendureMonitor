@@ -44,11 +44,7 @@ struct HistoryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear {
-            WindowPolicy.retain()
-            loadIfNeeded()
-        }
-        .onDisappear { WindowPolicy.release() }
+        .onAppear(perform: loadIfNeeded)
     }
 
     @ViewBuilder

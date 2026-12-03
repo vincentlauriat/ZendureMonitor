@@ -10,8 +10,6 @@ struct DashboardView: View {
         }
         .frame(minWidth: 760, idealWidth: 820, minHeight: 640, idealHeight: 720)
         .navigationTitle(Text("Zendure Monitor — Tableau de bord"))
-        .onAppear { WindowPolicy.retain() }
-        .onDisappear { WindowPolicy.release() }
     }
 }
 
