@@ -23,6 +23,8 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+      # Icône Liquid Glass en calques (Icon Composer) ; AppIcon.appiconset reste en repli.
+      - ZendureMonitor.icon
       # Couleurs des rôles énergétiques, partagées avec le widget.
       - EnergyPalette.xcassets
     dependencies:
@@ -72,7 +74,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ZendureMonitor.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         DEAD_CODE_STRIPPING: YES
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_APPICON_NAME: ZendureMonitor
     scheme:
       testTargets:
         - ZendureMonitorTests
