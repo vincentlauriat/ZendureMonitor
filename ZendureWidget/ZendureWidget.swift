@@ -161,7 +161,7 @@ struct SolarWidgetView: View {
                 }
                 HomeValue(watts: snapshot.outputHomePower, font: .callout)
             }
-            TodayChart(solar: snapshot.solarHistory, home: snapshot.homeHistory ?? [])
+            TodayChart(solar: snapshot.todaySolarHourly ?? [], home: snapshot.todayHomeHourly ?? [])
                 .frame(height: 64)
             if let price = snapshot.kwhPrice, let co2 = snapshot.co2GramsPerKWh {
                 SavingsLine(savings: Format.savings(wh: snapshot.energyTodayWh,
@@ -397,42 +397,47 @@ struct MiniBars: View {
 /// lue dans l'en-tête, le graphique n'est donc pas exposé à VoiceOver.
 struct TodayChart: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
-    var solar: [Double]
-    var home: [Double]
+    /// 24 moyennes horaires (0 h → 23 h), nil = heure sans mesure : un trou.
+    var solar: [Double?]
+    var home: [Double?]
 
     var body: some View {
         let full = renderingMode == .fullColor
-        let maxValue = max(solar.max() ?? 0, home.max() ?? 0)
+        let maxValue = (solar + home).compactMap { $0 }.max() ?? 0
         GeometryReader { geo in
             if maxValue > 0 {
                 ZStack {
-                    if solar.count > 1 {
-                        let points = Self.points(solar, in: geo.size, maxValue: maxValue)
-                        Path { path in
-                            path.move(to: CGPoint(x: points[0].x, y: geo.size.height))
-                            points.forEach { path.addLine(to: $0) }
-                            path.addLine(to: CGPoint(x: points[points.count - 1].x, y: geo.size.height))
-                            path.closeSubpath()
+                    ForEach(Array(Self.runs(solar).enumerated()), id: \.offset) { _, run in
+                        let points = Self.points(run, in: geo.size, maxValue: maxValue)
+                        if points.count > 1 {
+                            Path { path in
+                                path.move(to: CGPoint(x: points[0].x, y: geo.size.height))
+                                points.forEach { path.addLine(to: $0) }
+                                path.addLine(to: CGPoint(x: points[points.count - 1].x, y: geo.size.height))
+                                path.closeSubpath()
+                            }
+                            .fill((full ? EnergyPalette.solar : Color.primary).opacity(0.28))
+                            Path { path in
+                                path.move(to: points[0])
+                                points.dropFirst().forEach { path.addLine(to: $0) }
+                            }
+                            .stroke(full ? EnergyPalette.solar : Color.primary,
+                                    style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                            .widgetAccentable()
                         }
-                        .fill((full ? EnergyPalette.solar : Color.primary).opacity(0.28))
-                        Path { path in
-                            path.move(to: points[0])
-                            points.dropFirst().forEach { path.addLine(to: $0) }
-                        }
-                        .stroke(full ? EnergyPalette.solar : Color.primary,
-                                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .widgetAccentable()
                     }
-                    if home.count > 1 {
-                        let points = Self.points(home, in: geo.size, maxValue: maxValue)
-                        Path { path in
-                            path.move(to: points[0])
-                            points.dropFirst().forEach { path.addLine(to: $0) }
+                    ForEach(Array(Self.runs(home).enumerated()), id: \.offset) { _, run in
+                        let points = Self.points(run, in: geo.size, maxValue: maxValue)
+                        if points.count > 1 {
+                            Path { path in
+                                path.move(to: points[0])
+                                points.dropFirst().forEach { path.addLine(to: $0) }
+                            }
+                            // Pointillé : distingue la maison de la production
+                            // sans dépendre de la teinte (rendu teinté).
+                            .stroke(full ? EnergyPalette.home : Color.primary.opacity(0.7),
+                                    style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [4, 3]))
                         }
-                        // Pointillé : distingue la maison de la production
-                        // sans dépendre de la teinte (rendu teinté).
-                        .stroke(full ? EnergyPalette.home : Color.primary.opacity(0.7),
-                                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [4, 3]))
                     }
                 }
             }
@@ -440,10 +445,24 @@ struct TodayChart: View {
         .accessibilityHidden(true)
     }
 
-    private static func points(_ values: [Double], in size: CGSize, maxValue: Double) -> [CGPoint] {
-        values.enumerated().map { index, value in
-            CGPoint(x: size.width * CGFloat(index) / CGFloat(values.count - 1),
-                    y: size.height * (1 - CGFloat(max(value, 0) / maxValue) * 0.9))
+    /// Plages continues d'heures mesurées, avec leur position sur 0–24 h.
+    private static func runs(_ values: [Double?]) -> [[(hour: Int, value: Double)]] {
+        var result: [[(hour: Int, value: Double)]] = []
+        var current: [(hour: Int, value: Double)] = []
+        for (hour, value) in values.enumerated() {
+            if let value { current.append((hour, value)) }
+            else if !current.isEmpty { result.append(current); current = [] }
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    /// Axe fixe de 0 h à 24 h : chaque heure est placée en son milieu.
+    private static func points(_ run: [(hour: Int, value: Double)], in size: CGSize,
+                               maxValue: Double) -> [CGPoint] {
+        run.map { item in
+            CGPoint(x: size.width * (CGFloat(item.hour) + 0.5) / 24,
+                    y: size.height * (1 - CGFloat(max(item.value, 0) / maxValue) * 0.9))
         }
     }
 }

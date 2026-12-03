@@ -24,9 +24,11 @@ public struct WidgetSnapshot: Codable, Equatable {
     /// 14 derniers jours, du plus ancien au plus récent (aujourd'hui inclus).
     /// Optionnel : les snapshots écrits par les versions < 1.7 ne l'ont pas.
     public var dailyEnergy: [DayWh]?
-    /// Courbe de consommation maison, mêmes instants que `solarHistory`.
-    /// Optionnel : absent des snapshots écrits avant 3.0 beta 4.
-    public var homeHistory: [Double]?
+    /// Journée en cours, moyenne par heure (24 valeurs, 0 h → 23 h, nil =
+    /// heure sans mesure ou à venir), pour la courbe du widget large.
+    /// Optionnels : absents des snapshots écrits avant 3.0 beta 4.
+    public var todaySolarHourly: [Double?]?
+    public var todayHomeHourly: [Double?]?
     /// Tarif (€/kWh) et facteur CO₂ (g/kWh) réglés dans l'app, pour la ligne
     /// d'économies du widget large. Optionnels pour la même raison.
     public var kwhPrice: Double?
@@ -35,7 +37,7 @@ public struct WidgetSnapshot: Codable, Equatable {
     public init(capturedAt: Date, solarInputPower: Double, electricLevel: Double? = nil,
                 outputHomePower: Double, batteryFlow: Double, energyTodayWh: Double,
                 solarHistory: [Double], dailyEnergy: [DayWh]? = nil,
-                homeHistory: [Double]? = nil, kwhPrice: Double? = nil, co2GramsPerKWh: Double? = nil) {
+                todaySolarHourly: [Double?]? = nil, todayHomeHourly: [Double?]? = nil, kwhPrice: Double? = nil, co2GramsPerKWh: Double? = nil) {
         self.capturedAt = capturedAt
         self.solarInputPower = solarInputPower
         self.electricLevel = electricLevel
@@ -44,10 +46,18 @@ public struct WidgetSnapshot: Codable, Equatable {
         self.energyTodayWh = energyTodayWh
         self.solarHistory = solarHistory
         self.dailyEnergy = dailyEnergy
-        self.homeHistory = homeHistory
+        self.todaySolarHourly = todaySolarHourly
+        self.todayHomeHourly = todayHomeHourly
         self.kwhPrice = kwhPrice
         self.co2GramsPerKWh = co2GramsPerKWh
     }
+
+    private static let sampleSolarHourly: [Double?] =
+        [0, 0, 0, 0, 0, 0, 0, 120, 380, 620, 810, 900, 870, 842, 842,
+         nil, nil, nil, nil, nil, nil, nil, nil, nil]
+    private static let sampleHomeHourly: [Double?] =
+        [300, 280, 260, 250, 250, 260, 420, 520, 450, 380, 400, 430, 410, 400, 410,
+         nil, nil, nil, nil, nil, nil, nil, nil, nil]
 
     public static let sample = WidgetSnapshot(
         capturedAt: .now,
@@ -60,7 +70,8 @@ public struct WidgetSnapshot: Codable, Equatable {
         dailyEnergy: [1820, 2540, 900, 3100, 2870, 1500, 2200, 2954, 3417].enumerated().map {
             DayWh(day: "J-\(8 - $0.offset)", wh: Double($0.element))
         },
-        homeHistory: [300, 280, 350, 420, 380, 450, 400, 410],
+        todaySolarHourly: sampleSolarHourly,
+        todayHomeHourly: sampleHomeHourly,
         kwhPrice: 0.20,
         co2GramsPerKWh: 55
     )

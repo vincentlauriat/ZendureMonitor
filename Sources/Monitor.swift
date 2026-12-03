@@ -808,7 +808,8 @@ final class Monitor: ObservableObject {
             energyTodayWh: energyTodayWh,
             solarHistory: Array(solarHistory.suffix(24)),
             dailyEnergy: dailyEnergy.map { WidgetSnapshot.DayWh(day: $0.day, wh: $0.wh) },
-            homeHistory: Array(homeHistory.suffix(24)),
+            todaySolarHourly: todayCurves.solar.hourlyMeans,
+            todayHomeHourly: todayCurves.home.hourlyMeans,
             kwhPrice: kwhPrice,
             co2GramsPerKWh: co2Factor
         ))
