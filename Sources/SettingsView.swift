@@ -442,7 +442,7 @@ private struct InstallationSettingsPane: View {
                 TextField("Latitude", value: $sunLatitude, format: .number.precision(.fractionLength(0...5)))
                 TextField("Longitude", value: $sunLongitude, format: .number.precision(.fractionLength(0...5)))
                 UseMacLocationButton()
-                Text("Sert aux éphémérides de SunRoad (lever, coucher, élévation) et à la prévision de production. Jamais transmise.")
+                Text("Sert aux éphémérides de la section Soleil (lever, coucher, élévation) et à la prévision de production. Jamais transmise.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -543,7 +543,7 @@ private struct AdvancedSettingsPane: View {
             }
             Section("Compte Zendure (historique)") {
                 Toggle("Afficher le débogage (échanges HTTP)", isOn: $showHTTPDebug)
-                Text("Montre les échanges avec l'API de l'app Zendure dans la fenêtre Historique (mot de passe masqué). La connexion et la déconnexion du compte se font dans cette même fenêtre.")
+                Text("Montre les échanges avec l'API de l'app Zendure dans la section Historique (mot de passe masqué).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

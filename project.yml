@@ -45,8 +45,8 @@ targets:
               - zendure-monitor
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Zendure Monitor communique avec votre batterie SolarFlow sur le réseau local pour lire la production solaire.
-        NSLocationUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (soleil, prévision, SunRoad). Jamais transmise.
-        NSLocationWhenInUseUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (soleil, prévision, SunRoad). Jamais transmise.
+        NSLocationUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (section Soleil, prévision de production), modifiable dans Réglages → Installation. Jamais transmise.
+        NSLocationWhenInUseUsageDescription: Utilisée une seule fois pour préremplir la position de votre installation (section Soleil, prévision de production), modifiable dans Réglages → Installation. Jamais transmise.
         NSBonjourServices:
           - _zendure._tcp
           - _http._tcp

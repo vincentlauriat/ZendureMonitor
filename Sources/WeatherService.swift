@@ -1,7 +1,7 @@
 import Foundation
 import ZendureCore
 
-/// Météo locale pour la fenêtre Soleil, via Open-Meteo (HTTPS, sans clé,
+/// Météo locale pour la section Soleil, via Open-Meteo (HTTPS, sans clé,
 /// usage non commercial libre). Rafraîchie au plus toutes les 30 min —
 /// inutile de marteler l'API pour de la prévision horaire.
 @MainActor

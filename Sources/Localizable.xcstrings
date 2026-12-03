@@ -1870,8 +1870,8 @@
     "Mode" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mode" } } }
     },
-    "Montre les échanges avec l'API de l'app Zendure dans la fenêtre Historique (mot de passe masqué). La connexion et la déconnexion du compte se font dans cette même fenêtre." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Shows the exchanges with the Zendure app API in the History window (password hidden). You sign in to and out of the account in that same window." } } }
+    "Montre les échanges avec l'API de l'app Zendure dans la section Historique (mot de passe masqué)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Shows the exchanges with the Zendure app API in the History section (password hidden)." } } }
     },
     "Phases" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Phases" } } }
@@ -1882,8 +1882,8 @@
     "Recevoir les versions bêta" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Receive beta versions" } } }
     },
-    "Refusée (facultatif — sert à SunRoad)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Denied (optional, used by SunRoad)" } } }
+    "Refusée (facultatif — sert à la section Soleil)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Denied (optional, used by the Sun section)" } } }
     },
     "Renseignez au moins un champ de panneaux dans Réglages → Installation pour estimer le productible et le rendement." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add at least one panel array in Settings → Installation to estimate potential output and efficiency." } } }
@@ -1906,11 +1906,11 @@
     "Rétablir les valeurs précédentes" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore Previous Values" } } }
     },
-    "Sert aux éphémérides de SunRoad (lever, coucher, élévation) et à la prévision de production. Jamais transmise." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Used for SunRoad's ephemerides (sunrise, sunset, elevation) and the production forecast. Never sent anywhere." } } }
+    "Sert aux éphémérides de la section Soleil (lever, coucher, élévation) et à la prévision de production. Jamais transmise." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Used for the Sun section's ephemerides (sunrise, sunset, elevation) and the production forecast. Never sent anywhere." } } }
     },
-    "Service désactivé pour tout le système (facultatif — sert à SunRoad)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Service turned off system-wide (optional, used by SunRoad)" } } }
+    "Service désactivé pour tout le système (facultatif — sert à la section Soleil)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Service turned off system-wide (optional, used by the Sun section)" } } }
     },
     "Signal Wi-Fi" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Wi-Fi signal" } } }
@@ -1924,8 +1924,8 @@
     "Tous les appareils sont interrogés à chaque rafraîchissement : l'app affiche le total de l'installation et le détail par appareil. L'hôte de secours (plus bas) s'applique au premier." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Every device is polled at each refresh: the app shows the installation total and the per-device detail. The fallback host (below) applies to the first one." } } }
     },
-    "Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. SunRoad en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "One array per roof orientation. Azimuth: 0° = north, 90° = east, 180° = due south, 270° = west. Tilt: 0° flat, 30° for a typical roof, 90° on a wall. SunRoad derives the sun's incidence on each array, its clear-sky output and its best hour." } } }
+    "Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. La section Soleil en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "One array per roof orientation. Azimuth: 0° = north, 90° = east, 180° = due south, 270° = west. Tilt: 0° flat, 30° for a typical roof, 90° on a wall. The Sun section derives the sun's incidence on each array, its clear-sky output and its best hour." } } }
     },
     "Utilisé" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In use" } } }
