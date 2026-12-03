@@ -102,3 +102,8 @@ These are bugs, not taste. They ship before any redesign work. **F1 ships alone,
 | 5 | Sources as actors + Swift 6 in app; adaptive polling (only after measuring integration error vs collector) | L | 3.x |
 
 Every phase: green CI, notarized build, smoke test local / cloud / CT / collector / widget / alerts, Sparkle update from N-1.
+
+
+## Decision recorded 2026-12-03: retention
+
+The owner chose **2 years (730 days)** of local retention for day curves and daily totals in the new file store (EnergyStore, Phase 1). Legacy UserDefaults keys keep their current retention (90 days Wh, 15 days curves) while dual-writing lasts.

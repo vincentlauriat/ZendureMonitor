@@ -10,6 +10,8 @@ struct PeriodTotalsView: View {
     let kind: PeriodKind
     /// Un jour quelconque de la période affichée.
     @Binding var anchor: Date
+    /// Totaux chargés hors de `body` (EnergyStore), avec la période concernée.
+    @State private var loaded: (key: String, totals: [String: DayTotals])?
 
     private let dischargeColor = Color.green
     private let chargeColor = Color.teal
@@ -21,13 +23,19 @@ struct PeriodTotalsView: View {
     private var days: [String] { PeriodCalendar.dayKeys(kind, containing: anchor) }
     private var isCurrentPeriod: Bool { days.contains(today) || (days.last ?? "") > today }
 
+    /// Période affichée : les totaux chargés ne valent que pour elle.
+    private var loadKey: String { "\(kind.rawValue)-\(days.first ?? "")" }
+
     var body: some View {
-        let totals = monitor.dayTotals(for: days)
+        let isLoaded = loaded?.key == loadKey
+        let totals = isLoaded ? loaded?.totals ?? [:] : [:]
         let bars = PeriodCalendar.bars(kind, containing: anchor, totals: totals)
         let summary = PeriodCalendar.summary(kind, containing: anchor, totals: totals, today: today)
         VStack(alignment: .leading, spacing: 16) {
-            navigator(summary)
-            if summary.measuredDays == 0 {
+            navigator(summary, isLoaded: isLoaded)
+            if !isLoaded {
+                EmptyView()
+            } else if summary.measuredDays == 0 {
                 Text("Aucune mesure sur cette période : les totaux viennent de l'app et du collecteur 24/7.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -47,11 +55,19 @@ struct PeriodTotalsView: View {
         .task(id: "\(kind.rawValue)-\(days.first ?? "")-\(monitor.historyServer)") {
             await monitor.loadServerTotals(for: days)
         }
+        // Rechargé au changement de période et de données (relevé du jour,
+        // collecteur, import) — lectures servies par le cache de l'EnergyStore.
+        .task(id: "\(loadKey)|\(monitor.energyRevision)") {
+            let key = loadKey
+            let totals = await monitor.loadDayTotals(for: days)
+            guard !Task.isCancelled else { return }
+            loaded = (key, totals)
+        }
     }
 
     // MARK: - Navigation
 
-    private func navigator(_ summary: PeriodSummary) -> some View {
+    private func navigator(_ summary: PeriodSummary, isLoaded: Bool) -> some View {
         VStack(spacing: 4) {
             HStack {
                 Button {
@@ -83,6 +99,8 @@ struct PeriodTotalsView: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            // Masqué (place gardée) tant que les totaux de la période ne sont pas chargés.
+            .opacity(isLoaded ? 1 : 0)
         }
     }
 

@@ -90,15 +90,25 @@ final class Monitor: ObservableObject {
     /// Courbes reçues du collecteur 24/7 (par jour) et jours qu'il connaît :
     /// fusionnées avec les courbes locales pour combler les heures où ce Mac
     /// était éteint.
-    @Published private(set) var serverCurves: [String: DayCurves] = [:]
+    @Published private(set) var serverCurves: [String: DayCurves] = [:] {
+        didSet { energyRevision += 1 }
+    }
     /// Totaux quotidiens du collecteur 24/7 (vue Semaine / Mois / Année).
-    @Published private(set) var serverTotals: [String: DayTotals] = [:]
-    @Published private(set) var serverCurveDays: [String] = []
+    @Published private(set) var serverTotals: [String: DayTotals] = [:] {
+        didSet { energyRevision += 1 }
+    }
+    @Published private(set) var serverCurveDays: [String] = [] {
+        didSet { energyRevision += 1 }
+    }
     /// Part de la production du jour partie charger la batterie (Wh),
     /// persistée (`storedWh-<day>`) — voir EnergyMath.solarToBattery.
     @Published var storedTodayWh: Double = 0
     /// Énergie tirée du réseau aujourd'hui (Wh), persistée (`gridWh-<day>`).
     @Published var gridTodayWh: Double = 0
+    /// Incrémenté à chaque changement des données d'énergie (relevé du jour,
+    /// collecteur, import dans l'EnergyStore) : les vues Historique s'en
+    /// servent comme `task(id:)` pour recharger hors de `body`.
+    @Published private(set) var energyRevision = 0
 
     // MARK: - Cloud mode
 
@@ -277,6 +287,12 @@ final class Monitor: ObservableObject {
     private let notifier: Notifier
     private let widgets: WidgetReloader
     private let credentials: CredentialStore
+    /// Historique local sur fichiers (2 ans) — voir EnergyStore. Les clés
+    /// UserDefaults restent écrites en parallèle (retour à une version
+    /// antérieure).
+    private let energyStore: EnergyStore
+    /// Travaux EnergyStore enchaînés dans l'ordre d'émission.
+    private var energyStoreWork: Task<Void, Never>?
     /// Faux en tests : ni boucle de poll, ni observateur de réveil, ni
     /// session cloud, ni demande d'autorisation au lancement.
     private let startLoops: Bool
@@ -302,6 +318,7 @@ final class Monitor: ObservableObject {
          notifier: Notifier = SystemNotifier(),
          widgets: WidgetReloader = SystemWidgetReloader(),
          credentials: CredentialStore = KeychainCredentialStore(),
+         energyStore: EnergyStore? = nil,
          startLoops: Bool = true) {
         self.defaults = defaults
         self.transport = transport
@@ -310,6 +327,11 @@ final class Monitor: ObservableObject {
         self.widgets = widgets
         self.credentials = credentials
         self.startLoops = startLoops
+        // Sans boucles (tests), jamais le vrai Application Support : sans
+        // magasin fourni, un magasin désactivé (aucune E/S, rien à nettoyer).
+        self.energyStore = energyStore ?? (startLoops
+            ? EnergyStore.applicationSupport()
+            : EnergyStore(root: nil))
 
         connectionMode = ConnectionMode(rawValue: defaults.string(forKey: "connectionMode") ?? "local") ?? .local
         autoSwitchMode = defaults.bool(forKey: "autoSwitchMode")
@@ -358,7 +380,7 @@ final class Monitor: ObservableObject {
             homeCurve: defaults.array(forKey: "homeCurve-\(energyDay)") as? [Double] ?? [],
             homePeakW: defaults.double(forKey: "homePeakW-\(energyDay)")
         )
-        todayCurves = Self.loadDayCurves(energyDay, from: defaults) ?? DayCurves(day: energyDay)
+        todayCurves = Self.legacyDayCurves(energyDay, from: defaults) ?? DayCurves(day: energyDay)
         energyTodayWh = accumulator.solarWh
         todayCurve = accumulator.curve
         peakTodayW = accumulator.peakW
@@ -366,6 +388,8 @@ final class Monitor: ObservableObject {
         homePeakTodayW = accumulator.homePeakW
         storedTodayWh = accumulator.storedWh
         gridTodayWh = accumulator.gridWh
+        // Clés héritées lues AVANT toute purge UserDefaults (15/90 jours).
+        importLegacyEnergy(EnergyStore.LegacySnapshot(defaults: defaults))
         pruneAuxKeys()
 
         watchdog = OutageWatchdog(startedAt: now())
@@ -1009,6 +1033,7 @@ final class Monitor: ObservableObject {
         } else {
             reloadDailyEnergy()
         }
+        energyRevision += 1
     }
 
     /// All stored days (≤ 90, pruned), oldest first.
@@ -1125,8 +1150,8 @@ final class Monitor: ObservableObject {
 
     // MARK: - Courbes du jour
 
-    private static func loadDayCurves(_ day: String,
-                                      from defaults: UserDefaults) -> DayCurves? {
+    private static func legacyDayCurves(_ day: String,
+                                        from defaults: UserDefaults) -> DayCurves? {
         guard let data = defaults.data(forKey: "dayCurves-\(day)") else { return nil }
         return try? JSONDecoder().decode(DayCurves.self, from: data)
     }
@@ -1137,10 +1162,10 @@ final class Monitor: ObservableObject {
     }
 
     /// Courbes d'un jour (`yyyy-MM-dd`) : celles de l'app (en cours pour
-    /// aujourd'hui, persistées sinon), fusionnées avec celles du collecteur
+    /// aujourd'hui, EnergyStore sinon), fusionnées avec celles du collecteur
     /// 24/7 quand il en a — nil si personne n'a rien enregistré ce jour-là.
-    func dayCurves(for day: String) -> DayCurves? {
-        let local = day == todayCurves.day ? todayCurves : storedCurves(day)
+    func loadDayCurves(for day: String) async -> DayCurves? {
+        let local = day == todayCurves.day ? todayCurves : await energyStore.curves(for: day)
         switch (local, serverCurves[day]) {
         case let (local?, remote?): return local.merging(remote)
         case let (local?, nil): return local
@@ -1149,32 +1174,60 @@ final class Monitor: ObservableObject {
         }
     }
 
-    /// Jours disposant de courbes (app ou collecteur), du plus ancien au plus récent.
-    var dayCurvesDays: [String] {
-        Array(storedCurveDays.union(serverCurveDays).union([todayCurves.day])).sorted()
+    /// Jours disposant de courbes (app ou collecteur), du plus ancien au plus
+    /// récent — l'index de l'EnergyStore remplace le parcours de toutes les
+    /// clés UserDefaults.
+    func loadCurveDays() async -> [String] {
+        let stored = await energyStore.curveDays()
+        return Array(Set(stored).union(serverCurveDays).union([todayCurves.day])).sorted()
     }
 
-    /// Jours dont les courbes sont enregistrées, et courbes des jours passés
-    /// déjà décodées (un jour passé ne change plus) : l'Historique est
-    /// redessiné à chaque relevé, il ne doit pas relire UserDefaults (ni
-    /// parcourir toutes ses clés) à chaque fois.
-    private lazy var storedCurveDays: Set<String> = Set(
-        defaults.dictionaryRepresentation().keys
-            .filter { $0.hasPrefix("dayCurves-") }
-            .map { String($0.dropFirst("dayCurves-".count)) })
-    private var pastCurvesCache: [String: DayCurves?] = [:]
-
-    private func storedCurves(_ day: String) -> DayCurves? {
-        if let cached = pastCurvesCache[day] { return cached }
-        let curves = storedCurveDays.contains(day) ? Self.loadDayCurves(day, from: defaults) : nil
-        pastCurvesCache[day] = .some(curves)
-        return curves
-    }
-
+    /// Courbes du jour sauvegardées : clé UserDefaults (inchangée, pour un
+    /// retour à une version antérieure) et EnergyStore, avec les Wh du jour
+    /// quand l'accumulateur parle du même jour (à la bascule de minuit, ce
+    /// sont encore ceux de la veille : son total final).
     private func persistTodayCurves() {
         Self.saveDayCurves(todayCurves, to: defaults)
-        storedCurveDays.insert(todayCurves.day)
-        pastCurvesCache[todayCurves.day] = nil
+        let curves = todayCurves
+        let solarWh: Double? = accumulator.day == curves.day ? accumulator.solarWh : nil
+        enqueueEnergyStore { await $0.record(day: curves.day, curves: curves, solarWh: solarWh) }
+    }
+
+    /// Import non destructif des clés UserDefaults dans l'EnergyStore. Fait
+    /// à chaque lancement (idempotent, fusion seule, aucune clé supprimée) :
+    /// les jours écrits par une version antérieure pendant un retour en
+    /// arrière rejoignent ainsi le magasin. `energyStoreVersion` marque le
+    /// premier import complet.
+    private func importLegacyEnergy(_ legacy: EnergyStore.LegacySnapshot) {
+        let defaults = self.defaults
+        let now = self.now()
+        enqueueEnergyStore { [weak self] store in
+            let report = await store.importLegacy(legacy)
+            if report.succeeded, defaults.integer(forKey: "energyStoreVersion") < EnergyStore.schemaVersion {
+                defaults.set(EnergyStore.schemaVersion, forKey: "energyStoreVersion")
+            }
+            await store.prune(now: now)
+            self?.energyRevision += 1
+        }
+    }
+
+    /// Enchaîne un travail sur l'EnergyStore après les précédents : l'import
+    /// passe avant la première sauvegarde, les sauvegardes dans l'ordre.
+    private func enqueueEnergyStore(_ work: @escaping @MainActor (EnergyStore) async -> Void) {
+        let previous = energyStoreWork
+        let store = energyStore
+        energyStoreWork = Task { @MainActor in
+            await previous?.value
+            await work(store)
+        }
+    }
+
+    /// Attend la fin des travaux EnergyStore en cours (tests).
+    func energyStoreSettled() async {
+        while let work = energyStoreWork {
+            await work.value
+            if work == energyStoreWork { return }
+        }
     }
 
     /// Charge les courbes d'un jour depuis le collecteur (s'il est configuré).
@@ -1199,14 +1252,17 @@ final class Monitor: ObservableObject {
         }
     }
 
-    /// Totaux par jour pour `days` : ceux de l'app (jour en cours et courbes
-    /// conservées) fusionnés avec ceux du collecteur déjà chargés.
-    func dayTotals(for days: [String]) -> [String: DayTotals] {
+    /// Totaux par jour pour `days` : ceux de l'app (jour en cours et
+    /// EnergyStore) fusionnés avec ceux du collecteur déjà chargés.
+    func loadDayTotals(for days: [String]) async -> [String: DayTotals] {
+        let today = todayCurves.day
+        var local = await energyStore.totals(for: days.filter { $0 != today })
+        if days.contains(todayCurves.day) {
+            local[todayCurves.day] = DayTotals(curves: todayCurves)
+        }
         var result: [String: DayTotals] = [:]
         for day in days {
-            let local = (day == todayCurves.day ? todayCurves : storedCurves(day))
-                .map(DayTotals.init(curves:))
-            switch (local, serverTotals[day]) {
+            switch (local[day], serverTotals[day]) {
             case let (local?, remote?): result[day] = local.merging(remote)
             case let (local?, nil): result[day] = local
             case let (nil, remote?): result[day] = remote
@@ -1247,10 +1303,6 @@ final class Monitor: ObservableObject {
             let day = String(key.split(separator: "-", maxSplits: 1)[1])
             if !keep.contains(day), day != energyDay {
                 defaults.removeObject(forKey: key)
-                if key.hasPrefix("dayCurves-") {
-                    storedCurveDays.remove(day)
-                    pastCurvesCache[day] = nil
-                }
             }
         }
     }

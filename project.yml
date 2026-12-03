@@ -91,6 +91,7 @@ targets:
       - path: Sources/SunRoad/OverpassService.swift
       - path: Sources/Monitor.swift
       - path: Sources/MonitorDependencies.swift
+      - path: Sources/EnergyStore.swift
       - path: Sources/Cloud/CloudService.swift
       - path: Sources/Cloud/KeychainHelper.swift
     dependencies:

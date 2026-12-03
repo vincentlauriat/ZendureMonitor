@@ -110,9 +110,17 @@ final class MonitorBehaviourTests: XCTestCase {
         widgets = FakeWidgets()
         credentials = FakeCredentials()
         let clock = clock!
-        return Monitor(defaults: defaults, transport: transport, now: { clock.now },
-                       notifier: notifier, widgets: widgets, credentials: credentials,
-                       startLoops: false)
+        // Magasin d'énergie jetable, supprimé après les écritures en cours.
+        let storeRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ZendureMonitor-energy-\(UUID().uuidString)", isDirectory: true)
+        let monitor = Monitor(defaults: defaults, transport: transport, now: { clock.now },
+                              notifier: notifier, widgets: widgets, credentials: credentials,
+                              energyStore: EnergyStore(root: storeRoot), startLoops: false)
+        addTeardownBlock { @MainActor in
+            await monitor.energyStoreSettled()
+            try? FileManager.default.removeItem(at: storeRoot)
+        }
+        return monitor
     }
 
     /// Monitor en mode Cloud, session « live » avec les appareils donnés.
