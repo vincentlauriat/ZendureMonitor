@@ -1,0 +1,20 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "NSLocationUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Used once to prefill your installation's location (Sun section, production forecast); you can change it in Settings → Installation. Never transmitted." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Utilisée une seule fois pour préremplir la position de votre installation (section Soleil, prévision de production), modifiable dans Réglages → Installation. Jamais transmise." } }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Used once to prefill your installation's location (Sun section, production forecast); you can change it in Settings → Installation. Never transmitted." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Utilisée une seule fois pour préremplir la position de votre installation (section Soleil, prévision de production), modifiable dans Réglages → Installation. Jamais transmise." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
