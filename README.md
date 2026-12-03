@@ -12,6 +12,8 @@ A tiny macOS menu bar app that shows the **live solar production of a Zendure So
 
 Click the icon for the details: battery state of charge, charge/discharge power, per-pack SOC/temperature, output to home, grid input, per-MPPT PV input, and today's solar energy.
 
+New in 2.6: day curves and totals are kept **on your Mac for two years**, every view uses **one colour per energy source**, VoiceOver describes every chart and *Reduce Motion* is honoured, plus **keyboard shortcuts** (⌘1–⌘3, ⌘R, ⇧⌘E, ⌘←/⌘→) and `zendure-monitor://` links.
+
 New in 2.5.2: battery charts now draw **charging above zero and discharging below**, the solar forecast is **overlaid on the measured production**, and every day chart shares **one time scale with a hover cursor** to read correlations — plus a VoiceOver label for the menu bar item and 121 labels translated into English.
 
 New in 2.5.1: **automatic update checks now really run** — until now they only started after you had clicked *Check for updates…* once in the session. If you are on 2.5.0, check manually one last time.
@@ -302,6 +304,7 @@ The key is read by `UpdaterDelegate.allowedChannels(for:)` on every check, so no
 - [x] v2.5.1 — automatic update checks start at launch (they previously waited for a first manual check)
 - [x] v2.5.2 — battery charts charge-up / discharge-down, forecast overlaid on measured production, day charts on one time scale with a shared hover cursor, cloud connection row, VoiceOver menu bar label, 121 missing translations, history renders without disk reads
 - [ ] Next — **full UX overhaul**, SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
+- [x] v2.6.0 — file-backed history kept 2 years, shared energy palette and SOC thresholds, VoiceOver chart descriptors, Reduce Motion, menu commands and shortcuts, `zendure-monitor://` deep links, widget links
 - [ ] v2.5 — off-peak/peak-hours optimizer (local scheduler via `POST /properties/write`)
 
 ## Acknowledgements
