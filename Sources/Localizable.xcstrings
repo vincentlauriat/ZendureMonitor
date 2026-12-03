@@ -1754,7 +1754,7 @@
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Panels %@" } } }
     },
     "Prise hors-réseau %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off-grid socket %@" } } }
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off-grid outlet %@" } } }
     },
     "Production quotidienne" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Daily production" } } }
@@ -1775,7 +1775,7 @@
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Trend" } } }
     },
     "Vers la maison %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "To the home %@" } } }
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "To home %@" } } }
     },
     "%@ · %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ · %@" } } }

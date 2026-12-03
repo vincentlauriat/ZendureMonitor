@@ -381,8 +381,7 @@ struct DayCurvesView: View {
     private func legend(_ label: LocalizedStringKey, dashed: Bool) -> some View {
         HStack(spacing: 5) {
             Capsule()
-                .stroke(dashed ? EnergyPalette.forecast : solarColor,
-                        style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 3] : []))
+                .stroke(solarColor, style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 3] : []))
                 .frame(width: 18, height: 2)
             Text(label).font(.caption2).foregroundStyle(.secondary)
         }
@@ -594,8 +593,9 @@ private struct ForecastChart: View {
                     y: .value("kW", point.kw),
                     series: .value("Série", point.series)
                 )
-                // Prévision : teinte solaire atténuée ET pointillés.
-                .foregroundStyle(point.series == "forecast" ? EnergyPalette.forecast : color)
+                // Prévision : même teinte pleine (contraste ≥ 3:1), en
+                // pointillés et sur un remplissage plus pâle.
+                .foregroundStyle(color)
                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: point.series == "forecast" ? [3, 3] : []))
             }
             RuleMark(x: .value("Maintenant", now))

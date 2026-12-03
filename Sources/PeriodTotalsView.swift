@@ -14,7 +14,7 @@ struct PeriodTotalsView: View {
     @State private var loaded: (key: String, totals: [String: DayTotals])?
 
     /// Charge et décharge : une seule teinte (batterie) ; le sens se lit au
-    /// signe, la décharge sous zéro et atténuée.
+    /// signe, la décharge sous zéro.
     private let batteryColor = EnergyPalette.battery
     private let homeColor = EnergyPalette.home
     private let gridColor = EnergyPalette.grid
@@ -135,7 +135,7 @@ struct PeriodTotalsView: View {
                     .init(name: "charged", label: String(localized: "Chargé"),
                           color: batteryColor) { $0.chargedWh },
                     .init(name: "discharged", label: String(localized: "Déchargé"),
-                          color: batteryColor.opacity(EnergyPalette.belowZeroOpacity)) { $0.dischargedWh.map { -$0 } },
+                          color: batteryColor) { $0.dischargedWh.map { -$0 } },
                 ])
                 HStack {
                     Text("↑ charge").font(.caption2).foregroundStyle(.secondary)

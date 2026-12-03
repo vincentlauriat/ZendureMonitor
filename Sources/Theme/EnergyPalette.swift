@@ -21,12 +21,6 @@ enum EnergyPalette {
 
     /// Prise hors-réseau : une consommation, comme la maison.
     static let outlet = home
-    /// Production attendue (prévision) : la teinte solaire, atténuée — toujours
-    /// tracée en pointillés.
-    static let forecast = solar.opacity(0.45)
-    /// Opacité des barres sous zéro (décharge) : même teinte que la charge,
-    /// le signe porte le sens, l'opacité ne fait que le doubler.
-    static let belowZeroOpacity = 0.5
 
     /// Couleur d'état du niveau de charge : rouge (faible) et orange (à
     /// surveiller) sont des couleurs d'ÉTAT système, toujours accompagnées du
