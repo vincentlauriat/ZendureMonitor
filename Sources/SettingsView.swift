@@ -333,7 +333,7 @@ private struct ConnectionSettingsPane: View {
 
 /// Section Cloud du panneau Connexion : saisie du Cloud Key (trousseau),
 /// statut de la session MQTT et choix de l'appareil suivi.
-private struct CloudSettingsSection: View {
+struct CloudSettingsSection: View {
     @EnvironmentObject var monitor: Monitor
     @State private var cloudKey = ""
     @State private var loaded = false

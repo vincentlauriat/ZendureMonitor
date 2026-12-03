@@ -7,6 +7,9 @@ struct MainWindowView: View {
     @ObservedObject private var navigation = MainNavigation.shared
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
+    @EnvironmentObject private var monitor: Monitor
+    @AppStorage(Onboarding.dismissedKey) private var onboardingDismissed = false
+    @State private var showOnboarding = false
 
     var body: some View {
         NavigationSplitView {
@@ -32,6 +35,17 @@ struct MainWindowView: View {
             if LaunchContext.shouldHideFirstWindow() {
                 dismissWindow(id: MainNavigation.windowID)
             }
+        }
+        .task {
+            // Une fois par ouverture de la fenêtre : jamais pour une
+            // installation déjà configurée (hôte local ou Cloud Key).
+            showOnboarding = Onboarding.shouldShow(
+                deviceHosts: monitor.deviceHosts,
+                hasCloudKey: !(monitor.loadCloudKey() ?? "").isEmpty,
+                dismissed: onboardingDismissed)
+        }
+        .sheet(isPresented: $showOnboarding) {
+            OnboardingSheet()
         }
         .onOpenURL { url in
             if let link = DeepLink.parse(url) { navigation.handle(link) }
