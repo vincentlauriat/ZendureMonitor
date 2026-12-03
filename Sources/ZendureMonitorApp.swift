@@ -138,13 +138,16 @@ struct MenuBarLabel: View {
         } else if let state = monitor.state {
             let symbol = state.solarInputPower > 0 ? "sun.max.fill" : "sun.min"
             let text = segments(state).joined(separator: "  ")
-            if let color = gridStatusColor(state), let tinted = Self.tintedSymbol(symbol, color: color) {
-                // Icône colorée : vert en autoconsommation, orange quand la
-                // maison tire du réseau. Une image non-template est la seule
-                // façon de garder la couleur dans la barre de menu.
-                HStack(spacing: 4) {
-                    Image(nsImage: tinted)
-                    if !text.isEmpty { Text(text) }
+            if let badge = gridBadge(state) {
+                // Soleil en symbole template (la barre de menu le recolore :
+                // clair, sombre, sélection) + pastille colorée dont la FORME
+                // porte aussi l'état : feuille verte en autoconsommation,
+                // éclair orange quand la maison tire du réseau. Une image
+                // non-template est la seule façon de garder la couleur.
+                HStack(spacing: 1) {
+                    Image(systemName: symbol)
+                    Image(nsImage: badge)
+                    if !text.isEmpty { Text(verbatim: " \(text)") }
                 }
             } else {
                 let image = Image(systemName: symbol)
@@ -178,17 +181,19 @@ struct MenuBarLabel: View {
         return String(localized: "Zendure Monitor : \(parts.joined(separator: ", "))")
     }
 
-    /// Couleur de l'icône selon l'origine de l'électricité de la maison —
-    /// nil sans Smart CT : sans compteur, le soutirage réseau est inconnu et
-    /// l'icône reste monochrome.
-    private func gridStatusColor(_ state: DeviceState) -> NSColor? {
+    /// Pastille d'origine de l'électricité de la maison — nil sans Smart CT :
+    /// sans compteur, le soutirage réseau est inconnu et seul le soleil
+    /// (template) s'affiche.
+    private func gridBadge(_ state: DeviceState) -> NSImage? {
         guard let ct = monitor.ctReport else { return nil }
-        return EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
-            ? .systemOrange : .systemGreen
+        let drawing = EnergyMath.isDrawingFromGrid(ctTotal: ct.totalPower, gridIn: state.gridInputPower)
+        return drawing
+            ? Self.badge("bolt.fill", color: .systemOrange)
+            : Self.badge("leaf.fill", color: .systemGreen)
     }
 
-    private static func tintedSymbol(_ name: String, color: NSColor) -> NSImage? {
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+    private static func badge(_ name: String, color: NSColor) -> NSImage? {
+        let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(config) else { return nil }
