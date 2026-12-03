@@ -1,0 +1,12 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "État solaire dans ${applicationName}" : {
+      "localizations" : { "en" : { "stringSet" : { "state" : "translated", "values" : [ "Solar status in ${applicationName}", "Solar production in ${applicationName}", "What are my panels producing in ${applicationName}" ] } } }
+    },
+    "Ouvrir ${section} dans ${applicationName}" : {
+      "localizations" : { "en" : { "stringSet" : { "state" : "translated", "values" : [ "Open ${section} in ${applicationName}", "Show ${section} in ${applicationName}", "Open ${applicationName}" ] } } }
+    }
+  },
+  "version" : "1.0"
+}
