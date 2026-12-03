@@ -1,22 +1,26 @@
+import Combine
 import SwiftUI
 import ZendureCore
 
-/// Fenêtre « SunRoad » : la maison, les panneaux et la course du soleil en
-/// vraie 3D (Phase A du plan v2.0). Reprend la localisation et les champs de
-/// panneaux configurés dans la fenêtre Soleil.
+/// Section « Soleil » : la maison, les panneaux et la course du soleil en
+/// vraie 3D (SunRoad), pleine page ; les cartes (prévision, soleil, champs de
+/// panneaux) vivent dans l'inspecteur système. Reprend la localisation et les
+/// champs de panneaux configurés dans les Réglages.
 struct SunRoadView: View {
     @EnvironmentObject private var monitor: Monitor
     @Environment(\.openSettings) private var openSettings
     @AppStorage("sunLatitude") private var latitude: Double = 0
     @AppStorage("sunLongitude") private var longitude: Double = 0
     @AppStorage(PanelArrayStore.key) private var arraysJSON: String = ""
+    @AppStorage("sunPeakWatts") private var legacyPeakWatts: Double = 0
     /// Météo locale (Open-Meteo) : les nuages voilent la scène.
     @StateObject private var weather = WeatherService()
     /// Timeline ±48 h : 0 = maintenant (la scène suit alors l'horloge).
     @State private var scrubHours: Double = 0
-    /// Mode « mur » : l'interface s'efface, seule la scène reste.
+    /// Mode « mur » : les puces s'effacent, seule la scène reste.
     @State private var hudHidden = false
-    /// Panneau latéral (cartes héritées de la fenêtre Soleil), masquable.
+    /// Inspecteur (cartes héritées de la fenêtre Soleil), masquable ; la clé
+    /// garde son nom d'avant l'inspecteur pour conserver le choix.
     @AppStorage("sunroadShowSidebar") private var showSidebar = true
     /// Centre exact désigné par clic sur un bâtiment — prioritaire sur la
     /// position des réglages quand défini (Phase E).
@@ -42,7 +46,7 @@ struct SunRoadView: View {
     @State private var district: SunRoadNeighborhood = .empty
     @State private var neighborhood: NeighborhoodState = .idle
 
-    /// Couches visibles de la scène (checkboxes du HUD, persistées).
+    /// Couches visibles de la scène (menu Calques, persistées).
     @AppStorage("sunroadShowBuildings") private var showBuildings = true
     @AppStorage("sunroadShowRoads") private var showRoads = true
     @AppStorage("sunroadShowArc") private var showArc = true
@@ -77,55 +81,7 @@ struct SunRoadView: View {
     var body: some View {
         Group {
             if configured {
-                HStack(spacing: 0) {
-                    ZStack(alignment: .topLeading) {
-                        SunRoadSceneView(latitude: effLat, longitude: effLon,
-                                        date: sceneDate, arrays: arrays, neighborhood: district,
-                                        visibility: visibility,
-                                        flows: SunRoadFlows(state: monitor.state),
-                                        todayCurve: monitor.todayCurve,
-                                        curvePeak: max(monitor.peakTodayW, 1),
-                                        homeCurve: monitor.todayHomeCurve,
-                                        homePeak: monitor.homePeakTodayW,
-                                        homeWatts: homeWatts,
-                                        showRibbon: Calendar.current.isDate(sceneDate, inSameDayAs: now),
-                                        cloudCover: (weather.weather?.cloudCover ?? 0) / 100,
-                                        pickingHouse: pickingHouse,
-                                        onPickBuilding: { defineHouse($0) })
-                            .ignoresSafeArea()
-                        if hudHidden {
-                            // Bandeau masqué : un seul bouton discret pour revenir.
-                            Button {
-                                hudHidden = false
-                            } label: {
-                                Image(systemName: "eye")
-                                    .padding(8)
-                                    .background(.ultraThinMaterial, in: Circle())
-                            }
-                            .buttonStyle(.borderless)
-                            .opacity(0.4)
-                            .padding(16)
-                            .help("Réafficher le bandeau d'informations")
-                .accessibilityLabel(Text("Réafficher le bandeau d'informations"))
-                        } else {
-                            hud
-                        }
-                    }
-                    .overlay(alignment: .bottom) {
-                        timelineBar
-                    }
-                    // Panneau latéral hérité de la fenêtre Soleil — l'œil ne
-                    // masque que le bandeau sur la 3D, pas les cartes.
-                    if showSidebar {
-                        Divider()
-                        SunRoadSidebar(weather: weather, latitude: effLat,
-                                       longitude: effLon, date: sceneDate)
-                    }
-                }
-                .task(id: "\(effLat),\(effLon)") {
-                    weather.refresh(latitude: effLat, longitude: effLon)
-                    await loadNeighborhood(force: false)
-                }
+                scene
             } else {
                 notConfigured
             }
@@ -134,152 +90,258 @@ struct SunRoadView: View {
         .onReceive(clock) { now = $0 }
     }
 
-    // MARK: - HUD
-
-    private var hud: some View {
-        let sun = SunCalc.compute(at: sceneDate, latitude: effLat, longitude: effLon)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Text(sceneDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
-                    .font(.headline)
-                Spacer(minLength: 20)
-                Menu {
-                    Button(pickingHouse ? "Annuler la désignation" : "Définir ma maison (clic sur un bâtiment)") {
-                        pickingHouse.toggle()
-                    }
-                    if houseDefined {
-                        Button("Revenir à la position des réglages") {
-                            houseLat = 0
-                            houseLon = 0
-                        }
-                    }
-                } label: {
-                    Image(systemName: houseDefined ? "house.fill" : "house")
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help(houseDefined ? "Centre : la maison désignée dans la scène" : "Définir ma maison — le centre exact de la scène")
-                .accessibilityLabel(houseDefined ? Text("Centre : la maison désignée dans la scène")
-                                                 : Text("Définir ma maison — le centre exact de la scène"))
-                Button {
-                    showSidebar.toggle()
-                } label: {
-                    Image(systemName: showSidebar ? "sidebar.right" : "sidebar.left")
-                }
-                .buttonStyle(.borderless)
-                .help(showSidebar ? "Masquer le panneau latéral" : "Afficher le panneau latéral")
-                .accessibilityLabel(showSidebar ? Text("Masquer le panneau latéral") : Text("Afficher le panneau latéral"))
-                Button {
-                    hudHidden = true
-                } label: {
-                    Image(systemName: "eye.slash")
-                }
-                .buttonStyle(.borderless)
-                .help("Masquer le bandeau d'informations sur la scène")
-                .accessibilityLabel(Text("Masquer le bandeau d'informations sur la scène"))
+    /// La scène pleine page (elle passe sous la barre d'outils), les puces
+    /// et la timeline en verre par-dessus, les cartes dans l'inspecteur.
+    /// Le verre reste dans la couche des commandes : la scène n'en a pas.
+    private var scene: some View {
+        ZStack(alignment: .topLeading) {
+            SunRoadSceneView(latitude: effLat, longitude: effLon,
+                             date: sceneDate, arrays: arrays, neighborhood: district,
+                             visibility: visibility,
+                             flows: SunRoadFlows(state: monitor.state),
+                             todayCurve: monitor.todayCurve,
+                             curvePeak: max(monitor.peakTodayW, 1),
+                             homeCurve: monitor.todayHomeCurve,
+                             homePeak: monitor.homePeakTodayW,
+                             homeWatts: homeWatts,
+                             showRibbon: Calendar.current.isDate(sceneDate, inSameDayAs: now),
+                             cloudCover: (weather.weather?.cloudCover ?? 0) / 100,
+                             pickingHouse: pickingHouse,
+                             onPickBuilding: { defineHouse($0) })
+                .ignoresSafeArea()
+            // Mode « mur » : les puces s'effacent (la timeline reste) ; le
+            // bouton de la barre d'outils les rappelle.
+            if !hudHidden {
+                hud
             }
-            if pickingHouse {
-                Label("Cliquez sur votre maison dans la scène — son emprise devient le centre exact.",
-                      systemImage: "scope")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.orange)
-            }
-            HStack(spacing: 14) {
-                Label(String(format: "%.1f°", sun.elevation), systemImage: "arrow.up.to.line")
-                    .help("Élévation du soleil")
-                Label(String(format: "%.0f°", sun.azimuth), systemImage: "safari")
-                    .help("Azimut (0° = nord)")
-                if let sunrise = sun.sunrise, let sunset = sun.sunset {
-                    Label {
-                        Text("\(sunrise, format: .dateTime.hour().minute()) – \(sunset, format: .dateTime.hour().minute())")
-                    } icon: {
-                        Image(systemName: "sunrise")
-                    }
-                    .help("Lever et coucher")
-                }
-            }
-            .font(.callout.monospacedDigit())
-            energyRow
-            neighborhoodRow
-            visibilityRow
-            Text("Glisser pour orbiter · molette pour zoomer")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
         }
-        .padding(12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .padding(16)
+        .overlay(alignment: .bottom) {
+            timelineBar
+        }
+        .toolbar { sceneToolbar }
+        .inspector(isPresented: $showSidebar) {
+            SunRoadSidebar(weather: weather, latitude: effLat,
+                           longitude: effLon, date: sceneDate)
+                .inspectorColumnWidth(min: 280, ideal: 332, max: 440)
+        }
+        .task(id: "\(effLat),\(effLon)") {
+            weather.refresh(latitude: effLat, longitude: effLon)
+            await loadNeighborhood(force: false)
+        }
+        // Ici et non dans l'inspecteur : la scène doit montrer les panneaux
+        // même quand l'inspecteur est fermé.
+        .onAppear { materializeLegacyArray() }
     }
 
-    /// État du quartier OSM + rechargement forcé (les bâtiments ne bougent
-    /// pas : le cache disque suffit en temps normal).
-    private var neighborhoodRow: some View {
-        HStack(spacing: 8) {
-            switch neighborhood {
-            case .idle:
-                EmptyView()
-            case .loading:
-                ProgressView().controlSize(.mini)
-                Text("Chargement du quartier (OpenStreetMap)…")
-            case .loaded(let buildings, let roads):
-                Image(systemName: "building.2")
-                Text("\(buildings) bâtiment(s) · \(roads) route(s)")
-            case .failed(let message):
-                Image(systemName: "wifi.exclamationmark")
-                    .foregroundStyle(.orange)
-                Text("Quartier indisponible : \(message)")
-                    .lineLimit(1)
-            }
+    /// L'ancien réglage « puissance crête » seul devient un champ plein sud
+    /// 30° tant qu'aucun champ n'a été décrit (comme dans l'ancienne fenêtre).
+    private func materializeLegacyArray() {
+        guard PanelArrayStore.decode(arraysJSON).isEmpty, legacyPeakWatts > 0 else { return }
+        arraysJSON = PanelArrayStore.encode([PanelArray(peakWatts: legacyPeakWatts,
+                                                        azimuth: 180, tilt: 30)])
+    }
+
+    // MARK: - Barre d'outils
+
+    @ToolbarContentBuilder
+    private var sceneToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            layersMenu
+            houseMenu
             Button {
-                Task { await loadNeighborhood(force: true) }
+                hudHidden.toggle()
             } label: {
-                Image(systemName: "arrow.clockwise")
+                if hudHidden {
+                    Label("Réafficher le bandeau d'informations", systemImage: "eye")
+                } else {
+                    Label("Masquer le bandeau d'informations sur la scène", systemImage: "eye.slash")
+                }
             }
-            .buttonStyle(.borderless)
-            .help("Recharger le quartier depuis OpenStreetMap")
-            .accessibilityLabel(Text("Recharger le quartier depuis OpenStreetMap"))
-            .disabled(neighborhood == .loading)
+            .help(hudHidden ? Text("Réafficher le bandeau d'informations")
+                            : Text("Masquer le bandeau d'informations sur la scène"))
+            Button {
+                showSidebar.toggle()
+            } label: {
+                if showSidebar {
+                    Label("Masquer le panneau latéral", systemImage: "sidebar.trailing")
+                } else {
+                    Label("Afficher le panneau latéral", systemImage: "sidebar.trailing")
+                }
+            }
+            .help(showSidebar ? Text("Masquer le panneau latéral") : Text("Afficher le panneau latéral"))
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
     }
 
-    /// Les couches affichables de la scène, à cocher/décocher.
-    private var visibilityRow: some View {
-        HStack(spacing: 10) {
+    /// Les couches affichables de la scène (coches) et le rechargement du
+    /// quartier OSM (les bâtiments ne bougent pas : le cache disque suffit
+    /// en temps normal).
+    private var layersMenu: some View {
+        Menu {
             Toggle("Bâtiments", isOn: $showBuildings)
             Toggle("Routes", isOn: $showRoads)
             Toggle("Arc du soleil", isOn: $showArc)
             Toggle("Panneaux", isOn: $showPanels)
             Toggle("Boussole", isOn: $showCompass)
             Toggle("Énergie", isOn: $showEnergy)
+            Divider()
+            Button("Recharger le quartier depuis OpenStreetMap") {
+                Task { await loadNeighborhood(force: true) }
+            }
+            .disabled(neighborhood == .loading)
+        } label: {
+            Label("Calques", systemImage: "square.3.layers.3d")
         }
-        .toggleStyle(.checkbox)
-        .controlSize(.small)
-        .font(.caption)
+        .help(Text("Calques affichés dans la scène"))
+    }
+
+    /// Désigner la maison (clic sur un bâtiment), annuler, ou revenir à la
+    /// position des réglages.
+    private var houseMenu: some View {
+        Menu {
+            if pickingHouse {
+                Button("Annuler la désignation") { pickingHouse = false }
+            } else {
+                Button("Définir ma maison (clic sur un bâtiment)") { pickingHouse = true }
+            }
+            if houseDefined {
+                Button("Revenir à la position des réglages") {
+                    houseLat = 0
+                    houseLon = 0
+                }
+            }
+        } label: {
+            if houseDefined {
+                Label("Centre : la maison désignée dans la scène", systemImage: "house.fill")
+            } else {
+                Label("Définir ma maison — le centre exact de la scène", systemImage: "house")
+            }
+        }
+        .help(houseDefined ? Text("Centre : la maison désignée dans la scène")
+                           : Text("Définir ma maison — le centre exact de la scène"))
+    }
+
+    // MARK: - Puces en verre sur la scène
+
+    /// Verre système des commandes flottantes. `.regular` plutôt que `.clear` :
+    /// la scène (ciel, soleil) est claire et changeante, le texte doit rester
+    /// lisible sans voile ajouté.
+    private var hudGlass: Glass { .regular }
+
+    private var hud: some View {
+        let sun = SunCalc.compute(at: sceneDate, latitude: effLat, longitude: effLon)
+        return GlassEffectContainer(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                chip {
+                    Text(sceneDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
+                        .font(.headline)
+                }
+                if pickingHouse {
+                    chip {
+                        Label("Cliquez sur votre maison dans la scène — son emprise devient le centre exact.",
+                              systemImage: "scope")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.orange)
+                    }
+                }
+                chip {
+                    HStack(spacing: 14) {
+                        Label(String(format: "%.1f°", sun.elevation), systemImage: "arrow.up.to.line")
+                            .help("Élévation du soleil")
+                        Label(String(format: "%.0f°", sun.azimuth), systemImage: "safari")
+                            .help("Azimut (0° = nord)")
+                        if let sunrise = sun.sunrise, let sunset = sun.sunset {
+                            Label {
+                                Text("\(sunrise, format: .dateTime.hour().minute()) – \(sunset, format: .dateTime.hour().minute())")
+                            } icon: {
+                                Image(systemName: "sunrise")
+                            }
+                            .help("Lever et coucher")
+                        }
+                    }
+                    .font(.callout.monospacedDigit())
+                }
+                energyChip
+                neighborhoodChip
+                chip {
+                    Text("Glisser pour orbiter · molette pour zoomer")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(16)
+    }
+
+    private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .glassEffect(hudGlass, in: .capsule)
+    }
+
+    /// État du quartier OSM. Chargé : le décompte ; en échec : le message et
+    /// un bouton pour réessayer (le rechargement forcé est aussi dans Calques).
+    @ViewBuilder
+    private var neighborhoodChip: some View {
+        switch neighborhood {
+        case .idle:
+            EmptyView()
+        case .loading:
+            chip {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.mini)
+                    Text("Chargement du quartier (OpenStreetMap)…")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        case .loaded(let buildings, let roads):
+            chip {
+                Label("\(buildings) bâtiment(s) · \(roads) route(s)", systemImage: "building.2")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        case .failed(let message):
+            chip {
+                HStack(spacing: 8) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    Text("Quartier indisponible : \(message)")
+                        .lineLimit(1)
+                    Button("Réessayer") {
+                        Task { await loadNeighborhood(force: true) }
+                    }
+                    .controlSize(.small)
+                    .help(Text("Recharger le quartier depuis OpenStreetMap"))
+                }
+                .font(.caption)
+            }
+        }
     }
 
     /// Les watts en direct qui animent les billes — et la météo qui voile la
     /// scène. Absent tant que le SolarFlow n'a pas répondu.
     @ViewBuilder
-    private var energyRow: some View {
+    private var energyChip: some View {
         if let state = monitor.state {
-            HStack(spacing: 14) {
-                Label(Format.watts(state.solarInputPower), systemImage: "sun.max.fill")
-                    .help("Production solaire en direct")
-                Label(Format.watts(state.outputHomePower), systemImage: "house")
-                    .help("Vers la maison")
-                if let soc = state.electricLevel {
-                    Label("\(Int(soc)) %", systemImage: "battery.100percent")
-                        .help("Batterie")
+            chip {
+                HStack(spacing: 14) {
+                    Label(Format.watts(state.solarInputPower), systemImage: "sun.max.fill")
+                        .help("Production solaire en direct")
+                    Label(Format.watts(state.outputHomePower), systemImage: "house")
+                        .help("Vers la maison")
+                    if let soc = state.electricLevel {
+                        Label("\(Int(soc)) %", systemImage: "battery.100percent")
+                            .help("Batterie")
+                    }
+                    if let w = weather.weather {
+                        Label("\(Int(w.cloudCover)) %", systemImage: "cloud")
+                            .help("Couverture nuageuse (voile la lumière de la scène)")
+                    }
                 }
-                if let w = weather.weather {
-                    Label("\(Int(w.cloudCover)) %", systemImage: "cloud")
-                        .help("Couverture nuageuse (voile la lumière de la scène)")
-                }
+                .font(.caption.monospacedDigit())
             }
-            .font(.caption.monospacedDigit())
         }
     }
 
@@ -289,11 +351,14 @@ struct SunRoadView: View {
             HStack(spacing: 10) {
                 Image(systemName: "clock")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(sceneDate, format: .dateTime.weekday(.abbreviated).day().hour().minute())
                     .font(.caption.monospacedDigit().weight(scrubHours == 0 ? .regular : .semibold))
                 if scrubHours != 0 {
                     Button("Maintenant") { scrubHours = 0 }
                         .controlSize(.small)
+                        .keyboardShortcut("0", modifiers: [.command, .option])
+                        .help(Text("Revenir à l'heure actuelle"))
                 }
             }
             Slider(value: $scrubHours, in: -48...48, step: 0.25) {
@@ -304,10 +369,12 @@ struct SunRoadView: View {
                 Text("+48 h").font(.caption2).foregroundStyle(.secondary)
             }
             .frame(maxWidth: 520)
+            .accessibilityLabel(Text("Moment affiché dans la scène"))
+            .accessibilityValue(Text(sceneDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute()))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .glassEffect(hudGlass, in: .rect(cornerRadius: 16))
         .padding(.bottom, 14)
     }
 
