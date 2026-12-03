@@ -1,38 +1,142 @@
 import SwiftUI
 import ZendureCore
 
-/// Fenêtre de réglages en onglets (style Réglages Système) :
-/// Appareil / Affichage / Soleil / Notifications / Contrôle / Réseau / Général.
-/// L'onglet Appareil ne porte que la source de données ; les équipements
-/// annexes (Smart CT, hôte de secours, collecteur) vivent dans Réseau.
+/// Panneaux des Réglages (⌘,).
+enum SettingsPane: String {
+    case general, menuBar, connection, installation, notifications, advanced
+}
+
+/// Fenêtre Réglages, six panneaux : Général, Barre des menus, Connexion,
+/// Installation, Notifications, Avancé. Le pilotage de la batterie n'est plus
+/// ici : écran Appareils → « Ajuster les limites… ». Le titre de la fenêtre
+/// suit le panneau choisi, qui est restauré à la réouverture.
 struct SettingsView: View {
     @EnvironmentObject var monitor: Monitor
+    @AppStorage("settingsPane") private var pane: SettingsPane = .general
 
     var body: some View {
-        TabView {
-            DeviceSettingsTab()
-                .tabItem { Label("Appareil", systemImage: "antenna.radiowaves.left.and.right") }
-            DisplaySettingsTab()
-                .tabItem { Label("Affichage", systemImage: "menubar.rectangle") }
-            SunSettingsTab()
-                .tabItem { Label("Soleil", systemImage: "sun.horizon") }
-            NotificationSettingsTab()
-                .tabItem { Label("Notifications", systemImage: "bell.badge") }
-            ControlSettingsTab()
-                .tabItem { Label("Contrôle", systemImage: "slider.horizontal.3") }
-            NetworkSettingsTab()
-                .tabItem { Label("Réseau", systemImage: "network") }
-            GeneralSettingsTab()
+        TabView(selection: $pane) {
+            GeneralSettingsPane()
                 .tabItem { Label("Général", systemImage: "gearshape") }
+                .tag(SettingsPane.general)
+            MenuBarSettingsPane()
+                .tabItem { Label("Barre des menus", systemImage: "menubar.rectangle") }
+                .tag(SettingsPane.menuBar)
+            ConnectionSettingsPane()
+                .tabItem { Label("Connexion", systemImage: "antenna.radiowaves.left.and.right") }
+                .tag(SettingsPane.connection)
+            InstallationSettingsPane()
+                .tabItem { Label("Installation", systemImage: "house") }
+                .tag(SettingsPane.installation)
+            NotificationSettingsPane()
+                .tabItem { Label("Notifications", systemImage: "bell.badge") }
+                .tag(SettingsPane.notifications)
+            AdvancedSettingsPane()
+                .tabItem { Label("Avancé", systemImage: "gearshape.2") }
+                .tag(SettingsPane.advanced)
         }
-        .frame(width: 500)
+        .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-// MARK: - Appareil
+// MARK: - Général
 
-private struct DeviceSettingsTab: View {
+private struct GeneralSettingsPane: View {
+    @EnvironmentObject var monitor: Monitor
+    @State private var launchAtLogin = LoginItem.isEnabled
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            Section("Général") {
+                Toggle("Lancer au démarrage de la session", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, enabled in
+                        loginError = LoginItem.set(enabled: enabled)
+                        if loginError != nil { launchAtLogin = LoginItem.isEnabled }
+                    }
+                if let loginError {
+                    Label(loginError, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+                Text("Les mesures ne sont relevées que pendant que l'app est ouverte : la quitter arrête la collecte des données (sauf avec un collecteur 24/7).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section("Économies") {
+                TextField("Prix du kWh (€)", value: $monitor.kwhPrice, format: .number.precision(.fractionLength(0...4)))
+                TextField("Facteur CO₂ (g/kWh)", value: $monitor.co2Factor, format: .number)
+                Text("Servent aux estimations « € économisés » et « CO₂ évité » du tableau de bord.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            PermissionsSection()
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Barre des menus
+
+/// Clés UserDefaults lues par la barre des menus et son panneau.
+enum MenuBarSettingsKey {
+    static let showExtra = "showMenuBarExtra"
+    static let panelSolar = "panelShowSolar"
+    static let panelBattery = "panelShowBattery"
+    static let panelHome = "panelShowHome"
+    static let panelGrid = "panelShowGrid"
+    static let panelFlow = "panelShowFlow"
+}
+
+private struct MenuBarSettingsPane: View {
+    @EnvironmentObject var monitor: Monitor
+    @AppStorage(MenuBarSettingsKey.showExtra) private var showExtra = true
+    @AppStorage(MenuBarSettingsKey.panelSolar) private var panelSolar = true
+    @AppStorage(MenuBarSettingsKey.panelBattery) private var panelBattery = true
+    @AppStorage(MenuBarSettingsKey.panelHome) private var panelHome = true
+    @AppStorage(MenuBarSettingsKey.panelGrid) private var panelGrid = true
+    @AppStorage(MenuBarSettingsKey.panelFlow) private var panelFlow = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Afficher dans la barre des menus", isOn: $showExtra)
+                Text("Masquée, l'app reste accessible par le Dock et sa fenêtre principale.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section("Libellé dans la barre des menus") {
+                Toggle("Production solaire (W)", isOn: $monitor.showSolarInBar)
+                Toggle("Niveau de batterie (%)", isOn: $monitor.showBatteryInBar)
+                Toggle("Consommation maison (W)", isOn: $monitor.showHomeInBar)
+                Text("Tout décocher n'affiche que l'icône ☀️.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!showExtra)
+            Section("Lignes du panneau") {
+                Toggle("Production solaire", isOn: $panelSolar)
+                Toggle("Batterie", isOn: $panelBattery)
+                Toggle("Maison", isOn: $panelHome)
+                Toggle("Réseau", isOn: $panelGrid)
+                Toggle("Flux", isOn: $panelFlow)
+                Text("Lignes affichées dans le panneau qui s'ouvre depuis la barre des menus.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .disabled(!showExtra)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Connexion
+
+private struct ConnectionSettingsPane: View {
     @EnvironmentObject var monitor: Monitor
     @StateObject private var discovery = DeviceDiscovery()
     /// Résultat du dernier test, par hôte.
@@ -128,7 +232,7 @@ private struct DeviceSettingsTab: View {
                     .foregroundStyle(.secondary)
                 }
 
-                Text("Tous les appareils sont interrogés à chaque rafraîchissement : l'app affiche le total de l'installation et le détail par appareil. L'hôte de secours (onglet Réseau) s'applique au premier.")
+                Text("Tous les appareils sont interrogés à chaque rafraîchissement : l'app affiche le total de l'installation et le détail par appareil. L'hôte de secours (plus bas) s'applique au premier.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -137,6 +241,31 @@ private struct DeviceSettingsTab: View {
                 // Toujours au moins une ligne à remplir (première installation).
                 if monitor.deviceHosts.isEmpty { monitor.deviceHosts = [""] }
             }
+            }
+            Section("Accès distant (optionnel)") {
+                if monitor.connectionMode == .local {
+                    TextField("Hôte de secours", text: $monitor.fallbackHost, prompt: Text("ex. 100.x.y.z (IP Tailscale)"))
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                    Text("Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé). ⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Hôte de secours : uniquement en mode API locale (le mode Cloud est déjà accessible partout).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Section("Collecteur 24/7 (optionnel)") {
+                TextField("Serveur d'historique", text: $monitor.historyServer, prompt: Text(verbatim: "raspberrypi.local:8897"))
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                Text("Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section("Rafraîchissement") {
                 Slider(value: $monitor.pollInterval, in: 2...60, step: 1) {
@@ -200,81 +329,9 @@ private struct DeviceSettingsTab: View {
     }
 }
 
-// MARK: - Smart CT
-
-/// Section Smart CT de l'onglet Appareil : le compteur en tableau (mesure du
-/// soutirage réseau de la maison) est interrogé en local quel que soit le
-/// mode — le cloud Zendure ne relaie pas ses mesures.
-private struct SmartCTSection: View {
-    @EnvironmentObject var monitor: Monitor
-    @StateObject private var discovery = DeviceDiscovery()
-    @State private var testing = false
-    @State private var testResult: String?
-    @State private var testOK = false
-
-    var body: some View {
-        Section("Compteur Smart CT (optionnel)") {
-            TextField("Hôte du Smart CT", text: $monitor.ctHost,
-                      prompt: Text(verbatim: "Zendure-smartMeter3CT-….local"))
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-
-            HStack {
-                Button(discovery.isSearching ? "Recherche…" : "Détecter sur le réseau") {
-                    discovery.start()
-                }
-                .disabled(discovery.isSearching)
-                Button(testing ? "Test…" : "Tester") { runTest() }
-                    .disabled(testing || monitor.ctHost.isEmpty)
-            }
-
-            ForEach(discovery.devices.filter { $0.name.lowercased().contains("smartmeter") || $0.name.lowercased().contains("3ct") }) { device in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(device.name).font(.callout)
-                        Text(device.host).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("Utiliser") { monitor.ctHost = device.host }
-                }
-            }
-
-            if let testResult {
-                Label(testResult, systemImage: testOK ? "checkmark.circle" : "xmark.circle")
-                    .foregroundStyle(testOK ? .green : .red)
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Text("Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local uniquement (le cloud ne relaie pas ses mesures).")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func runTest() {
-        testing = true
-        testResult = nil
-        let host = monitor.ctHost
-        Task {
-            let result = await monitor.testSmartCT(host: host)
-            switch result {
-            case .success(let report):
-                testOK = true
-                testResult = String(localized: "Connecté — soutirage réseau : ") + Format.watts(report.totalPower)
-            case .failure(let error):
-                testOK = false
-                testResult = error.localizedDescription
-            }
-            testing = false
-        }
-    }
-}
-
 // MARK: - Cloud
 
-/// Section Cloud de l'onglet Appareil : saisie du Cloud Key (trousseau),
+/// Section Cloud du panneau Connexion : saisie du Cloud Key (trousseau),
 /// statut de la session MQTT et choix de l'appareil suivi.
 private struct CloudSettingsSection: View {
     @EnvironmentObject var monitor: Monitor
@@ -372,56 +429,10 @@ private struct CloudSettingsSection: View {
     }
 }
 
-// MARK: - Affichage
+// MARK: - Installation
 
-private struct DisplaySettingsTab: View {
-    @EnvironmentObject var monitor: Monitor
-    @AppStorage("showSolarCard") private var showSolarCard = true
-    @AppStorage("showBatteryCard") private var showBatteryCard = true
-    @AppStorage("showFlowsCard") private var showFlowsCard = true
-    @AppStorage("showConsumptionCard") private var showConsumptionCard = true
-    @AppStorage("showHistoryCard") private var showHistoryCard = true
-
-    var body: some View {
-        Form {
-            Section("Barre de menu") {
-                Toggle("Production solaire (W)", isOn: $monitor.showSolarInBar)
-                Toggle("Niveau de batterie (%)", isOn: $monitor.showBatteryInBar)
-                Toggle("Consommation maison (W)", isOn: $monitor.showHomeInBar)
-                Text("Tout décocher n'affiche que l'icône ☀️.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section("Cartes du panneau") {
-                Toggle("Production solaire", isOn: $showSolarCard)
-                Toggle("Batterie", isOn: $showBatteryCard)
-                Toggle("Flux", isOn: $showFlowsCard)
-                Toggle("Consommation maison", isOn: $showConsumptionCard)
-                Toggle("Historique", isOn: $showHistoryCard)
-                Text("Chaque carte visible peut aussi être repliée d'un clic sur son en-tête dans le panneau — repliée, elle n'affiche que sa valeur clé.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Section("Thème") {
-                Picker("Thème", selection: $monitor.appearance) {
-                    ForEach(AppearanceMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-// MARK: - Soleil
-
-/// Interne (et non `private` comme les autres onglets) pour que le harnais de
-/// capture du guide puisse la rendre hors de l'app.
-struct SunSettingsTab: View {
+/// Position, champs de panneaux et compteur Smart CT.
+private struct InstallationSettingsPane: View {
     @AppStorage("sunLatitude") private var sunLatitude: Double = 0
     @AppStorage("sunLongitude") private var sunLongitude: Double = 0
 
@@ -431,45 +442,19 @@ struct SunSettingsTab: View {
                 TextField("Latitude", value: $sunLatitude, format: .number.precision(.fractionLength(0...5)))
                 TextField("Longitude", value: $sunLongitude, format: .number.precision(.fractionLength(0...5)))
                 UseMacLocationButton()
-                Text("Sert aux éphémérides de la fenêtre Soleil (lever, coucher, élévation). Jamais transmise.")
+                Text("Sert aux éphémérides de SunRoad (lever, coucher, élévation) et à la prévision de production. Jamais transmise.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             PanelArraysSection()
-        }
-        .formStyle(.grouped)
-    }
-}
-
-// MARK: - Général
-
-private struct GeneralSettingsTab: View {
-    @EnvironmentObject var monitor: Monitor
-    @State private var launchAtLogin = LoginItem.isEnabled
-    @State private var loginError: String?
-
-    var body: some View {
-        Form {
-            Section("Général") {
-                Toggle("Lancer au démarrage de la session", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, enabled in
-                        loginError = LoginItem.set(enabled: enabled)
-                        if loginError != nil { launchAtLogin = LoginItem.isEnabled }
-                    }
-                if let loginError {
-                    Label(loginError, systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            }
-            Section("Économies") {
-                TextField("Prix du kWh (€)", value: $monitor.kwhPrice, format: .number.precision(.fractionLength(0...4)))
-                TextField("Facteur CO₂ (g/kWh)", value: $monitor.co2Factor, format: .number)
-                Text("Servent aux estimations « € économisés » et « CO₂ évité » du tableau de bord.")
+            Section("Compteur Smart CT (optionnel)") {
+                SmartCTControls()
+                Text("Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local uniquement (le cloud ne relaie pas ses mesures).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            PermissionsSection()
         }
         .formStyle(.grouped)
     }
@@ -477,7 +462,7 @@ private struct GeneralSettingsTab: View {
 
 // MARK: - Notifications
 
-private struct NotificationSettingsTab: View {
+private struct NotificationSettingsPane: View {
     @EnvironmentObject var monitor: Monitor
 
     var body: some View {
@@ -528,7 +513,7 @@ private struct NotificationSettingsTab: View {
                     .foregroundStyle(.secondary)
                 }
                 Toggle("Production nulle en plein jour", isOn: $monitor.notifyNoProduction)
-                Text("Alerte quand le SolarFlow répond mais ne produit ni n'injecte rien pendant 30 min alors que le soleil est à plus de 20° (nécessite la position configurée dans l'onglet Soleil) — signe d'un défaut ou d'une batterie pleine sans exutoire.")
+                Text("Alerte quand le SolarFlow répond mais ne produit ni n'injecte rien pendant 30 min alors que le soleil est à plus de 20° (nécessite la position configurée dans Réglages → Installation) — signe d'un défaut ou d'une batterie pleine sans exutoire.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -538,315 +523,27 @@ private struct NotificationSettingsTab: View {
     }
 }
 
-// MARK: - Contrôle
+// MARK: - Avancé
 
-private struct ControlSettingsTab: View {
-    @EnvironmentObject var monitor: Monitor
-    @State private var acMode = 2
-    @State private var outputLimit: Double = 800
-    @State private var inputLimit: Double = 1200
-    @State private var reserve: Double = 20
-    @State private var chargeMax: Double = 100
-    @State private var feedIn = 2
-    @State private var seeded = false
-    @State private var sending = false
-    @State private var status: String?
-    @State private var statusOK = false
-    /// Commande en attente de confirmation (limite à 0 W, injection autorisée).
-    @State private var pending: LimitChange?
-    @State private var confirmZero = false
-    @State private var confirmFeedIn = false
-    @State private var confirmReserve = false
-    /// Cible : un appareil précis, ou tous (`allTag`) — jamais l'agrégat.
-    @State private var targetID: String?
-    private static let allTag = LimitTarget.all
-
-    /// Appareils pilotables : ont répondu, avec un SN et un hôte connus.
-    private var controllable: [DeviceReading] {
-        monitor.devices.filter { $0.state?.serialNumber != nil && $0.host != nil }
-    }
-
-    /// Appareils visés par la prochaine commande.
-    private var targets: [DeviceReading] {
-        let ids = LimitTarget.resolve(controllable: controllable.map(\.id), selection: targetID)
-        return controllable.filter { ids.contains($0.id) }
-    }
-
-    var body: some View {
-        if monitor.connectionMode == .cloud {
-            Form {
-                Section("Contrôle de la batterie") {
-                    Label {
-                        Text("Le contrôle n'est disponible qu'en mode API locale — le mode Cloud est en lecture seule.")
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "lock")
-                    }
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .formStyle(.grouped)
-        } else {
-            controlForm
-        }
-    }
-
-    private var controlForm: some View {
-        Form {
-            Section {
-                Text("⚠️ Ces commandes pilotent réellement la batterie (POST /properties/write).")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if controllable.count > 1 {
-                    Picker("Appareil", selection: $targetID) {
-                        Text("Choisir…").tag(String?.none)
-                        Text("Tous les appareils").tag(String?.some(Self.allTag))
-                        ForEach(Array(controllable.enumerated()), id: \.element.id) { index, device in
-                            Text(verbatim: "SolarFlow \(index + 1) — \(device.name)").tag(String?.some(device.id))
-                        }
-                    }
-                    .onChange(of: targetID) { seeded = false; seedFromDevice() }
-                }
-                ForEach(targets) { device in
-                    if let state = device.state {
-                        Text(currentSummary(device: device, state: state))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            Section("Réserve, charge et injection") {
-                VStack(alignment: .leading) {
-                    Slider(value: $reserve, in: 0...50, step: 5) {
-                        Text("Réserve")
-                    }
-                    HStack {
-                        Text("La batterie ne descend pas sous \(Int(reserve)) %")
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Appliquer la réserve") { send(.reserve(percent: reserve)) }
-                            .disabled(sending || targets.isEmpty)
-                    }
-                }
-
-                VStack(alignment: .leading) {
-                    Slider(value: $chargeMax, in: 70...100, step: 5) {
-                        Text("Charge maximale")
-                    }
-                    HStack {
-                        Text("Charge jusqu'à \(Int(chargeMax)) %")
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Appliquer la charge maximale") { send(.chargeMax(percent: chargeMax)) }
-                            .disabled(sending || targets.isEmpty)
-                    }
-                }
-
-                Picker("Injection du surplus", selection: $feedIn) {
-                    Text("Autorisée — le surplus part sur le réseau").tag(1)
-                    Text("Interdite — production bridée batterie pleine").tag(2)
-                }
-                HStack {
-                    Spacer()
-                    Button("Appliquer l'injection") { send(.feedIn(feedIn)) }
-                        .disabled(sending || targets.isEmpty)
-                }
-
-                Text("Valeurs envoyées par l'API locale. En smartMode (cas courant), l'appareil ne les écrit pas en mémoire permanente : elles sont perdues à son redémarrage. Pour un réglage durable, faites-le aussi dans l'app Zendure.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section("Mode et puissances") {
-                Picker("Mode AC", selection: $acMode) {
-                    Text("Charge (depuis le secteur)").tag(1)
-                    Text("Décharge (vers la maison)").tag(2)
-                }
-                HStack {
-                    Spacer()
-                    Button("Appliquer le mode") { send(.acMode(acMode)) }
-                        .disabled(sending || targets.isEmpty)
-                }
-
-                VStack(alignment: .leading) {
-                    Slider(value: $outputLimit, in: 0...2400, step: 50) {
-                        Text("Limite de sortie")
-                    }
-                    HStack {
-                        Text(verbatim: "\(Int(outputLimit)) W").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Appliquer la limite de sortie") { send(.outputLimit(watts: outputLimit)) }
-                            .disabled(sending || targets.isEmpty)
-                    }
-                }
-
-                VStack(alignment: .leading) {
-                    Slider(value: $inputLimit, in: 0...2400, step: 100) {
-                        Text("Limite de charge")
-                    }
-                    HStack {
-                        Text(verbatim: "\(Int(inputLimit)) W").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Appliquer la limite de charge") { send(.inputLimit(watts: inputLimit)) }
-                            .disabled(sending || targets.isEmpty)
-                    }
-                }
-                Text("Avec un Smart CT, la régulation Zendure ajuste elle-même la limite de sortie en continu : une valeur imposée ici risque d'être écrasée en quelques secondes.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let status {
-                Label(status, systemImage: statusOK ? "checkmark.circle" : "xmark.circle")
-                    .foregroundStyle(statusOK ? .green : .red)
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .formStyle(.grouped)
-        .onAppear { seedFromDevice() }
-        .alert("Mettre la limite à 0 W ?", isPresented: $confirmZero) {
-            Button("Confirmer 0 W", role: .destructive) { confirmPending() }
-            Button("Annuler", role: .cancel) { pending = nil }
-        } message: {
-            Text("Une limite à 0 W coupe complètement ce flux sur la batterie.")
-        }
-        .alert("Recharger depuis le réseau ?", isPresented: $confirmReserve) {
-            Button("Appliquer quand même", role: .destructive) { confirmPending() }
-            Button("Annuler", role: .cancel) { pending = nil }
-        } message: {
-            Text("Au moins un appareil est sous cette réserve : il va se recharger immédiatement DEPUIS LE RÉSEAU pour l'atteindre, à pleine puissance (environ 2,4 kW par SolarFlow). Pour l'éviter, appliquez la réserve quand la batterie est au-dessus.")
-        }
-        .alert("Autoriser l'injection sur le réseau ?", isPresented: $confirmFeedIn) {
-            Button("Autoriser") { confirmPending() }
-            Button("Annuler", role: .cancel) { pending = nil }
-        } message: {
-            Text("Batterie pleine, le surplus partira sur le réseau public. En France, injecter suppose une convention d'autoconsommation avec Enedis (CACSI), et un contrat d'achat pour être rémunéré.")
-        }
-    }
-
-    /// « SolarFlow 2 : réserve 10 % · charge max 100 % · injection interdite »
-    private func currentSummary(device: DeviceReading, state: DeviceState) -> String {
-        let index = (controllable.firstIndex { $0.id == device.id } ?? 0) + 1
-        var parts: [String] = []
-        if let socMin = state.socMin { parts.append(String(localized: "réserve \(Int(socMin)) %")) }
-        if let socMax = state.socMax { parts.append(String(localized: "charge max \(Int(socMax)) %")) }
-        if let allowed = state.feedInAllowed {
-            parts.append(allowed ? String(localized: "injection autorisée") : String(localized: "injection interdite"))
-        }
-        let prefix = controllable.count > 1 ? "SolarFlow \(index) : " : ""
-        return prefix + (parts.isEmpty ? "—" : parts.joined(separator: " · "))
-    }
-
-    /// Pré-remplit les contrôles avec les valeurs actuelles du premier appareil visé.
-    private func seedFromDevice() {
-        guard !seeded, let state = targets.first?.state else { return }
-        seeded = true
-        var values = LimitControlValues()
-        values.acMode = acMode
-        values.outputLimit = outputLimit
-        values.inputLimit = inputLimit
-        values.reserve = reserve
-        values.chargeMax = chargeMax
-        values.feedIn = feedIn
-        values.seed(from: state.limitSnapshot)
-        acMode = values.acMode
-        outputLimit = values.outputLimit
-        inputLimit = values.inputLimit
-        reserve = values.reserve
-        chargeMax = values.chargeMax
-        feedIn = values.feedIn
-    }
-
-    private func confirmPending() {
-        guard let change = pending else { return }
-        perform(change)
-        pending = nil
-    }
-
-    private func send(_ change: LimitChange) {
-        // Une limite à 0 W coupe réellement un flux, et autoriser l'injection
-        // engage vis-à-vis du réseau : confirmation dans les deux cas.
-        switch change.confirmation(targetLevels: targets.map { $0.state?.electricLevel }) {
-        case .none:
-            perform(change)
-        case .reserveChargesFromGrid:
-            pending = change
-            confirmReserve = true
-        case .enableFeedIn:
-            pending = change
-            confirmFeedIn = true
-        case .zeroLimit:
-            pending = change
-            confirmZero = true
-        }
-    }
-
-    /// Envoie la commande à chaque appareil visé, l'un après l'autre ; le
-    /// premier échec interrompt la série et dit où elle s'est arrêtée.
-    private func perform(_ change: LimitChange) {
-        let ids = targets.map(\.id)
-        guard !ids.isEmpty else { return }
-        sending = true
-        status = nil
-        Task {
-            let outcome = await LimitWriter.run(ids: ids) { id in
-                try await monitor.writeProperties(change.payload, to: id)
-            }
-            if let failure = outcome.failure {
-                statusOK = false
-                status = ids.count > 1
-                    ? String(localized: "Échec après \(outcome.done)/\(ids.count) appareil(s) : \(failure.error.localizedDescription)")
-                    : failure.error.localizedDescription
-            } else {
-                statusOK = true
-                status = ids.count > 1
-                    ? String(localized: "Commande envoyée aux \(ids.count) appareils.")
-                    : String(localized: "Commande envoyée.")
-            }
-            // Anti double-envoi : les boutons restent inactifs 2 s après la réponse.
-            try? await Task.sleep(for: LimitWriter.resendGuard)
-            sending = false
-        }
-    }
-}
-
-// MARK: - Réseau
-
-/// Équipements et accès réseau annexes : compteur Smart CT, hôte de secours
-/// (mode local) et collecteur d'historique 24/7.
-private struct NetworkSettingsTab: View {
-    @EnvironmentObject var monitor: Monitor
+private struct AdvancedSettingsPane: View {
+    /// Canal bêta Sparkle, lu à chaque vérification (UpdaterDelegate).
+    @AppStorage("betaUpdates") private var betaUpdates = false
+    /// Carte Débogage de la fenêtre Historique (onglet Historique).
+    @AppStorage("historyShowDebug") private var showHTTPDebug = false
 
     var body: some View {
         Form {
-            SmartCTSection()
-            Section("Accès distant (optionnel)") {
-                if monitor.connectionMode == .local {
-                    TextField("Hôte de secours", text: $monitor.fallbackHost, prompt: Text("ex. 100.x.y.z (IP Tailscale)"))
-                        .textFieldStyle(.roundedBorder)
-                        .autocorrectionDisabled()
-                    Text("Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé). ⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("Hôte de secours : uniquement en mode API locale (le mode Cloud est déjà accessible partout).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            Section("Mises à jour") {
+                Toggle("Recevoir les versions bêta", isOn: $betaUpdates)
+                Text("Propose aussi les préversions lors des recherches de mises à jour. Elles peuvent contenir des défauts.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Rechercher des mises à jour…") { Updater.checkForUpdates() }
             }
-            Section("Historique 24/7 (optionnel)") {
-                TextField("Serveur d'historique", text: $monitor.historyServer, prompt: Text(verbatim: "raspberrypi.local:8897"))
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                Text("Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint.")
+            Section("Compte Zendure (historique)") {
+                Toggle("Afficher le débogage (échanges HTTP)", isOn: $showHTTPDebug)
+                Text("Montre les échanges avec l'API de l'app Zendure dans la fenêtre Historique (mot de passe masqué). La connexion et la déconnexion du compte se font dans cette même fenêtre.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
