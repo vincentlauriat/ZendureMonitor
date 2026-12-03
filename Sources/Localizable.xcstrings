@@ -1366,6 +1366,18 @@
     "Se connecter" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign In" } } }
     },
+    "Sert à l'historique quotidien de la section Historique (jusqu'à 365 jours). Identifiants stockés uniquement dans le trousseau macOS." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Used for the daily history in the History section (up to 365 days). Credentials are stored only in the macOS keychain." } } }
+    },
+    "Aucun compte connecté" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No account signed in" } } }
+    },
+    "Compte" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Account" } } }
+    },
+    "Se connecter…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign In…" } } }
+    },
     "Cloud injoignable : %@ — nouvel essai dans 15 s…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud unreachable: %@ — retrying in 15 s…" } } }
     },

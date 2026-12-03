@@ -54,6 +54,13 @@ final class HistoryService: ObservableObject {
             && KeychainHelper.read(account: Self.passwordKeychainKey) != nil
     }
 
+    /// E-mail du compte enregistré (affiché dans Réglages → Avancé), nil sans
+    /// identifiants. Le mot de passe, lui, ne quitte jamais le trousseau.
+    var accountEmail: String? {
+        guard isConfigured else { return nil }
+        return KeychainHelper.read(account: Self.accountKeychainKey)
+    }
+
     func saveCredentials(account: String, password: String) {
         KeychainHelper.save(account.trimmingCharacters(in: .whitespacesAndNewlines), account: Self.accountKeychainKey)
         KeychainHelper.save(password, account: Self.passwordKeychainKey)

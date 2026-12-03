@@ -528,8 +528,10 @@ private struct NotificationSettingsPane: View {
 private struct AdvancedSettingsPane: View {
     /// Canal bêta Sparkle, lu à chaque vérification (UpdaterDelegate).
     @AppStorage("betaUpdates") private var betaUpdates = false
-    /// Carte Débogage de la fenêtre Historique (onglet Historique).
+    /// Carte Débogage de la section Historique.
     @AppStorage("historyShowDebug") private var showHTTPDebug = false
+    @EnvironmentObject private var history: HistoryService
+    @State private var showingSignIn = false
 
     var body: some View {
         Form {
@@ -542,6 +544,33 @@ private struct AdvancedSettingsPane: View {
                 Button("Rechercher des mises à jour…") { Updater.checkForUpdates() }
             }
             Section("Compte Zendure (historique)") {
+                if let email = history.accountEmail {
+                    LabeledContent("Compte") {
+                        Text(verbatim: email)
+                            .textSelection(.enabled)
+                    }
+                    if case .failed(let message) = history.phase {
+                        Label {
+                            Text(verbatim: message)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Button("Déconnecter le compte") { history.forgetCredentials() }
+                } else {
+                    LabeledContent("Compte") {
+                        Text("Aucun compte connecté")
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Se connecter…") { showingSignIn = true }
+                }
+                Text("Sert à l'historique quotidien de la section Historique (jusqu'à 365 jours). Identifiants stockés uniquement dans le trousseau macOS.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Toggle("Afficher le débogage (échanges HTTP)", isOn: $showHTTPDebug)
                 Text("Montre les échanges avec l'API de l'app Zendure dans la section Historique (mot de passe masqué).")
                     .font(.caption)
@@ -550,5 +579,9 @@ private struct AdvancedSettingsPane: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $showingSignIn) {
+            ZendureAccountSignInSheet()
+                .environmentObject(history)
+        }
     }
 }

@@ -51,6 +51,8 @@ struct ZendureMonitorApp: App {
         Settings {
             SettingsView()
                 .environmentObject(monitor)
+                // Avancé : connexion / déconnexion du compte Zendure.
+                .environmentObject(history)
         }
     }
 }

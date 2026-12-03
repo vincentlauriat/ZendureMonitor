@@ -357,41 +357,13 @@ private struct HistoryDebugCard: View {
     }
 }
 
-/// Saisie des identifiants du compte Zendure (compte principal) pour
-/// l'historique. Stockés uniquement dans le Keychain.
+/// Carte de configuration de la section Historique tant qu'aucun compte
+/// n'est connecté (même formulaire que Réglages → Avancé).
 private struct HistorySetupCard: View {
-    @EnvironmentObject private var history: HistoryService
-    @State private var account = ""
-    @State private var password = ""
-
     var body: some View {
         MetricCard(title: "Compte Zendure (historique)", systemImage: "person.badge.key") {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("L'historique (jusqu'à 365 jours) passe par l'API privée de l'app mobile : elle exige l'e-mail et le mot de passe du **compte principal** Zendure — le Cloud Key ne suffit pas. Identifiants stockés uniquement dans le trousseau macOS.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                TextField("E-mail du compte Zendure", text: $account)
-                    .textFieldStyle(.roundedBorder)
-                SecureField("Mot de passe", text: $password)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(apply)
-
-                HStack {
-                    Spacer()
-                    Button("Se connecter", action: apply)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(account.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
-                }
-            }
+            ZendureAccountForm()
         }
         .frame(maxWidth: 480)
-    }
-
-    private func apply() {
-        history.saveCredentials(account: account, password: password)
-        password = ""
-        Task { await history.load(rangeDays: 30) }
     }
 }
