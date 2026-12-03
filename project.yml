@@ -2,7 +2,7 @@ name: ZendureMonitor
 options:
   bundleIdPrefix: fr.lauriat
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "26.0"
   createIntermediateGroups: true
 packages:
   Sparkle:
@@ -115,7 +115,7 @@ targets:
   ZendureWidget:
     type: app-extension
     platform: macOS
-    deploymentTarget: "14.0"
+    deploymentTarget: "26.0"
     sources:
       - path: Sources/Localizable.xcstrings
       - path: ZendureWidget
