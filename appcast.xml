@@ -6,6 +6,19 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
+      <title>v3.0.0-beta.2</title>
+      <pubDate>Thu, 03 Dec 2026 13:35:59 +0100</pubDate>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:version>32</sparkle:version>
+      <sparkle:shortVersionString>3.0.0-beta.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v3.0.0-beta.2</sparkle:releaseNotesLink>
+      <enclosure
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.0.0-beta.2/ZendureMonitor-3.0.0-beta.2.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="fG/9dxQn723MSL1ig6vwruTKA4Q+DuKgWzdLwS1mhb3B7oS8NT65W08UsXBbbCwpn93zFvcqazikHtSNxivEBA==" length="5702615" />
+    </item>
+    <item>
       <title>v3.0.0-beta.1</title>
       <pubDate>Thu, 03 Dec 2026 12:37:19 +0100</pubDate>
       <sparkle:channel>beta</sparkle:channel>
