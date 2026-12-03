@@ -88,6 +88,13 @@ These are bugs, not taste. They ship before any redesign work. **F1 ships alone,
 - **O3**: macOS 26 minimum for 3.0; 2.5.x stays available for older systems via Sparkle `minimumSystemVersion`.
 - **Menu-bar glyph**: template sun + coloured badge with a distinct shape (bolt when drawing from the grid).
 
+### Owner decisions recorded (2026-12-03)
+- **O5**: remove the Theme setting; the app follows the system appearance.
+- **O6**: Sankey ribbon is the hero of **Now**; the schematic topology moves to **Devices**; no picker.
+- **O8**: battery control moves to **Devices → Adjust Limits…** sheet (same safety semantics as today, one Apply per property, plus a dated write log with Restore Previous Values).
+- **O11**: card toggles become "rows shown in the menu-bar panel" (solar, battery, home, grid, flow); collapsible cards go away.
+- **O12** (default, not asked): savings € / CO₂ as one line on Now.
+
 ## 6. Plan
 
 | Phase | Content | Size | Ships as |
