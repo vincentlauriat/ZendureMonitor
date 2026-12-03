@@ -27,18 +27,29 @@ struct ZendureMonitorApp: App {
                 .environmentObject(monitor)
         }
 
+        // Window scenes are single-instance: a deep link (`zendure-monitor://…`)
+        // opens or focuses the matching window, never a second copy.
+        // Their ⌘1/⌘2/⌘3 shortcuts appear on their items in the Window menu.
         Window("Tableau de bord", id: "dashboard") {
             DashboardView()
                 .environmentObject(monitor)
         }
         .defaultSize(width: 820, height: 720)
+        .keyboardShortcut("1", modifiers: .command)
+        .handlesExternalEvents(matching: ["dashboard"])
+        .commands { AppCommands(monitor: monitor) }
 
         Window("Historique", id: "history") {
             HistoryView()
                 .environmentObject(history)
                 .environmentObject(monitor)
+                .onOpenURL { url in
+                    if let link = DeepLink.parse(url) { HistoryNavigation.shared.show(link) }
+                }
         }
         .defaultSize(width: 820, height: 720)
+        .keyboardShortcut("2", modifiers: .command)
+        .handlesExternalEvents(matching: ["history"])
 
         Window("SunRoad", id: "sunroad") {
             SunRoadView()
@@ -47,6 +58,28 @@ struct ZendureMonitorApp: App {
         // Dimensionnée pour tenir en entier sur un portable 13" (1710×1026
         // points utiles) : scène ≥ 1000 pt + panneau latéral 332 pt.
         .defaultSize(width: 1400, height: 980)
+        .keyboardShortcut("3", modifiers: .command)
+        .handlesExternalEvents(matching: ["sunroad"])
+    }
+}
+
+/// Menu bar commands (visible while a window is open: the app is LSUIElement
+/// and only switches to `.regular` with a window, see WindowPolicy).
+struct AppCommands: Commands {
+    let monitor: Monitor
+
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Rechercher des mises à jour…") { Updater.checkForUpdates() }
+        }
+        CommandGroup(replacing: .importExport) {
+            Button("Exporter l'historique CSV…") { HistoryExport.present(monitor: monitor) }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+        }
+        CommandGroup(before: .toolbar) {
+            Button("Actualiser") { monitor.restart() }
+                .keyboardShortcut("r", modifiers: .command)
+        }
     }
 }
 

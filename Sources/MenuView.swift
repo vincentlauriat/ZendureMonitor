@@ -285,13 +285,7 @@ struct MenuView: View {
     }
 
     private func exportCSV() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.commaSeparatedText]
-        panel.nameFieldStringValue = "zendure-production.csv"
-        NSApp.activate(ignoringOtherApps: true)
-        if panel.runModal() == .OK, let url = panel.url {
-            try? monitor.historyCSV().write(to: url, atomically: true, encoding: .utf8)
-        }
+        HistoryExport.present(monitor: monitor)
     }
 
     // MARK: - En-tete (style Juicy : actions en icones, pas de rangee de boutons)

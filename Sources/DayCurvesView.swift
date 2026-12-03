@@ -15,6 +15,8 @@ struct DayCurvesView: View {
     /// Jour affiché (`yyyy-MM-dd`) — nil = aujourd'hui.
     @State private var selectedDay: String?
     @AppStorage("measuresScale") private var scale: Scale = .day
+    /// Jour demandé par un lien `zendure-monitor://history/day?date=`.
+    @ObservedObject private var navigation = HistoryNavigation.shared
     /// Un jour de la période affichée en Semaine / Mois / Année.
     @State private var periodAnchor = Date.now
     @State private var showsDatePicker = false
@@ -73,6 +75,14 @@ struct DayCurvesView: View {
         .task(id: "\(latitude),\(longitude)") {
             weather.refresh(latitude: latitude, longitude: longitude)
         }
+        .onAppear(perform: applyPendingDay)
+        .onChange(of: navigation.pendingDay) { applyPendingDay() }
+    }
+
+    private func applyPendingDay() {
+        guard let pending = navigation.pendingDay else { return }
+        selectedDay = pending == today ? nil : pending
+        navigation.pendingDay = nil
     }
 
     private var dayContent: some View {
@@ -145,6 +155,7 @@ struct DayCurvesView: View {
                 if let previous { selectedDay = previous }
             } label: { Image(systemName: "chevron.left") }
             .disabled(previous == nil)
+            .keyboardShortcut(.leftArrow, modifiers: .command)
             .help("Jour mesuré précédent")
 
             Spacer()
@@ -170,6 +181,7 @@ struct DayCurvesView: View {
                 if let next { selectedDay = next == today ? nil : next }
             } label: { Image(systemName: "chevron.right") }
             .disabled(next == nil)
+            .keyboardShortcut(.rightArrow, modifiers: .command)
             .help("Jour mesuré suivant")
         }
         .buttonStyle(.bordered)
