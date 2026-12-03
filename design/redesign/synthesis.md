@@ -114,3 +114,9 @@ Every phase: green CI, notarized build, smoke test local / cloud / CT / collecto
 ## Decision recorded 2026-12-03: retention
 
 The owner chose **2 years (730 days)** of local retention for day curves and daily totals in the new file store (EnergyStore, Phase 1). Legacy UserDefaults keys keep their current retention (90 days Wh, 15 days curves) while dual-writing lasts.
+
+## Decisions recorded 2026-12-03: onboarding and app icon
+
+- **O9 Onboarding: short first-run sheet.** Three skippable steps: (1) find the SolarFlow over Bonjour or enter the Cloud Key, (2) use this Mac's location for the Sun section and forecast, (3) optional Smart CT and 24/7 collector. Shown only when no device is configured, so existing installs never see it.
+- **O10 App icon: new design, layered.** Two or three directions are mocked up first (for example a sun with an energy ribbon taken from the Sankey); the owner picks one before it is built in Icon Composer for macOS 26 (light, dark, tinted).
+- **O10 follow-up (2026-12-03): direction A chosen** — sun with three Sankey bands (home blue, battery green, grid orange) on navy; built as a layered Icon Composer icon. Mockups and SVG sources were generated in the session scratchpad.
