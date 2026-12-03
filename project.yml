@@ -23,6 +23,8 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+      # Couleurs des rôles énergétiques, partagées avec le widget.
+      - EnergyPalette.xcassets
     dependencies:
       - package: Sparkle
       - package: ZendureCore
@@ -118,6 +120,10 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: Sources/Localizable.xcstrings
+      # Même palette que l'app : jeux de couleurs (clair, sombre, contraste
+      # élevé) et leurs accesseurs.
+      - path: EnergyPalette.xcassets
+      - path: Sources/Theme/EnergyPalette.swift
       - path: ZendureWidget
         excludes:
           - "**/*.entitlements"

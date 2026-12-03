@@ -3,12 +3,12 @@ import SwiftUI
 import ZendureCore
 
 /// Couleurs des rôles énergétiques, source unique pour toute l'app : une teinte
-/// par source physique (Assets.xcassets/EnergyPalette, variantes clair, sombre
+/// par source physique (EnergyPalette.xcassets, variantes clair, sombre
 /// et contraste élevé). Le SENS n'est jamais une teinte : charge / décharge et
 /// soutirage / injection se lisent au signe (au-dessus / au-dessous de zéro),
 /// aux flèches ▲/▼ et au texte.
 enum EnergyPalette {
-    /// Noms des jeux de couleurs dans Assets.xcassets/EnergyPalette.
+    /// Noms des jeux de couleurs dans EnergyPalette.xcassets (app et widget).
     static let solarName = "EnergySolar"
     static let homeName = "EnergyHome"
     static let batteryName = "EnergyBattery"

@@ -607,6 +607,9 @@
     "Mis à jour à %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Updated at %@" } } }
     },
+    "Dernières données il y a %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Last data %@ ago" } } }
+    },
     "Mises à jour…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Check for updates…" } } }
     },

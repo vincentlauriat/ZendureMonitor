@@ -34,9 +34,12 @@ struct SolarProductionWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SolarProduction", provider: SolarProvider()) { entry in
             SolarWidgetView(entry: entry)
-                .containerBackground(for: .widget) { Color.clear }
+                // Fond système : il suit le mode clair/sombre et disparaît
+                // de lui-même en rendu teinté (accented / vibrant).
+                .containerBackground(.fill.tertiary, for: .widget)
                 // Tap anywhere opens the main window on Now (`dashboard` is
-                // the 2.x name); the large family's 14-day bars link to Energy.
+                // the 2.x name); the large family's 14-day bars link to
+                // Measurements (`history`).
                 .widgetURL(URL(string: "zendure-monitor://dashboard"))
         }
         .configurationDisplayName("Production solaire")
@@ -45,6 +48,9 @@ struct SolarProductionWidget: Widget {
     }
 }
 
+/// Typographie : styles de texte uniquement (Dynamic Type), jamais sous
+/// 11 pt — sur macOS `.caption`/`.caption2`/`.footnote` font 10 pt, le plus
+/// petit style autorisé ici est donc `.subheadline` (11 pt).
 struct SolarWidgetView: View {
     @Environment(\.widgetFamily) private var family
     var entry: SolarEntry
@@ -65,8 +71,9 @@ struct SolarWidgetView: View {
             Image(systemName: "sun.max.trianglebadge.exclamationmark")
                 .font(.title2)
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(key)
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -87,43 +94,14 @@ struct SolarWidgetView: View {
     private func smallMediumContent(_ snapshot: WidgetSnapshot, stale: Bool) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 4) {
-                    Image(systemName: "sun.max.fill")
-                        .foregroundStyle(.yellow)
-                    Text(WidgetFormat.watts(snapshot.solarInputPower))
-                        .font(.system(.title3, design: .rounded).weight(.semibold))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.7)
-                }
+                SolarValue(watts: snapshot.solarInputPower, font: .system(.title3, design: .rounded).weight(.semibold))
                 if let soc = snapshot.electricLevel {
-                    Label("\(Int(soc)) %", systemImage: BatteryStyle.symbol(soc))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(BatteryStyle.color(soc))
+                    BatteryValue(soc: soc, font: .subheadline)
                 }
-                Label(WidgetFormat.watts(snapshot.outputHomePower), systemImage: "house")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                HomeValue(watts: snapshot.outputHomePower, font: .subheadline)
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    Text(WidgetFormat.kilowattHours(snapshot.energyTodayWh))
-                        .font(.caption2.monospacedDigit())
-                    Text("aujourd'hui")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                if stale {
-                    Label {
-                        Text(snapshot.capturedAt, style: .relative)
-                    } icon: {
-                        Image(systemName: "clock.badge.exclamationmark")
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-                } else {
-                    Text(snapshot.capturedAt, style: .time)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
+                TodayValue(wh: snapshot.energyTodayWh, font: .subheadline)
+                UpdatedValue(capturedAt: snapshot.capturedAt, stale: stale)
             }
             if family == .systemMedium {
                 MiniSparkline(values: snapshot.solarHistory)
@@ -138,22 +116,12 @@ struct SolarWidgetView: View {
     private func largeContent(_ snapshot: WidgetSnapshot, stale: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                HStack(spacing: 4) {
-                    Image(systemName: "sun.max.fill")
-                        .foregroundStyle(.yellow)
-                    Text(WidgetFormat.watts(snapshot.solarInputPower))
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
-                        .monospacedDigit()
-                }
+                SolarValue(watts: snapshot.solarInputPower, font: .system(.title2, design: .rounded).weight(.semibold))
                 Spacer()
                 if let soc = snapshot.electricLevel {
-                    Label("\(Int(soc)) %", systemImage: BatteryStyle.symbol(soc))
-                        .font(.callout.monospacedDigit())
-                        .foregroundStyle(BatteryStyle.color(soc))
+                    BatteryValue(soc: soc, font: .callout)
                 }
-                Label(WidgetFormat.watts(snapshot.outputHomePower), systemImage: "house")
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                HomeValue(watts: snapshot.outputHomePower, font: .callout)
             }
             MiniSparkline(values: snapshot.solarHistory)
                 .frame(height: 42)
@@ -168,67 +136,176 @@ struct SolarWidgetView: View {
                                 .foregroundStyle(.secondary)
                             Spacer()
                             let total = days.reduce(0) { $0 + $1.wh }
-                            Text("Total : \(WidgetFormat.kilowattHours(total))")
+                            Text("Total : \(Format.kilowattHours(total))")
                                 .monospacedDigit()
                                 .foregroundStyle(.primary)
                         }
-                        .font(.caption2)
+                        .font(.subheadline)
                     }
+                    // Une seule phrase : « 14 derniers jours, Total : 52,3 kWh ».
+                    .accessibilityElement(children: .combine)
                 }
             } else {
                 Spacer(minLength: 0)
             }
             HStack(spacing: 4) {
-                Text(WidgetFormat.kilowattHours(snapshot.energyTodayWh))
-                    .font(.caption.monospacedDigit())
-                Text("aujourd'hui")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                TodayValue(wh: snapshot.energyTodayWh, font: .subheadline)
                 Spacer()
-                if stale {
-                    Label {
-                        Text(snapshot.capturedAt, style: .relative)
-                    } icon: {
-                        Image(systemName: "clock.badge.exclamationmark")
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-                } else {
-                    Text(snapshot.capturedAt, style: .time)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
+                UpdatedValue(capturedAt: snapshot.capturedAt, stale: stale)
             }
         }
         .opacity(stale ? 0.55 : 1)
     }
 }
 
+// MARK: - Valeurs (même glyphe et même teinte que dans l'app)
+
+/// Production solaire : la valeur principale, accentuée en rendu teinté.
+private struct SolarValue: View {
+    var watts: Double
+    var font: Font
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "sun.max.fill")
+                .foregroundStyle(EnergyPalette.solar)
+            Text(Format.wattsCompact(watts))
+                .font(font)
+                .monospacedDigit()
+                // .title3 (15 pt) × 0.75 ≥ 11 pt, le plancher du widget.
+                .minimumScaleFactor(0.75)
+        }
+        .widgetAccentable()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Production solaire"))
+        .accessibilityValue(Text(verbatim: Format.wattsCompact(watts)))
+    }
+}
+
+/// Niveau de charge : mêmes seuils que l'app (BatteryLevel, ZendureCore). La
+/// couleur d'état est doublée par la forme du symbole et le pourcentage.
+private struct BatteryValue: View {
+    var soc: Double
+    var font: Font
+
+    var body: some View {
+        Label("\(Int(soc)) %", systemImage: Self.symbol(soc))
+            .font(font.monospacedDigit())
+            .foregroundStyle(EnergyPalette.soc(soc))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Batterie"))
+            .accessibilityValue(Text(verbatim: "\(Int(soc)) %"))
+    }
+
+    static func symbol(_ soc: Double) -> String {
+        switch BatteryLevel.severity(soc) {
+        case .low: "battery.0percent"
+        case .warning: "battery.25percent"
+        case .normal: "battery.100percent"
+        }
+    }
+}
+
+/// Puissance envoyée vers la maison.
+private struct HomeValue: View {
+    var watts: Double
+    var font: Font
+
+    var body: some View {
+        Label {
+            Text(verbatim: Format.wattsCompact(watts))
+                .foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: "house.fill")
+                .foregroundStyle(EnergyPalette.home)
+        }
+        .font(font.monospacedDigit())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Vers la maison"))
+        .accessibilityValue(Text(verbatim: Format.wattsCompact(watts)))
+    }
+}
+
+/// Énergie solaire produite aujourd'hui.
+private struct TodayValue: View {
+    var wh: Double
+    var font: Font
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(verbatim: Format.kilowattHours(wh))
+                .monospacedDigit()
+            Text("aujourd'hui")
+                .foregroundStyle(.secondary)
+        }
+        .font(font)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Aujourd'hui"))
+        .accessibilityValue(Text(verbatim: Format.kilowattHours(wh)))
+    }
+}
+
+/// Heure de l'instantané, ou son ancienneté quand il est figé (> 15 min).
+private struct UpdatedValue: View {
+    var capturedAt: Date
+    var stale: Bool
+
+    var body: some View {
+        if stale {
+            Label {
+                Text(capturedAt, style: .relative)
+            } icon: {
+                Image(systemName: "clock.badge.exclamationmark")
+            }
+            .font(.subheadline)
+            .foregroundStyle(.orange)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Dernières données il y a \(Text(capturedAt, style: .relative))"))
+        } else {
+            Text(capturedAt, style: .time)
+                .font(.subheadline)
+                .foregroundStyle(.tertiary)
+                .accessibilityLabel(Text("Mis à jour à \(Text(capturedAt, style: .time))"))
+        }
+    }
+}
+
+// MARK: - Graphiques
+
 /// Histogramme quotidien sans dépendance Charts — la barre du jour en plein,
-/// les précédentes atténuées.
+/// les précédentes atténuées. En rendu teinté (accented / vibrant) la teinte
+/// solaire n'a pas cours : les barres prennent la couleur primaire, que le
+/// système recolore, et seule l'opacité distingue le jour courant.
 struct MiniBars: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     var days: [WidgetSnapshot.DayWh]
 
     var body: some View {
+        let tint = renderingMode == .fullColor ? EnergyPalette.solar : Color.primary
         GeometryReader { geo in
             let maxWh = max(days.map(\.wh).max() ?? 1, 1)
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(days.enumerated()), id: \.offset) { index, day in
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(.yellow.opacity(index == days.count - 1 ? 1 : 0.55))
+                        .fill(tint.opacity(index == days.count - 1 ? 1 : 0.55))
                         .frame(height: max(2, (geo.size.height - 2) * day.wh / maxWh))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
         }
+        .widgetAccentable()
+        // Les valeurs sont dites par la ligne « derniers jours / Total ».
+        .accessibilityHidden(true)
     }
 }
 
 /// Mini-courbe sans dépendance Charts : un simple Path lissé suffit ici.
 struct MiniSparkline: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     var values: [Double]
 
     var body: some View {
+        let tint = renderingMode == .fullColor ? EnergyPalette.solar : Color.primary
         GeometryReader { geo in
             if values.count > 1, let maxValue = values.max(), maxValue > 0 {
                 let points = values.enumerated().map { index, value in
@@ -244,47 +321,18 @@ struct MiniSparkline: View {
                         path.addLine(to: CGPoint(x: points[points.count - 1].x, y: geo.size.height))
                         path.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [.yellow.opacity(0.35), .yellow.opacity(0.02)],
+                    .fill(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.02)],
                                          startPoint: .top, endPoint: .bottom))
                     Path { path in
                         path.move(to: points[0])
                         points.dropFirst().forEach { path.addLine(to: $0) }
                     }
-                    .stroke(.yellow, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .widgetAccentable()
                 }
             }
         }
-    }
-}
-
-/// Copie locale minimale du formateur de l'app (l'extension ne compile pas Monitor.swift).
-enum WidgetFormat {
-    static func watts(_ value: Double) -> String {
-        abs(value) >= 1000 ? String(format: "%.1f kW", locale: .current, value / 1000)
-                           : "\(Int(value.rounded())) W"
-    }
-    static func kilowattHours(_ wh: Double) -> String {
-        wh >= 1000 ? String(format: "%.2f kWh", locale: .current, wh / 1000)
-                   : "\(Int(wh.rounded())) Wh"
-    }
-}
-
-/// Niveau de charge : mêmes seuils que l'app (BatteryLevel, ZendureCore).
-/// La couleur d'état est doublée par la forme du symbole et le pourcentage.
-private enum BatteryStyle {
-    static func color(_ soc: Double) -> Color {
-        switch BatteryLevel.severity(soc) {
-        case .low: .red
-        case .warning: .orange
-        case .normal: .secondary
-        }
-    }
-
-    static func symbol(_ soc: Double) -> String {
-        switch BatteryLevel.severity(soc) {
-        case .low: "battery.0percent"
-        case .warning: "battery.25percent"
-        case .normal: "battery.100percent"
-        }
+        // Tendance seulement : la valeur courante est lue juste à côté.
+        .accessibilityHidden(true)
     }
 }
