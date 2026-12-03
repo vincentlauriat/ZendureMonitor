@@ -292,7 +292,7 @@ struct DayCurvesView: View {
                         if monitor.ctConfigured {
                             Text("Aucune mesure du Smart CT ce jour-là (compteur injoignable, par exemple en mode Cloud loin de chez vous).")
                         } else {
-                            Text("Le soutirage réseau se mesure avec un Smart CT : configurez-le dans Réglages → Réseau.")
+                            Text("Le soutirage réseau se mesure avec un Smart CT : configurez-le dans Réglages → Installation.")
                         }
                     }
                         .font(.caption)
@@ -337,10 +337,10 @@ struct DayCurvesView: View {
         return MetricCard(title: "Prévision solaire", systemImage: "sun.max.fill") {
             VStack(alignment: .leading, spacing: 10) {
                 if latitude == 0 && longitude == 0 {
-                    Text("Renseignez la position de l'installation (Réglages → Soleil) pour obtenir une prévision.")
+                    Text("Renseignez la position de l'installation (Réglages → Installation) pour obtenir une prévision.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if arrays.isEmpty {
-                    Text("Renseignez vos champs de panneaux (Réglages → Soleil) pour obtenir une prévision.")
+                    Text("Renseignez vos champs de panneaux (Réglages → Installation) pour obtenir une prévision.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if forecast.isEmpty {
                     HStack(spacing: 6) {

@@ -65,7 +65,7 @@ struct PermissionsSection: View {
     private var locationRow: some View {
         if status.locationServicesOn == false {
             row(ok: false, name: "Localisation",
-                detail: String(localized: "Service désactivé pour tout le système (facultatif — sert au module Soleil)"),
+                detail: String(localized: "Service désactivé pour tout le système (facultatif — sert à SunRoad)"),
                 pane: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
         } else {
             switch status.locationAuth {
@@ -73,7 +73,7 @@ struct PermissionsSection: View {
                 row(ok: true, name: "Localisation", detail: String(localized: "Autorisée"))
             case .denied, .restricted:
                 row(ok: false, name: "Localisation",
-                    detail: String(localized: "Refusée (facultatif — sert au module Soleil)"),
+                    detail: String(localized: "Refusée (facultatif — sert à SunRoad)"),
                     pane: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
             default:
                 row(ok: nil, name: "Localisation", detail: String(localized: "Demandée au premier usage (facultative)"))

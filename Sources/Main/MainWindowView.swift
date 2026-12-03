@@ -50,7 +50,7 @@ struct MainWindowView: View {
         case .sun:
             SunRoadView()
         case .devices:
-            DevicesScreenPlaceholder()
+            DevicesScreen()
         }
     }
 }

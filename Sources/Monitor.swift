@@ -5,28 +5,6 @@ import UserNotifications
 import WidgetKit
 import ZendureCore
 
-/// Thème d'apparence choisi par l'utilisateur.
-enum AppearanceMode: String, CaseIterable, Identifiable {
-    case auto, dark, light
-    var id: String { rawValue }
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .auto: return "Auto"
-        case .dark: return "Sombre"
-        case .light: return "Clair"
-        }
-    }
-
-    func apply() {
-        switch self {
-        case .auto: NSApp.appearance = nil
-        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
-        case .light: NSApp.appearance = NSAppearance(named: .aqua)
-        }
-    }
-}
-
 /// Source des données : API locale du SolarFlow ou cloud Zendure (MQTT).
 enum ConnectionMode: String, CaseIterable, Identifiable {
     case local, cloud
@@ -265,12 +243,6 @@ final class Monitor: ObservableObject {
     /// Vrai quand l'appareil est injoignable au-delà du seuil — la barre de
     /// menu passe en ⚠️ (voir MenuBarLabel).
     @Published var offlineAlert = false
-    @Published var appearance: AppearanceMode {
-        didSet {
-            defaults.set(appearance.rawValue, forKey: "appearanceMode")
-            appearance.apply()
-        }
-    }
 
     private var pollTask: Task<Void, Never>?
     private var restartDebounce: Task<Void, Never>?
@@ -357,7 +329,8 @@ final class Monitor: ObservableObject {
         let threshold = defaults.double(forKey: "lowSocThreshold")
         lowSocThreshold = threshold > 0 ? threshold : 15
 
-        appearance = AppearanceMode(rawValue: defaults.string(forKey: "appearanceMode") ?? "auto") ?? .auto
+        // Thème : l'app suit l'apparence du système (décision O5). L'ancienne
+        // clé `appearanceMode` n'est plus lue ; elle reste, inoffensive.
 
         kwhPrice = defaults.object(forKey: "kwhPrice") as? Double ?? 0.20
         co2Factor = defaults.object(forKey: "co2Factor") as? Double ?? 55
@@ -395,7 +368,6 @@ final class Monitor: ObservableObject {
         watchdog = OutageWatchdog(startedAt: now())
         watchdog.unreachableAfter = unreachableMinutes * 60
         if startLoops, anyAlertEnabled { notifier.requestAuthorization() }
-        if startLoops { appearance.apply() }
         reloadDailyEnergy()
         applyConnectionMode()
         restart()
