@@ -40,9 +40,6 @@
     "Choisir…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose…" } } }
     },
-    "%lld/%lld en ligne" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld online" } } }
-    },
     "SolarFlow %lld" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "SolarFlow %lld" } } }
     },
@@ -217,15 +214,6 @@
     "sorties \u003e entrées" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "outputs \u003e inputs" } } }
     },
-    "Schéma" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Schematic" } } }
-    },
-    "Sankey" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sankey" } } }
-    },
-    "Représentation" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Representation" } } }
-    },
     "Pertes \u0026 conversion" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Losses \u0026 conversion" } } }
     },
@@ -259,12 +247,6 @@
     "Batterie SolarFlow faible" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "SolarFlow battery low" } } }
     },
-    "charge" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "charging" } } }
-    },
-    "Charge" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Charging" } } }
-    },
     "Clair" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Light" } } }
     },
@@ -277,20 +259,11 @@
     "Consommation maison (W)" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home consumption (W)" } } }
     },
-    "décharge" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "discharging" } } }
-    },
-    "Décharge" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Discharging" } } }
-    },
     "Depuis le réseau" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "From grid" } } }
     },
     "Délai" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Delay" } } }
-    },
-    "Entrée PV %lld" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "PV input %lld" } } }
     },
     "ex. 100.x.y.z (IP Tailscale)" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "e.g. 100.x.y.z (Tailscale IP)" } } }
@@ -496,17 +469,8 @@
     "Pic : %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Peak: %@" } } }
     },
-    "Pic aujourd'hui : %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Peak today: %@" } } }
-    },
     "vs hier : %@%lld %" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "vs yesterday: %@%lld %" } } }
-    },
-    "≈ %.2f € · %.1f kg CO₂ évités" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "≈ %.2f € · %.1f kg CO₂ avoided" } } }
-    },
-    "Économie du jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Savings today" } } }
     },
     "Économies" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Savings" } } }
@@ -574,9 +538,6 @@
     "Utilisée localement pour calculer lever, coucher et élévation du soleil dans le tableau de bord. Jamais transmise." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Used locally to compute sunrise, sunset and sun elevation in the dashboard. Never transmitted." } } }
     },
-    "Zendure Monitor — Tableau de bord" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor — Dashboard" } } }
-    },
     "Flux d'énergie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Energy flow" } } }
     },
@@ -592,17 +553,8 @@
     "Tension" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Voltage" } } }
     },
-    "Autonomie estimée" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimated runtime" } } }
-    },
-    "Plage SOC configurée" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Configured SOC range" } } }
-    },
     "Température" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Temperature" } } }
-    },
-    "Signal WiFi" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "WiFi signal" } } }
     },
     "Numéro de série" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Serial number" } } }
@@ -618,12 +570,6 @@
     },
     "Mise à jour" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Updated" } } }
-    },
-    "collecteur 24/7" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "24/7 collector" } } }
-    },
-    "Record : %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Best: %@" } } }
     },
     "Aucun appareil trouvé. Vérifiez que le SolarFlow est sur le même réseau, et que son API locale est active (app Zendure : ajouter un HEMS puis le quitter)." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No device found. Check that the SolarFlow is on the same network and that its local API is enabled (Zendure app: add a HEMS, then quit it)." } } }
@@ -648,9 +594,6 @@
     },
     "Total : %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Total: %@" } } }
-    },
-    "L'historique se construira jour après jour." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "History will build up day after day." } } }
     },
     "Hôte de secours" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fallback host" } } }
@@ -684,9 +627,6 @@
     },
     "Pas de données" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No data" } } }
-    },
-    "Pas encore de données" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No data yet" } } }
     },
     "Production solaire" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar production" } } }
@@ -1117,9 +1057,6 @@
     "consommation totale" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "total consumption" } } }
     },
-    "Soutirage réseau mesuré par le Smart CT (%@). Consommation totale de la maison = réseau + injection SolarFlow." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid draw measured by the Smart CT (%@). Home total consumption = grid + SolarFlow output." } } }
-    },
     "Compteur Smart CT (optionnel)" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT meter (optional)" } } }
     },
@@ -1351,12 +1288,6 @@
     "%lld %%" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld %%" } } }
     },
-    "Solaire du jour : %lld %% direct · %lld %% stocké" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's solar: %lld %% direct · %lld %% stored" } } }
-    },
-    "vs hier : %@%lld %%" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "vs yesterday: %@%lld %%" } } }
-    },
     "Basculer automatiquement" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Switch automatically" } } }
     },
@@ -1440,15 +1371,6 @@
     },
     "Le serveur coupe la connexion en boucle — une autre intégration utilise probablement la même Cloud Key (Home Assistant, ioBroker, l'app sur un autre Mac…). Le cloud Zendure n'accepte qu'une session temps réel par clé. Nouvel essai dans 15 s…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The server keeps dropping the connection — another integration is probably using the same Cloud Key (Home Assistant, ioBroker, the app on another Mac…). Zendure's cloud accepts only one real-time session per key. Retrying in 15 s…" } } }
-    },
-    "Base" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Baseline" } } }
-    },
-    "Index" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Index" } } }
-    },
-    "Valeur" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Value" } } }
     },
     "%@ %lld %%" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ %lld %%" } } }
@@ -1606,15 +1528,6 @@
     "Connexion : Cloud Zendure — bascule auto" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connection: Zendure Cloud — auto-switched" } } }
     },
-    "Flux mesurés par le SolarFlow. Smart CT injoignable — il n'est lisible que depuis le réseau local, pas via le cloud : le soutirage direct de la maison (liaison grise) n'est pas mesuré pour l'instant." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Flows measured by the SolarFlow. Smart CT unreachable — it can only be read on the local network, not through the cloud: the house's direct grid draw (grey link) is not measured for now." } } }
-    },
-    "Flux mesurés par le SolarFlow. Le soutirage direct de la maison sur le réseau public (liaison grise) n'est pas mesuré : renseignez le Smart CT dans Réglages → Réseau pour l'afficher en réel." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Flows measured by the SolarFlow. The house's direct draw from the public grid (grey link) is not measured: enter the Smart CT in Settings → Network to show it for real." } } }
-    },
-    "Réseau : %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid: %@" } } }
-    },
     "Passe en Cloud quand le SolarFlow ne répond plus en local (typiquement hors du réseau domestique) et revient en local dès qu'il répond à nouveau. Nécessite une Cloud Key enregistrée." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Switches to the cloud when the SolarFlow stops answering locally (typically away from the home network) and back to local as soon as it answers again. Requires a saved Cloud Key." } } }
     },
@@ -1744,9 +1657,6 @@
     "Déployée" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expanded" } } }
     },
-    "Mesure" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reading" } } }
-    },
     "Niveau de batterie %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery level %@" } } }
     },
@@ -1770,9 +1680,6 @@
     },
     "Soutirage direct du réseau non mesuré" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Direct grid draw not measured" } } }
-    },
-    "Tendance" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Trend" } } }
     },
     "Vers la maison %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "To home %@" } } }

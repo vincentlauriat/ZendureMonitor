@@ -183,7 +183,6 @@ Sources/
   SmartCT.swift             SmartMeter3CT local report (per-phase + total grid draw)
   Discovery.swift           Bonjour browser (_zendure._tcp + _http._tcp) resolving hostnames
   MenuView.swift            dropdown panel (header with icon actions, cards, period selector)
-  DashboardView.swift       dashboard window (flow diagram + full indicator cards)
   SunRoad/                  SunRoad window: SceneKit scene (OSM buildings/roads, sun arc,
                             panels, shadows), HUD, timeline, sidebar (arrays with live
                             azimuth/tilt sliders, ephemerides, twilights, yield, weather)
