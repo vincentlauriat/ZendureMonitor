@@ -16,7 +16,7 @@ Au premier lancement, la barre de menu affiche `☀️ — W` : l'application ne
 2. Cliquez sur **Rechercher sur le réseau**. L'application parcourt le réseau en Bonjour/mDNS et liste les appareils Zendure trouvés (nom du type `Zendure-solarFlow2400Pro-…`).
 3. Cliquez sur **Utiliser** à côté de l'appareil trouvé, puis sur **Tester la connexion**. En cas de succès, la ligne verte affiche « Connecté », la production actuelle, le niveau de batterie et le numéro de série.
 
-![Onglet Appareil des réglages](../images/settings-device.png)
+![Le volet Connexion des réglages](../images/settings-connection.png)
 
 *L'onglet Appareil de la 2.x (devenu le volet Connexion) : recherche réseau, test de connexion et intervalle de rafraîchissement.*
 

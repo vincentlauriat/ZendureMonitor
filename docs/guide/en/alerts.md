@@ -12,7 +12,7 @@ In **Settings → Notifications**, the **low battery alert** (on by default) sen
 
 ![Notification settings tab](../images/settings-notifications.png)
 
-*The Notifications pane: low battery alert and optional notifications.*
+*The Notifications pane: low battery alert, optional notifications and fault alerts.*
 
 ## Optional notifications
 

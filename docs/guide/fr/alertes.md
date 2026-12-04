@@ -12,7 +12,7 @@ Dans **Réglages → Notifications**, l'**alerte batterie faible** (activée par
 
 ![Onglet Notifications des réglages](../images/settings-notifications.png)
 
-*Le volet Notifications : alerte batterie faible et notifications optionnelles.*
+*Le volet Notifications : alerte batterie faible, notifications optionnelles et alertes de panne.*
 
 ## Notifications optionnelles
 
