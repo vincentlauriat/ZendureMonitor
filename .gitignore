@@ -27,3 +27,7 @@ __pycache__/
 # Swift package build output
 .build/
 .swiftpm/
+
+# Local tool output
+.archify/
+.claude/worktrees/

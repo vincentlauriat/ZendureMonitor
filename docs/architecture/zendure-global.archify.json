@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Zendure Monitor 3.0 — fonctionnement global, du panneau solaire au Mac",
+    "output": "docs/architecture/zendure-global.html",
+    "quality_profile": "showcase",
+    "locale": "fr"
+  },
+  "components": [
+    { "id": "user", "type": "external", "label": "Vous", "sublabel": "Mac, iPhone via Tailscale", "icon": "person", "pos": [40, 40], "size": [150, 60] },
+    { "id": "window", "type": "frontend", "label": "Fenêtre principale", "sublabel": "Maintenant · Mesures · Soleil", "pos": [250, 40], "size": [170, 60], "tag": "Historique · Appareils" },
+    { "id": "menubar", "type": "frontend", "label": "Barre des menus", "sublabel": "soleil vert / bleu / orange", "pos": [480, 40], "size": [170, 60], "tag": "panneau compact" },
+    { "id": "widget", "type": "frontend", "label": "Widgets", "sublabel": "petit · moyen · grand", "pos": [710, 40], "size": [150, 60], "tag": "App Group" },
+    { "id": "intents", "type": "frontend", "label": "Raccourcis · Siri", "sublabel": "lecture seule", "pos": [920, 40], "size": [150, 60] },
+
+    { "id": "store", "type": "database", "label": "EnergyStore", "sublabel": "fichiers mensuels, 2 ans", "pos": [250, 210], "size": [170, 60] },
+    { "id": "monitor", "type": "backend", "label": "Monitor", "sublabel": "relevé toutes les 5 s", "pos": [480, 210], "size": [170, 64], "tag": "alertes · notifications" },
+    { "id": "zcloud", "type": "cloud", "label": "Zendure Cloud", "sublabel": "MQTT secours + historique compte", "pos": [920, 160], "size": [200, 60] },
+    { "id": "meteo", "type": "cloud", "label": "Open-Meteo · OSM", "sublabel": "nuages, prévision, bâtiments", "pos": [920, 260], "size": [200, 60] },
+    { "id": "github", "type": "cloud", "label": "GitHub · Sparkle", "sublabel": "appcast, mises à jour", "pos": [920, 360], "size": [200, 60] },
+
+    { "id": "pi", "type": "backend", "label": "Collecteur 24/7", "sublabel": "Raspberry Pi raspcorse", "pos": [40, 360], "size": [170, 60], "tag": "Python · SQLite · :8897" },
+    { "id": "ct", "type": "backend", "label": "Smart CT", "sublabel": "pinces sur l'arrivée", "pos": [700, 360], "size": [150, 60], "tag": "API HTTP locale" },
+
+    { "id": "panels", "type": "external", "label": "Panneaux solaires", "sublabel": "5,4 kWc, courant continu", "pos": [40, 540], "size": [170, 60] },
+    { "id": "solarflow", "type": "backend", "label": "SolarFlow", "sublabel": "MPPT · onduleur · batteries", "pos": [300, 540], "size": [190, 64], "tag": "API zenSDK :80" },
+    { "id": "home", "type": "external", "label": "Maison", "sublabel": "appareils en 230 V", "pos": [580, 540], "size": [150, 60] },
+    { "id": "meter", "type": "external", "label": "Tableau · compteur", "sublabel": "Linky", "pos": [790, 540], "size": [150, 60] },
+    { "id": "grid", "type": "external", "label": "Réseau public", "sublabel": "Enedis", "pos": [1000, 540], "size": [130, 60] },
+    { "id": "offgrid", "type": "external", "label": "Prise hors-réseau", "sublabel": "secours du SolarFlow", "pos": [300, 690], "size": [190, 60] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Mac — Zendure Monitor 3.0 (macOS 26)", "wraps": ["window", "menubar", "widget", "intents", "store", "monitor"] },
+    { "kind": "region", "label": "Installation électrique", "wraps": ["panels", "solarflow", "home", "meter", "grid", "offgrid"] },
+    { "kind": "region", "label": "Internet", "wraps": ["zcloud", "meteo", "github"] }
+  ],
+  "connections": [
+    { "id": "user-window", "from": "user", "to": "window", "label": "regarde", "variant": "emphasis" },
+    { "id": "window-monitor", "from": "window", "to": "monitor", "label": "état publié" },
+    { "id": "menubar-monitor", "from": "monitor", "to": "menubar", "label": "état" },
+    { "id": "monitor-widget", "from": "monitor", "to": "widget", "label": "snapshot JSON", "variant": "dashed" },
+    { "id": "intents-monitor", "from": "intents", "to": "monitor", "label": "lit l'état" },
+    { "id": "monitor-store", "from": "monitor", "to": "store", "label": "courbes 5 min" },
+    { "id": "monitor-solarflow", "from": "monitor", "to": "solarflow", "label": "HTTP report / write", "variant": "emphasis" },
+    { "id": "monitor-ct", "from": "monitor", "to": "ct", "label": "HTTP soutirage" },
+    { "id": "monitor-pi", "from": "monitor", "to": "pi", "label": "Tailscale :8897" },
+    { "id": "monitor-zcloud", "from": "monitor", "to": "zcloud", "label": "si local injoignable", "variant": "dashed" },
+    { "id": "monitor-meteo", "from": "monitor", "to": "meteo", "label": "HTTPS" },
+    { "id": "monitor-github", "from": "monitor", "to": "github", "label": "Sparkle", "variant": "dashed" },
+    { "id": "pi-solarflow", "from": "pi", "to": "solarflow", "label": "relève 24/7" },
+    { "id": "panels-solarflow", "from": "panels", "to": "solarflow", "label": "DC", "variant": "emphasis" },
+    { "id": "solarflow-home", "from": "solarflow", "to": "home", "label": "AC 230 V", "variant": "emphasis" },
+    { "id": "meter-home", "from": "meter", "to": "home", "label": "soutirage" },
+    { "id": "grid-meter", "from": "grid", "to": "meter", "label": "import · export" },
+    { "id": "ct-meter", "from": "ct", "to": "meter", "label": "mesure" },
+    { "id": "solarflow-offgrid", "from": "solarflow", "to": "offgrid", "label": "secours" }
+  ],
+  "cards": [
+    { "dot": "amber", "title": "Le courant", "items": ["Les panneaux chargent le SolarFlow en continu ; son onduleur alimente la maison en 230 V", "Le réseau complète quand la production et la batterie ne suffisent pas", "Le Smart CT mesure l'arrivée : c'est lui qui dit si la maison tire du réseau"] },
+    { "dot": "emerald", "title": "Le Mac", "items": ["Monitor relève le SolarFlow et le Smart CT toutes les 5 s en local", "Il garde deux ans de courbes, envoie les alertes et nourrit widgets et Raccourcis", "Le pilotage de la batterie passe par « Ajuster les limites… », jamais par un widget ou Siri"] },
+    { "dot": "cyan", "title": "Le Pi et Internet", "items": ["Le collecteur sur raspcorse relève 24/7 quand le Mac dort ; l'app fusionne ses courbes", "Zendure Cloud prend le relais si l'API locale ne répond pas", "Open-Meteo pour la prévision, OSM pour la scène 3D, GitHub pour les mises à jour"] }
+  ]
+}
