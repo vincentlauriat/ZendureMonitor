@@ -13,9 +13,14 @@ struct OnboardingSheet: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Onboarding.dismissedKey) private var dismissed = false
-    @State private var step = 0
+    @State private var step: Int
 
     private static let stepCount = 3
+
+    /// `startingStep` : étape affichée à l'ouverture (0 à 2) ; sert aux rendus de test.
+    init(startingStep: Int = 0) {
+        _step = State(initialValue: min(max(startingStep, 0), Self.stepCount - 1))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

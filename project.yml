@@ -105,8 +105,26 @@ targets:
       - path: Sources/Cloud/CloudService.swift
       - path: Sources/Cloud/KeychainHelper.swift
       - path: Sources/Intents/SolarStatusSummary.swift
+      # Rendu hors écran de la feuille de bienvenue (Tests/OnboardingRenderTests).
+      - path: Sources/Main/OnboardingSheet.swift
+      - path: Sources/SettingsView.swift
+      - path: Sources/LocationFetcher.swift
+      - path: Sources/LoginItem.swift
+      - path: Sources/Updater.swift
+      - path: Sources/Components/PanelArraysSection.swift
+      - path: Sources/Components/ZendureAccountSignIn.swift
+      - path: Sources/PermissionsStatus.swift
+      - path: Sources/Components/PanelGlyph.swift
+      - path: Sources/MenuView.swift
+      - path: Sources/Theme/EnergyPalette.swift
+      - path: Sources/HistoryNavigation.swift
+      - path: Sources/Main/MainNavigation.swift
+      - path: Sources/Main/ConnectionStatus.swift
+      - path: Sources/Cloud/HistoryService.swift
+      - path: Sources/Components/SmartCTControls.swift
     dependencies:
       - package: ZendureCore
+      - package: Sparkle
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitorTests
