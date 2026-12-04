@@ -111,7 +111,8 @@ enum ZendureParser {
     /// Parses a `/properties/report` payload. The report nests values under
     /// `properties` on current firmwares, but older ones return them flat —
     /// both shapes are accepted, and numbers may arrive as Int, Double or String.
-    static func parse(_ data: Data) throws -> DeviceState {
+    /// `now` stamps the reading: it decides which day its energy is counted in.
+    static func parse(_ data: Data, now: Date = Date()) throws -> DeviceState {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw ZendureError.badPayload
         }
@@ -162,7 +163,7 @@ enum ZendureParser {
                 )
             }
         }
-        state.updatedAt = .now
+        state.updatedAt = now
         return state
     }
 

@@ -256,6 +256,9 @@ final class Monitor: ObservableObject {
     private let defaults: UserDefaults
     private let transport: HTTPTransport
     private let now: () -> Date
+    /// Attente injectable (délai de réveil) : les tests l'enregistrent au
+    /// lieu de dormir.
+    private let sleep: (Duration) async -> Void
     private let notifier: Notifier
     private let widgets: WidgetReloader
     private let credentials: CredentialStore
@@ -287,6 +290,7 @@ final class Monitor: ObservableObject {
     init(defaults: UserDefaults = .standard,
          transport: HTTPTransport = URLSessionTransport(),
          now: @escaping () -> Date = { Date() },
+         sleep: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) },
          notifier: Notifier = SystemNotifier(),
          widgets: WidgetReloader = SystemWidgetReloader(),
          credentials: CredentialStore = KeychainCredentialStore(),
@@ -295,6 +299,7 @@ final class Monitor: ObservableObject {
         self.defaults = defaults
         self.transport = transport
         self.now = now
+        self.sleep = sleep
         self.notifier = notifier
         self.widgets = widgets
         self.credentials = credentials
@@ -391,13 +396,16 @@ final class Monitor: ObservableObject {
     /// toutes les 15 s.
     private func handleWake() {
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard let self else { return }
-            if self.connectionMode == .cloud {
-                self.startCloudService()
-            }
-            self.scheduleRestart()
+            await self?.resumeAfterWake()
         }
+    }
+
+    func resumeAfterWake() async {
+        await sleep(.seconds(3))
+        if connectionMode == .cloud {
+            startCloudService()
+        }
+        scheduleRestart()
     }
 
     /// Au moins une alerte activée : sans autorisation, elle ne s'afficherait pas.
@@ -837,7 +845,7 @@ final class Monitor: ObservableObject {
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw ZendureError.badResponse(http.statusCode)
         }
-        return try ZendureParser.parse(data)
+        return try ZendureParser.parse(data, now: now())
     }
 
     // MARK: - Smart CT
@@ -895,10 +903,6 @@ final class Monitor: ObservableObject {
         struct ServerDay: Decodable { let day: String; let wh: Double }
         struct ServerToday: Decodable { let day: String; let wh: Double }
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-
         do {
             guard let dailyURL = URL(string: "http://\(server)/daily?days=90"),
                   let todayURL = URL(string: "http://\(server)/today") else { return }
@@ -908,7 +912,7 @@ final class Monitor: ObservableObject {
             let today = try JSONDecoder().decode(ServerToday.self, from: todayData)
 
             var merged = days.compactMap { entry -> DayEnergy? in
-                guard let date = formatter.date(from: entry.day) else { return nil }
+                guard let date = DayKey.date(from: entry.day) else { return nil }
                 return DayEnergy(day: entry.day, date: date, wh: entry.wh)
             }
             // Le collecteur peut avoir démarré après l'app : garder le meilleur
@@ -1011,15 +1015,12 @@ final class Monitor: ObservableObject {
 
     /// All stored days (≤ 90, pruned), oldest first.
     private func collectDailyEnergy() -> [DayEnergy] {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
         let cutoff = Calendar.current.date(byAdding: .day, value: -90, to: now())!
 
         var days: [DayEnergy] = []
         for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("energyWh-") {
             let dayString = String(key.dropFirst("energyWh-".count))
-            guard let date = formatter.date(from: dayString) else { continue }
+            guard let date = DayKey.date(from: dayString) else { continue }
             if date < cutoff {
                 defaults.removeObject(forKey: key)
                 continue
@@ -1037,20 +1038,13 @@ final class Monitor: ObservableObject {
 
     /// Clé de jour en fuseau LOCAL — la courbe 5 min et l'historique raisonnent
     /// en heure locale ; l'ancien format ISO8601 basculait le jour à minuit UTC.
-    private static let dayKeyFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
-
     static func dayKey(_ date: Date) -> String {
-        dayKeyFormatter.string(from: date)
+        DayKey.string(from: date)
     }
 
     /// Inverse de `dayKey` : minuit local du jour `yyyy-MM-dd`.
     static func date(fromDayKey key: String) -> Date? {
-        dayKeyFormatter.date(from: key)
+        DayKey.date(from: key)
     }
 
     // MARK: - Alertes batterie (par appareil)

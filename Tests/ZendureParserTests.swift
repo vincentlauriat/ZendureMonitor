@@ -82,6 +82,12 @@ final class ZendureParserTests: XCTestCase {
         XCTAssertEqual(state.batteryFlow, -290)
     }
 
+    func testReadingIsStampedWithGivenClock() throws {
+        let stamp = Date(timeIntervalSince1970: 1_800_000_000)
+        let json = #"{"properties": {"solarInputPower": 100}}"#
+        XCTAssertEqual(try ZendureParser.parse(Data(json.utf8), now: stamp).updatedAt, stamp)
+    }
+
     func testBadPayloadThrows() {
         XCTAssertThrowsError(try ZendureParser.parse(Data("[1,2,3]".utf8)))
         XCTAssertThrowsError(try ZendureParser.parse(Data("not json".utf8)))
