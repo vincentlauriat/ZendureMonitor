@@ -220,7 +220,7 @@ actor EnergyStore {
         guard let cutoff = Calendar.current.date(byAdding: .day, value: -Self.retentionDays, to: now)
         else { return 0 }
         // Un mois dont le dernier jour précède le jour limite est entièrement périmé.
-        let cutoffMonth = String(Self.dayFormatter.string(from: cutoff).prefix(7))
+        let cutoffMonth = String(DayKey.string(from: cutoff).prefix(7))
         let months = storedMonthKeys()
         guard let newest = months.last else { return 0 }
         guard newest >= cutoffMonth else {
@@ -443,13 +443,6 @@ actor EnergyStore {
     }
 
     // MARK: - Clés
-
-    private static let dayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
 
     /// `yyyy-MM` d'un jour `yyyy-MM-dd` bien formé, nil sinon.
     static func monthKey(_ day: String) -> String? {

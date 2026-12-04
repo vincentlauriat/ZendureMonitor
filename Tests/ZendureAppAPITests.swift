@@ -1,4 +1,5 @@
 import XCTest
+import ZendureCore
 
 /// Tests du client de l'API privée de l'app Zendure (historique tdengine) —
 /// constructeurs de requêtes et parseurs purs, sans réseau.
@@ -98,7 +99,7 @@ final class ZendureAppAPITests: XCTestCase {
     }
 
     func testDateStrings() {
-        let reference = EnergyDay.formatter.date(from: "2026-08-10")!
+        let reference = DayKey.date(from: "2026-08-10")!
         let dates = ZendureAppAPI.dateStrings(back: 3, from: reference)
         XCTAssertEqual(dates, ["2026-08-08", "2026-08-09", "2026-08-10"])
         XCTAssertEqual(ZendureAppAPI.dateStrings(back: 365, from: reference).count, 365)

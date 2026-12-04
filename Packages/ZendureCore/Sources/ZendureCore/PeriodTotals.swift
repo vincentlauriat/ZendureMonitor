@@ -111,17 +111,8 @@ public enum PeriodCalendar {
         return calendar
     }()
 
-    private static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = calendar
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
-
-    public static func dayKey(_ date: Date) -> String { formatter.string(from: date) }
-    public static func date(fromDayKey key: String) -> Date? { formatter.date(from: key) }
+    public static func dayKey(_ date: Date) -> String { DayKey.string(from: date) }
+    public static func date(fromDayKey key: String) -> Date? { DayKey.date(from: key) }
 
     private static func component(_ kind: PeriodKind) -> Calendar.Component {
         switch kind {

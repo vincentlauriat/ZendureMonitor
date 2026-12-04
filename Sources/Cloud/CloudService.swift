@@ -38,12 +38,18 @@ final class CloudService: @unchecked Sendable {
     /// callbacks MQTT (queue série du client).
     private var lastConnectAt: Date?
     private var rapidDropCount = 0
+    /// Horloge de la détection de takeover (injectable pour les tests).
+    private let now: () -> Date
     private let stateQueue = DispatchQueue(label: "fr.lauriat.ZendureMonitor.cloud-state")
     private let pollQueue = DispatchQueue(label: "fr.lauriat.ZendureMonitor.cloud-poll")
 
     /// Intervalle du poll de secours `properties/read getAll` (secondes) —
     /// les rapports spontanés arrivent en plus, dès que l'appareil publie.
     var pollInterval: Int = 60
+
+    init(now: @escaping () -> Date = { Date() }) {
+        self.now = now
+    }
 
     // MARK: - Cycle de vie
 
@@ -118,7 +124,7 @@ final class CloudService: @unchecked Sendable {
             guard let self else { return }
             switch state {
             case .connected:
-                self.lastConnectAt = Date()
+                self.noteConnected()
                 // Les deux formes de topic : selon le firmware, les appareils
                 // publient sur l'une ou l'autre.
                 var topics: [String] = []
@@ -133,17 +139,8 @@ final class CloudService: @unchecked Sendable {
             case .disconnected(let reason):
                 self.pollTimer?.cancel()
                 self.pollTimer = nil
-                // Fermeture < 10 s après une connexion réussie : compter les
-                // occurrences consécutives pour diagnostiquer un takeover.
-                if let connectedAt = self.lastConnectAt,
-                   Date().timeIntervalSince(connectedAt) < 10 {
-                    self.rapidDropCount += 1
-                } else {
-                    self.rapidDropCount = 0
-                }
-                self.lastConnectAt = nil
                 self.scheduleReconnect(reason: reason,
-                                       suspectedTakeover: self.rapidDropCount >= 3)
+                                       suspectedTakeover: self.noteDisconnected())
             case .idle, .connecting:
                 break
             }
@@ -154,6 +151,23 @@ final class CloudService: @unchecked Sendable {
         }
 
         client.connect()
+    }
+
+    func noteConnected() {
+        lastConnectAt = now()
+    }
+
+    /// Fermeture < 10 s après une connexion réussie : compter les occurrences
+    /// consécutives pour diagnostiquer un takeover. Vrai à partir de la 3e.
+    func noteDisconnected() -> Bool {
+        if let connectedAt = lastConnectAt,
+           now().timeIntervalSince(connectedAt) < 10 {
+            rapidDropCount += 1
+        } else {
+            rapidDropCount = 0
+        }
+        lastConnectAt = nil
+        return rapidDropCount >= 3
     }
 
     /// Reconnexion : les credentials MQTT peuvent avoir expiré, donc on repart

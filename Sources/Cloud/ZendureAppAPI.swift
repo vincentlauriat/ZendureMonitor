@@ -1,4 +1,5 @@
 import Foundation
+import ZendureCore
 
 /// Client de l'API PRIVÉE de l'app mobile Zendure — la seule voie connue vers
 /// l'historique d'énergie (endpoints tdengine). Totalement isolée du chemin
@@ -246,7 +247,7 @@ enum ZendureAppAPI {
         guard count > 0 else { return [] }
         return (0..<count).reversed().compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: -offset, to: reference) else { return nil }
-            return EnergyDay.formatter.string(from: day)
+            return DayKey.string(from: day)
         }
     }
 }

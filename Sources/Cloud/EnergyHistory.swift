@@ -1,4 +1,5 @@
 import Foundation
+import ZendureCore
 
 /// Un jour d'historique d'énergie renvoyé par l'endpoint tdengine de l'API
 /// privée de l'app Zendure. Les champs sont gardés bruts (clé → valeur) car
@@ -11,14 +12,7 @@ struct EnergyDay: Codable, Equatable, Identifiable {
     var id: String { date }
 
     /// Date réelle pour l'axe X des graphiques.
-    var dateValue: Date? { Self.formatter.date(from: date) }
-
-    static let formatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        return f
-    }()
+    var dateValue: Date? { DayKey.date(from: date) }
 }
 
 /// Libellés français des métriques d'historique connues (relevées dans le

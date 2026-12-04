@@ -35,12 +35,9 @@ public enum DeepLink: Equatable, Sendable {
     /// The day key if it names a real calendar day (`2026-02-30` is rejected),
     /// compared as text so no time zone can shift it.
     static func validDay(_ text: String) -> String? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd"
-        guard let date = formatter.date(from: text), formatter.string(from: date) == text else { return nil }
+        let utc = TimeZone(identifier: "UTC")!
+        guard let date = DayKey.date(from: text, in: utc),
+              DayKey.string(from: date, in: utc) == text else { return nil }
         return text
     }
 }

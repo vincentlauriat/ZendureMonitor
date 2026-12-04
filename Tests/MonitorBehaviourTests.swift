@@ -96,6 +96,8 @@ final class MonitorBehaviourTests: XCTestCase {
     private var notifier: FakeNotifier!
     private var widgets: FakeWidgets!
     private var credentials: FakeCredentials!
+    /// Durées demandées à l'attente injectée (aucune attente réelle).
+    private var sleeps: [Duration] = []
 
     /// Prépare les doublures ; `seed` remplit les réglages AVANT l'init de Monitor.
     private func makeMonitor(_ seed: (UserDefaults) -> Void = { _ in }) -> Monitor {
@@ -110,10 +112,12 @@ final class MonitorBehaviourTests: XCTestCase {
         widgets = FakeWidgets()
         credentials = FakeCredentials()
         let clock = clock!
+        sleeps = []
         // Magasin d'énergie jetable, supprimé après les écritures en cours.
         let storeRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("ZendureMonitor-energy-\(UUID().uuidString)", isDirectory: true)
         let monitor = Monitor(defaults: defaults, transport: transport, now: { clock.now },
+                              sleep: { [weak self] in self?.sleeps.append($0) },
                               notifier: notifier, widgets: widgets, credentials: credentials,
                               energyStore: EnergyStore(root: storeRoot), startLoops: false)
         addTeardownBlock { @MainActor in
@@ -425,6 +429,34 @@ final class MonitorBehaviourTests: XCTestCase {
         await monitor.refresh()
         XCTAssertEqual(monitor.energyTodayWh, 0, "l'intervalle d'erreur n'est pas crédité")
         XCTAssertEqual(monitor.todayCurves.solarWh, 0, accuracy: 0.001)
+    }
+
+    // MARK: - Réveil et changement de jour
+
+    func testWakeWaitsThreeSecondsBeforeRestarting() async {
+        let monitor = makeMonitor()
+        await monitor.resumeAfterWake()
+        XCTAssertEqual(sleeps, [.seconds(3)], "le Wi-Fi a 3 s pour remonter avant le poll")
+    }
+
+    /// Mode local : la lecture est datée par l'horloge de Monitor, pas par
+    /// l'horloge réelle — le compteur du jour bascule à minuit local.
+    func testLocalEnergyRollsOverAtLocalMidnight() async {
+        let monitor = makeMonitor { $0.set(["A"], forKey: "deviceHosts") }
+        transport.set(url("A"), json: report(solar: 3600))
+        let midnight = Calendar.current.startOfDay(
+            for: Calendar.current.date(byAdding: .day, value: 1, to: t0)!)
+        clock.now = midnight - 20
+        await monitor.refresh()
+        clock.advance(10)
+        await monitor.refresh()
+        XCTAssertEqual(monitor.energyTodayWh, 10, accuracy: 0.001)
+
+        clock.advance(15)
+        await monitor.refresh()
+        XCTAssertEqual(monitor.energyTodayWh, 0, "nouveau jour : compteur remis à zéro")
+        XCTAssertEqual(defaults.double(forKey: "energyWh-\(dayKey(0))"), 10, accuracy: 0.001)
+        XCTAssertNotNil(defaults.object(forKey: "energyWh-\(dayKey(1))"))
     }
 
     // MARK: - Watchdogs par appareil
