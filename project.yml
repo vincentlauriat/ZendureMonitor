@@ -115,6 +115,11 @@ targets:
       - path: Sources/Components/ZendureAccountSignIn.swift
       - path: Sources/PermissionsStatus.swift
       - path: Sources/Components/PanelGlyph.swift
+      - path: Sources/MenuView.swift
+      - path: Sources/Theme/EnergyPalette.swift
+      - path: Sources/HistoryNavigation.swift
+      - path: Sources/Main/MainNavigation.swift
+      - path: Sources/Main/ConnectionStatus.swift
       - path: Sources/Cloud/HistoryService.swift
       - path: Sources/Components/SmartCTControls.swift
     dependencies:

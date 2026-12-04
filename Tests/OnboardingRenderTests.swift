@@ -37,6 +37,47 @@ final class OnboardingRenderTests: XCTestCase {
         }
     }
 
+    /// Panneau de la barre des menus (MenuBarExtra), alimenté par un transport factice :
+    /// deux SolarFlow (~600 W solaire, SOC ~75 %) et un Smart CT qui soutire un peu.
+    func testRenderMenuBarPanel() async throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let suite = "test-panel-render-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        defaults.set(["sf-a.local", "sf-b.local"], forKey: "deviceHosts")
+        defaults.set("ct.local", forKey: "ctHost")
+
+        func url(_ host: String) -> String { "http://\(host)/properties/report" }
+        func report(sn: String, solar: Int, home: Int, soc: Int, pack: Int) -> String {
+            #"{"sn":"\#(sn)","properties":{"solarInputPower":\#(solar),"outputHomePower":\#(home),"electricLevel":\#(soc),"outputPackPower":\#(pack),"packInputPower":0,"gridInputPower":0}}"#
+        }
+        let transport = MonitorBehaviourTests.FakeTransport()
+        transport.set(url("sf-a.local"), json: report(sn: "SN-A", solar: 320, home: 250, soc: 76, pack: 60))
+        transport.set(url("sf-b.local"), json: report(sn: "SN-B", solar: 280, home: 230, soc: 74, pack: 40))
+        transport.set(url("ct.local"), json: #"{"a_aprt_power":40,"b_aprt_power":30,"c_aprt_power":50,"total_power":120}"#)
+
+        let monitor = Monitor(defaults: defaults, transport: transport,
+                              notifier: MonitorBehaviourTests.FakeNotifier(),
+                              widgets: MonitorBehaviourTests.FakeWidgets(),
+                              credentials: MonitorBehaviourTests.FakeCredentials(),
+                              startLoops: false)
+        await monitor.refresh()
+        XCTAssertNotNil(monitor.state, "le panneau doit avoir des données")
+        XCTAssertNotNil(monitor.ctReport)
+
+        for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            let root = MenuView()
+                .environmentObject(monitor)
+                .defaultAppStorage(defaults)
+                .background(Color(nsColor: .windowBackgroundColor))
+            try render(root, appearance: appearance, to: "\(dir)/panel-\(name).png")
+        }
+    }
+
     private func render<V: View>(_ view: V, appearance: NSAppearance.Name, to path: String) throws {
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize
