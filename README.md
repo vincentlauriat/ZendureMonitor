@@ -62,7 +62,7 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 
 ## Screenshots
 
-> The images below are the 2.6 captures; 3.0 captures replace them with the next landing-page update. The features they show carry over: the 3.0 main window hosts the same energy flow, History and Sun scene.
+> Main-window and Sun captures are from 3.0; the two menu-bar panel images are still 2.x captures (same content, older layout).
 
 | Light | Dark |
 |:---:|:---:|
@@ -83,11 +83,11 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 - **Schematic** — the hub-centric animated diagram: SolarFlow at the center, panels, batteries, public grid, home and the off-grid outlet around it. Shows the *topology* of the installation.
 - **Sankey** — the same flows as proportional ribbons: ribbon width is watts, so the *split* reads at a glance (how much PV goes to the house vs into the battery). Sources on the left, uses on the right, and because a Sankey visually asserts that everything in comes back out, the hub's residual is drawn explicitly as a grey "Pertes & conversion" (or "Écart de mesure") ribbon rather than silently absorbed. Without a Smart CT the unmeasured grid→home draw keeps a **fixed, hatched, non-proportional** band — giving it a width would invent a number, dropping it would claim it is zero.
 
-![Energy flow, schematic reading (2.6 capture)](docs/dashboard.png)
+![The Now section: the energy flow as a Sankey, then the Solar, Battery, Home and Grid tiles](docs/dashboard.png)
 
-The same moment and the same numbers, read as a Sankey — the grid (1.19 kW) feeds the house as a wide band that bypasses the hub entirely, while the solar production (435 W) flows through it:
+The flow card alone — batteries full, the panels' 580 W flow through the SolarFlow to the house; ribbon width is the wattage:
 
-![Energy flow, Sankey reading (2.6 capture)](docs/dashboard-sankey.png)
+![Energy flow as a Sankey](docs/dashboard-sankey.png)
 
 **Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene, with a ±48 h timeline, real shadows, the day's sun arc and your panel arrays; its inspector holds a per-array breakdown with **azimuth and tilt sliders** that re-aim an array live, local ephemerides (NOAA algorithm, nothing leaves the Mac), the clear-sky theoretical output and the local weather (Open-Meteo) with a cloud-adjusted forecast. (SunRoad replaced the 1.x Sun window and its sky dome in 2.0; in 3.0 it became the *Sun* section of the main window, with the side panel as a standard inspector.)
 

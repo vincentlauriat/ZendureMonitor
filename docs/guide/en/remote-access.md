@@ -16,9 +16,9 @@ The SolarFlow's local API only exists on your home network, and it has **no auth
 2. Install Tailscale on your Mac. When away, the SolarFlow's LAN IP stays reachable through the tunnel.
 3. In **Settings → Connection**, set that reachable address as the **fallback host** (e.g. the battery's LAN IP routed by the subnet router, or a Tailscale `100.x.y.z` IP if you expose the device another way).
 
-![Remote settings tab](../images/settings-remote.png)
+![Remote access and collector in Settings → Connection](../images/settings-remote.png)
 
-*The 2.x Remote tab; in 3.0 these fields are in Settings → Connection.*
+*Settings → Connection: the fallback host (remote access) and the 24/7 collector's history server.*
 
 ## How the fallback host is used
 

@@ -12,9 +12,9 @@ title: Contrôle de la batterie
 
 > ⚠️ **Ces commandes agissent réellement sur la batterie.** Elles sont envoyées à l'appareil via son API locale (`POST /properties/write`), exactement comme le ferait l'application Zendure. Modifiez ces réglages en connaissance de cause.
 
-![Onglet Contrôle des réglages](../images/settings-control.png)
+![La feuille Ajuster les limites](../images/adjust-limits.png)
 
-*L'onglet Contrôle de la 2.x ; en 3.0 les mêmes commandes sont dans la feuille Ajuster les limites.*
+*La feuille Ajuster les limites… de la section Appareils : choisir l'appareil, puis un bouton Appliquer par réglage.*
 
 ## Mode AC
 

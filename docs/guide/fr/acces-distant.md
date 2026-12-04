@@ -16,9 +16,9 @@ L'API locale du SolarFlow n'existe que sur votre réseau domestique, et elle n'a
 2. Installez Tailscale sur votre Mac. En déplacement, l'IP locale du SolarFlow reste joignable à travers le tunnel.
 3. Dans **Réglages → Connexion**, renseignez cette adresse comme **hôte de secours** (par exemple l'IP LAN de la batterie routée par le subnet router, ou une IP Tailscale `100.x.y.z` si vous exposez l'appareil autrement).
 
-![Onglet Distant des réglages](../images/settings-remote.png)
+![Accès distant et collecteur dans Réglages → Connexion](../images/settings-remote.png)
 
-*L'onglet Distant de la 2.x ; en 3.0 ces champs sont dans Réglages → Connexion.*
+*Réglages → Connexion : l'hôte de secours (accès distant) et le serveur d'historique du collecteur 24/7.*
 
 ## Comment l'hôte de secours est utilisé
 

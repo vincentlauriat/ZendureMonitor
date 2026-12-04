@@ -16,7 +16,7 @@ On first launch the menu bar shows `☀️ — W`: the app does not yet know you
 2. Click **Search on the network**. The app browses the network over Bonjour/mDNS and lists the Zendure devices it finds (names like `Zendure-solarFlow2400Pro-…`).
 3. Click **Use** next to the discovered device, then **Test connection**. On success, the green line shows "Connected", the current production, the battery level and the serial number.
 
-![Device settings tab](../images/settings-device.png)
+![The Connection settings pane](../images/settings-connection.png)
 
 *The 2.x Device tab (now the Connection pane): network discovery, connection test and refresh interval.*
 

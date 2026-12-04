@@ -6,13 +6,13 @@ title: The dashboard
 
 # The Dashboard window
 
-> **3.0:** there is no separate Dashboard window any more. The energy flow is the hero of the **Now** section of the main window (as a Sankey, with Solar, Battery, Home and Grid tiles, today's curve with the forecast and the day's savings), and the installation diagram, one card per SolarFlow and the Smart CT are in **Devices**. Open the main window from the Dock, the panel's **Open** item, or ⌘0; ⌘1 selects Now and ⌘5 Devices. The indicator cards described below are now spread over these two sections. The screenshots on this page are from 2.6 and will be refreshed.
+> **3.0:** there is no separate Dashboard window any more. The energy flow is the hero of the **Now** section of the main window (as a Sankey, with Solar, Battery, Home and Grid tiles, today's curve with the forecast and the day's savings), and the installation diagram, one card per SolarFlow and the Smart CT are in **Devices**. Open the main window from the Dock, the panel's **Open** item, or ⌘0; ⌘1 selects Now and ⌘5 Devices. The indicator cards described below are now spread over these two sections.
 
 Open it from the **blue gauge** icon in the panel header, or by double-clicking any chart in the panel. While it is open, the app also appears in the Dock and in Cmd-Tab.
 
-![Dashboard](../images/dashboard-light.png)
+![The Now section of the main window](../images/now.png)
 
-*The dashboard: the energy flow on top — shown here in "Schéma" reading, the picker switches it to Sankey — then the indicator cards.*
+*The Now section (3.0): the energy flow as a Sankey on top, then the Solar, Battery, Home and Grid tiles and today's curve.*
 
 ## The energy flow: two readings
 
@@ -34,9 +34,9 @@ Each link **animates only when energy actually flows**, in the real direction, w
 
 Here the **ribbon width is the wattage**: the split reads at a glance (how much of the solar goes to the house, how much goes into the battery). Sources are on the left (Grid, Panels, Batteries discharging), the SolarFlow in the middle, uses on the right (Home, Batteries charging, off-grid outlet).
 
-![The dashboard in Sankey reading](../images/dashboard-sankey.png)
+![The energy flow as a Sankey](../images/now-flow.png)
 
-*The same installation at the same instant, as a Sankey: the grid (1.19 kW) feeds the house as a wide band that bypasses the hub, while the solar production (435 W) flows through it.*
+*The energy flow as a Sankey (3.0): batteries full, the panels' 580 W flow through the SolarFlow to the house; ribbon width is the wattage.*
 
 Two things worth knowing when reading it:
 

@@ -12,9 +12,9 @@ title: Battery control
 
 > ⚠️ **These commands really act on the battery.** They are sent to the device through its local API (`POST /properties/write`), exactly like the Zendure app would. Change these settings knowingly.
 
-![Control settings tab](../images/settings-control.png)
+![The Adjust Limits sheet](../images/adjust-limits.png)
 
-*The 2.x Control tab; in 3.0 the same controls are in the Adjust Limits sheet.*
+*The Adjust Limits… sheet in the Devices section: pick the device, then one Apply button per setting.*
 
 ## AC mode
 
