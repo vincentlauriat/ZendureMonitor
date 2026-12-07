@@ -26,9 +26,17 @@ public enum EnergyMath {
         max(0, ctTotal - gridIn)
     }
 
-    /// Consommation totale de la maison : soutirage réseau + injection SolarFlow.
+    /// Consommation totale de la maison : sortie SolarFlow + bilan du Smart CT
+    /// (hors charge secteur). En injection, le CT est négatif : la part de la
+    /// sortie qui part au réseau n'est pas consommée par la maison.
     public static func homeTotal(ctTotal: Double, gridIn: Double, outputHome: Double) -> Double {
-        gridToHome(ctTotal: ctTotal, gridIn: gridIn) + outputHome
+        max(0, outputHome + ctTotal - gridIn)
+    }
+
+    /// Injection sur le réseau public : le Smart CT est négatif quand la
+    /// sortie du SolarFlow dépasse la consommation de la maison.
+    public static func gridExport(ctTotal: Double) -> Double {
+        max(0, -ctTotal)
     }
 
     /// Seuil de soutirage réseau (W) en dessous duquel la maison est

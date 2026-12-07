@@ -133,6 +133,18 @@ final class LimitControlTests: XCTestCase {
         XCTAssertEqual(LimitTarget.resolve(controllable: ["a", "b"], selection: "gone"), [])
     }
 
+    func testSeedSourceFallsBackToFirstWhenNothingChosen() {
+        // Deux appareils, aucun choisi : la feuille montre les valeurs du
+        // premier, pas les valeurs par défaut (« injection interdite »).
+        XCTAssertEqual(LimitTarget.seedSource(controllable: ["a", "b"], selection: nil), "a")
+    }
+
+    func testSeedSourceFollowsSelection() {
+        XCTAssertEqual(LimitTarget.seedSource(controllable: ["a", "b"], selection: "b"), "b")
+        XCTAssertEqual(LimitTarget.seedSource(controllable: ["a", "b"], selection: LimitTarget.all), "a")
+        XCTAssertNil(LimitTarget.seedSource(controllable: [], selection: nil))
+    }
+
     func testNoControllableDeviceTargetsNothing() {
         XCTAssertEqual(LimitTarget.resolve(controllable: [], selection: LimitTarget.all), [])
     }

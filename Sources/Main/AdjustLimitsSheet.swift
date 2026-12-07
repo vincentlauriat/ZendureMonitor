@@ -368,7 +368,10 @@ struct AdjustLimitsSheet: View {
 
     /// Pré-remplit les contrôles avec les valeurs actuelles du premier appareil visé.
     private func seedFromDevice() {
-        guard !seeded, let state = (shownDevices.first?.state) else { return }
+        let sourceID = readOnly
+            ? shownDevices.first?.id
+            : LimitTarget.seedSource(controllable: controllable.map(\.id), selection: targetID)
+        guard !seeded, let state = monitor.devices.first(where: { $0.id == sourceID })?.state else { return }
         seeded = true
         values.seed(from: state.limitSnapshot)
     }

@@ -142,6 +142,13 @@ public enum LimitTarget {
         if selection == all { return controllable }
         return controllable.filter { $0 == selection }
     }
+
+    /// Device whose current values seed the controls: the first target, or
+    /// the first controllable device while nothing is chosen yet, so the
+    /// sheet never shows the built-in defaults as if they were the state.
+    public static func seedSource(controllable: [String], selection: String?) -> String? {
+        resolve(controllable: controllable, selection: selection).first ?? controllable.first
+    }
 }
 
 /// Slider positions seeded from a device's current values (clamped, rounded

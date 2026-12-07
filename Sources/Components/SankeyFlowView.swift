@@ -133,6 +133,10 @@ struct SankeyFlowView: View {
         let home = gated(state.outputHomePower)
         let outlet = gated(state.offGridPower)
         let bypass = measured ? gated(gridToHomeWatts) : 0
+        // Injection : la part de la sortie SolarFlow qui repart au réseau
+        // quitte le ruban Maison pour son propre nœud.
+        let export = measured ? min(gated(EnergyMath.gridExport(ctTotal: ctTotalPower ?? 0)), home) : 0
+        let homeNet = home - export
 
         let totalIn = solar + gridIn + discharge
         let totalOut = home + charge + outlet
@@ -166,8 +170,9 @@ struct SankeyFlowView: View {
             Entry(id: "deficit", watts: deficit, ghost: 0, shown: deficit > 0),
         ].filter(\.shown)
         let rightEntries = [
-            Entry(id: "home", watts: home + bypass, ghost: ghostCap,
-                  shown: home > 0 || bypass > 0 || !measured),
+            Entry(id: "home", watts: homeNet + bypass, ghost: ghostCap,
+                  shown: homeNet > 0 || bypass > 0 || !measured),
+            Entry(id: "export", watts: export, ghost: 0, shown: export > 0),
             Entry(id: "batteryCharge", watts: charge, ghost: 0, shown: charge > 0),
             Entry(id: "outlet", watts: outlet, ghost: 0, shown: outlet > 0),
             Entry(id: "losses", watts: losses, ghost: 0, shown: losses > 0),
@@ -260,7 +265,9 @@ struct SankeyFlowView: View {
         }
         let homeSlotOffset = measured ? CGFloat(bypass) * scale : ghostCap
         output("home", nodeID: "home", slotOffset: homeSlotOffset,
-               watts: home, color: homeColor, style: .flowing)
+               watts: homeNet, color: homeColor, style: .flowing)
+        output("export", nodeID: "export", slotOffset: 0,
+               watts: export, color: gridColor, style: .flowing)
         output("charge", nodeID: "batteryCharge", slotOffset: 0,
                watts: charge, color: batteryColor, style: .flowing)
         output("outlet", nodeID: "outlet", slotOffset: 0,
@@ -280,7 +287,7 @@ struct SankeyFlowView: View {
             let labelHeight: CGFloat = 30
                 + (extra == nil ? 0 : 14)
                 + (detail == nil ? 0 : 28)
-                + (packs.isEmpty ? 0 : 17)
+                + (packs.isEmpty ? 0 : (packs.count > 3 ? 34 : 17))
             nodes.append(SankeyNode(id: id, side: side, x: side == .left ? leftX : rightX,
                                     yTop: slot.top, height: slot.height, ghostHeight: slot.ghost,
                                     width: barW, color: color, title: title, value: value,
@@ -305,6 +312,9 @@ struct SankeyFlowView: View {
              title: "Maison",
              value: Format.watts(measured ? homeTotalWatts : state.outputHomePower),
              detail: measured ? "consommation totale" : "+ réseau : non mesuré")
+        node("export", side: .right, slots: right, color: gridColor,
+             title: "Réseau public", value: Format.watts(export),
+             detail: "Injection")
         // Même chaîne que le schéma nodal (▲/▼) : basculer d'une vue à l'autre
         // ne doit jamais changer un libellé.
         node("batteryCharge", side: .right, slots: right, color: batteryColor,
@@ -503,15 +513,15 @@ struct SankeyFlowView: View {
                     .foregroundStyle(.tertiary)
             }
             if !node.packs.isEmpty {
-                HStack(spacing: 3) {
-                    ForEach(Array(node.packs.enumerated()), id: \.offset) { _, soc in
-                        Text(verbatim: soc)
-                            .font(.caption2.monospacedDigit())
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(.regularMaterial))
-                            .overlay(Capsule().strokeBorder(socColor.opacity(0.35), lineWidth: 1))
-                            .foregroundStyle(.secondary)
+                // Une pastille ne se coupe jamais (« 100 / % ») : si la rangée
+                // ne tient pas dans la colonne, elle passe sur deux lignes.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 3) { packPills(node.packs) }
+                    Grid(alignment: node.side == .left ? .trailing : .leading,
+                         horizontalSpacing: 3, verticalSpacing: 3) {
+                        ForEach(Array(stride(from: 0, to: node.packs.count, by: 2)), id: \.self) { start in
+                            GridRow { packPills(Array(node.packs[start..<min(start + 2, node.packs.count)])) }
+                        }
                     }
                 }
             }
@@ -519,6 +529,21 @@ struct SankeyFlowView: View {
         .frame(width: labelWidth, alignment: textAlignment)
         .fixedSize(horizontal: false, vertical: true)
         .position(x: edge, y: node.labelCenterY)
+    }
+
+    @ViewBuilder
+    private func packPills(_ packs: [String]) -> some View {
+        ForEach(Array(packs.enumerated()), id: \.offset) { _, soc in
+            Text(verbatim: soc)
+                .font(.caption2.monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 4)
+                .padding(.vertical, 1)
+                .background(Capsule().fill(.regularMaterial))
+                .overlay(Capsule().strokeBorder(socColor.opacity(0.35), lineWidth: 1))
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder
