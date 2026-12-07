@@ -6,31 +6,28 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.0.1</title>
-      <pubDate>Mon, 07 Dec 2026 21:57:19 +0100</pubDate>
+      <title>v3.0.2</title>
+      <pubDate>Mon, 07 Dec 2026 23:48:06 +0100</pubDate>
       
-      <sparkle:version>36</sparkle:version>
-      <sparkle:shortVersionString>3.0.1</sparkle:shortVersionString>
+      <sparkle:version>37</sparkle:version>
+      <sparkle:shortVersionString>3.0.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.0.1</h1>
-<p>A fix release for 3.0. Requires <b>macOS 26</b> or later.</p>
-<h2>Home consumption while exporting</h2>
+<h1>Zendure Monitor 3.0.2</h1>
+<p>Requires <b>macOS 26</b> or later.</p>
+<h2>Battery level in kWh</h2>
 <ul>
-<li>When the house sends surplus to the grid, <b>Home</b> no longer counts the exported power as consumed. Example: the SolarFlow outputs 580 W and 352 W go to the grid, so Home now reads <b>228 W</b> (it read 580 W).</li>
-<li>The flow diagrams show the export: the Sankey and the node view get a <b>Public grid · Export</b> flow, and the menu-bar flow line only shows what the house actually uses.</li>
-<li>The same value is used everywhere: Now tiles, menu-bar panel, Sun view, Shortcuts, VoiceOver and the day curve.</li>
-<li>Days recorded before this version keep their previous (overstated) home consumption.</li>
+<li>In <b>Measurements → Day</b>, the <i>Battery level</i> card now shows the stored energy next to the percentage: on the Minimum and Maximum, and in the hover callout (for example <code>11:00 · 61 % · 6.44 kWh</code>).</li>
+<li>The capacity comes from the battery packs reported by each SolarFlow: <b>2.4 kWh</b> for the SolarFlow 2400 Pro built-in battery and <b>2.88 kWh</b> for an AB3000L. If any pack is of a model the app does not know yet, the card stays in percent only rather than show a wrong figure.</li>
 </ul>
-<h2>Fixes</h2>
+<h2>Updates</h2>
 <ul>
-<li>Battery pack pills under the Sankey no longer break across two lines ("100 / %"). They wrap onto more rows when the window is narrow.</li>
-<li><b>Adjust Limits</b>: with several devices and none chosen yet, the sheet now shows the first device's real settings instead of defaults (it showed "Feed-in forbidden" while the batteries were exporting). The controls stay disabled until you choose a device.</li>
+<li>The update window now shows these release notes, instead of the header of the GitHub release page.</li>
 </ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.0.1/ZendureMonitor-3.0.1.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.0.2/ZendureMonitor-3.0.2.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="TH8WN0twXHL7DUTSUMnwvXOacMUTwj2Q625A2Aj1tD8AVJMBew/vEJTOIhZO29TMWZnYrP/Ie2Bc+l5M9hcYAg==" length="7509163" />
+        sparkle:edSignature="nsVYxjl6fGsDYQdpvA90hnxQFGvdqeCnTU46y4U/2ZqnftzX3K7yNzbCVBxZqwO1dl8gaq+S1fyDWeV39/X+Bg==" length="7481877" />
     </item>
 
   </channel>
