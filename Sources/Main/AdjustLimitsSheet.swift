@@ -201,7 +201,9 @@ struct AdjustLimitsSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .disabled(readOnly)
+        // Sans appareil choisi, les curseurs montrent les valeurs du premier :
+        // on les fige pour qu'un réglage ne soit pas effacé au choix suivant.
+        .disabled(readOnly || targets.isEmpty)
     }
 
     private var modeSection: some View {
@@ -244,7 +246,9 @@ struct AdjustLimitsSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .disabled(readOnly)
+        // Sans appareil choisi, les curseurs montrent les valeurs du premier :
+        // on les fige pour qu'un réglage ne soit pas effacé au choix suivant.
+        .disabled(readOnly || targets.isEmpty)
     }
 
     @ViewBuilder
@@ -368,7 +372,10 @@ struct AdjustLimitsSheet: View {
 
     /// Pré-remplit les contrôles avec les valeurs actuelles du premier appareil visé.
     private func seedFromDevice() {
-        guard !seeded, let state = (shownDevices.first?.state) else { return }
+        let sourceID = readOnly
+            ? shownDevices.first?.id
+            : LimitTarget.seedSource(controllable: controllable.map(\.id), selection: targetID)
+        guard !seeded, let state = monitor.devices.first(where: { $0.id == sourceID })?.state else { return }
         seeded = true
         values.seed(from: state.limitSnapshot)
     }

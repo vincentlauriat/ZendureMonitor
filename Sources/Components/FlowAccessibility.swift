@@ -11,7 +11,9 @@ enum FlowAccessibility {
             let home = EnergyMath.homeTotal(ctTotal: ct, gridIn: state.gridInputPower,
                                             outputHome: state.outputHomePower)
             parts.append(String(localized: "Consommation totale de la maison \(Format.watts(home))"))
-            parts.append(String(localized: "Réseau public \(Format.watts(ct))"))
+            parts.append(ct < 0
+                ? String(localized: "injection réseau \(Format.watts(-ct))")
+                : String(localized: "Réseau public \(Format.watts(ct))"))
         } else {
             parts.append(String(localized: "Vers la maison \(Format.watts(state.outputHomePower))"))
             parts.append(String(localized: "Réseau public \(Format.watts(state.gridInputPower))"))

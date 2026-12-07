@@ -122,6 +122,10 @@ targets:
       - path: Sources/Main/ConnectionStatus.swift
       - path: Sources/Cloud/HistoryService.swift
       - path: Sources/Components/SmartCTControls.swift
+      # Rendu hors écran du Sankey (injection, pastilles de packs).
+      - path: Sources/Components/SankeyFlowView.swift
+      - path: Sources/Components/WindowVisibility.swift
+      - path: Sources/Components/FlowAccessibility.swift
     dependencies:
       - package: ZendureCore
       - package: Sparkle

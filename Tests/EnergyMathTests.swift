@@ -45,6 +45,34 @@ final class EnergyMathTests: XCTestCase {
         XCTAssertEqual(EnergyMath.storedShare(storedWh: 1200, solarWh: 1000), 1)
     }
 
+    // MARK: - homeTotal
+
+    func testHomeTotalWhileDrawing() {
+        // Maison tire 120 W du réseau en plus des 300 W du SolarFlow.
+        XCTAssertEqual(EnergyMath.homeTotal(ctTotal: 120, gridIn: 0, outputHome: 300), 420)
+    }
+
+    func testHomeTotalWhileExporting() {
+        // Injection : le Smart CT mesure −286 W, la maison ne consomme que
+        // 528 − 286 = 242 W de la sortie SolarFlow.
+        XCTAssertEqual(EnergyMath.homeTotal(ctTotal: -286, gridIn: 0, outputHome: 528), 242)
+    }
+
+    func testHomeTotalExcludesACCharge() {
+        // Charge secteur 800 W, maison 150 W : le CT voit 950 W.
+        XCTAssertEqual(EnergyMath.homeTotal(ctTotal: 950, gridIn: 800, outputHome: 0), 150)
+    }
+
+    func testOutputToHomeSplitsExport() {
+        XCTAssertEqual(EnergyMath.outputToHome(ctTotal: -352, gridIn: 0, outputHome: 580), 228)
+        // Soutirage : toute la sortie va à la maison, le réseau complète.
+        XCTAssertEqual(EnergyMath.outputToHome(ctTotal: 120, gridIn: 0, outputHome: 300), 300)
+    }
+
+    func testHomeTotalNeverNegative() {
+        XCTAssertEqual(EnergyMath.homeTotal(ctTotal: -400, gridIn: 0, outputHome: 300), 0)
+    }
+
     // MARK: - cloudFactor (Kasten–Czeplak)
 
     func testCloudFactorClearSky() {

@@ -78,6 +78,31 @@ final class OnboardingRenderTests: XCTestCase {
         }
     }
 
+    /// Sankey en injection (sortie 580 W, Smart CT −352 W) avec quatre packs :
+    /// le ruban Maison doit porter 228 W, l'injection son propre nœud, et les
+    /// pastilles de SOC ne jamais se couper.
+    func testRenderSankeyWhileExporting() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        var state = DeviceState()
+        state.solarInputPower = 580
+        state.outputHomePower = 580
+        state.electricLevel = 100
+        for (packCount, width) in [(4, 800.0), (4, 520.0), (3, 520.0), (6, 520.0)] {
+            state.packs = (1...packCount).map { PackInfo(serialNumber: "P\($0)", socLevel: 100) }
+            for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+                let root = SankeyFlowView(state: state, ctTotalPower: -352)
+                    .frame(width: width, height: 300)
+                    .padding()
+                    .background(Color(nsColor: .windowBackgroundColor))
+                try render(root, appearance: appearance, to: "\(dir)/sankey-export-\(packCount)p-\(Int(width))-\(name).png")
+            }
+        }
+    }
+
     private func render<V: View>(_ view: V, appearance: NSAppearance.Name, to path: String) throws {
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize
