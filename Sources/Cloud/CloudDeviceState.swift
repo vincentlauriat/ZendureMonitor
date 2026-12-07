@@ -12,6 +12,7 @@ struct CloudDeviceState: Equatable {
         var socLevel: Double?
         var temperature: Double?   // °C
         var power: Double?         // W
+        var packType: Int?
     }
 
     var electricLevel: Double?
@@ -93,6 +94,7 @@ struct CloudDeviceState: Equatable {
             func num(_ key: String) -> Double? { Self.number(entry[key]) }
             if let v = num("socLevel") { pack.socLevel = v }
             if let v = num("power") { pack.power = v }
+            if let v = num("packType") { pack.packType = Int(v) }
             if let v = num("maxTemp") { pack.temperature = Self.kelvinTenthsToCelsius(v) }
             if let idx = packs.firstIndex(where: { $0.serialNumber == sn }) {
                 packs[idx] = pack
@@ -117,7 +119,7 @@ struct CloudDeviceState: Equatable {
         state.serialNumber = serialNumber ?? fallbackSerial
         state.packs = packs.map {
             PackInfo(serialNumber: $0.serialNumber, socLevel: $0.socLevel,
-                     temperature: $0.temperature, power: $0.power)
+                     temperature: $0.temperature, power: $0.power, packType: $0.packType)
         }
         state.acMode = acMode
         state.inputLimit = inputLimit

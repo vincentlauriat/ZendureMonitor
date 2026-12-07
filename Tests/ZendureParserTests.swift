@@ -115,4 +115,28 @@ final class ZendureParserTests: XCTestCase {
             }
         }
     }
+
+    /// packType vient du rapport réel d'un SolarFlow 2400 Pro + AB3000L.
+    func testPackTypeGivesBatteryCapacity() throws {
+        let json = """
+        {"sn": "HOA1", "properties": {"electricLevel": 78},
+         "packData": [
+           {"sn": "P1", "packType": 500, "socLevel": 78, "maxTemp": 2961, "power": 69},
+           {"sn": "P2", "packType": 350, "socLevel": 79, "maxTemp": 2911, "power": 59}
+         ]}
+        """
+        let state = try ZendureParser.parse(Data(json.utf8))
+        XCTAssertEqual(state.packs.map(\.packType), [500, 350])
+        XCTAssertEqual(state.batteryCapacityWh, 5280)
+        let pair = try XCTUnwrap(DeviceState.combine([state, state]))
+        XCTAssertEqual(pair.batteryCapacityWh, 10_560)
+    }
+
+    func testUnknownPackTypeHasNoCapacity() throws {
+        let json = """
+        {"sn": "HOA1", "properties": {"electricLevel": 50},
+         "packData": [{"sn": "P1", "socLevel": 50}]}
+        """
+        XCTAssertNil(try ZendureParser.parse(Data(json.utf8)).batteryCapacityWh)
+    }
 }

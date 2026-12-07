@@ -126,6 +126,12 @@ targets:
       - path: Sources/Components/SankeyFlowView.swift
       - path: Sources/Components/WindowVisibility.swift
       - path: Sources/Components/FlowAccessibility.swift
+      # Rendu hors écran de la courbe « Niveau de batterie » (% · kWh).
+      - path: Sources/DayCurvesView.swift
+      - path: Sources/WeatherService.swift
+      - path: Sources/Components/MetricCard.swift
+      - path: Sources/PeriodTotalsView.swift
+      - path: Sources/Components/ChartDescriptor.swift
     dependencies:
       - package: ZendureCore
       - package: Sparkle
