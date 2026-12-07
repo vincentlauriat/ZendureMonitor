@@ -169,6 +169,16 @@ CHANNEL_TAG=""
 
 echo "→ Writing appcast.xml (sparkle:version=$BUILD_NUMBER, shortVersionString=$VERSION, min macOS $MIN_SYSTEM, channel ${CHANNEL:-stable})"
 PUB_DATE=$(date -R)
+# Release notes travel inside the feed: Sparkle's update window rendered the
+# GitHub release page (site header, no notes) when given a releaseNotesLink.
+NOTES_MD="$ROOT/release/release-notes-$VERSION.md"
+if [ -f "$NOTES_MD" ]; then
+  NOTES_HTML=$(python3 -I "$ROOT/Scripts/release-notes-html.py" "$NOTES_MD")
+  NOTES_TAG="<description><![CDATA[$NOTES_HTML]]></description>"
+else
+  echo "⚠︎ $NOTES_MD missing — the feed links to the GitHub release page instead" >&2
+  NOTES_TAG="<sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v$VERSION</sparkle:releaseNotesLink>"
+fi
 NEW_ITEM=$(cat <<ITEM
     <item>
       <title>v$VERSION</title>
@@ -177,7 +187,7 @@ NEW_ITEM=$(cat <<ITEM
       <sparkle:version>$BUILD_NUMBER</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>$MIN_SYSTEM</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v$VERSION</sparkle:releaseNotesLink>
+      $NOTES_TAG
       <enclosure
         url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v$VERSION/ZendureMonitor-$VERSION.dmg"
         type="application/octet-stream"

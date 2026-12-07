@@ -12,7 +12,21 @@
       <sparkle:version>36</sparkle:version>
       <sparkle:shortVersionString>3.0.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/ZendureMonitor/releases/tag/v3.0.1</sparkle:releaseNotesLink>
+      <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
+<h1>Zendure Monitor 3.0.1</h1>
+<p>A fix release for 3.0. Requires <b>macOS 26</b> or later.</p>
+<h2>Home consumption while exporting</h2>
+<ul>
+<li>When the house sends surplus to the grid, <b>Home</b> no longer counts the exported power as consumed. Example: the SolarFlow outputs 580 W and 352 W go to the grid, so Home now reads <b>228 W</b> (it read 580 W).</li>
+<li>The flow diagrams show the export: the Sankey and the node view get a <b>Public grid · Export</b> flow, and the menu-bar flow line only shows what the house actually uses.</li>
+<li>The same value is used everywhere: Now tiles, menu-bar panel, Sun view, Shortcuts, VoiceOver and the day curve.</li>
+<li>Days recorded before this version keep their previous (overstated) home consumption.</li>
+</ul>
+<h2>Fixes</h2>
+<ul>
+<li>Battery pack pills under the Sankey no longer break across two lines ("100 / %"). They wrap onto more rows when the window is narrow.</li>
+<li><b>Adjust Limits</b>: with several devices and none chosen yet, the sheet now shows the first device's real settings instead of defaults (it showed "Feed-in forbidden" while the batteries were exporting). The controls stay disabled until you choose a device.</li>
+</ul>]]></description>
       <enclosure
         url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.0.1/ZendureMonitor-3.0.1.dmg"
         type="application/octet-stream"
