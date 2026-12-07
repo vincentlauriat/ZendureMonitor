@@ -63,9 +63,10 @@ final class EnergyMathTests: XCTestCase {
         XCTAssertEqual(EnergyMath.homeTotal(ctTotal: 950, gridIn: 800, outputHome: 0), 150)
     }
 
-    func testGridExport() {
-        XCTAssertEqual(EnergyMath.gridExport(ctTotal: -286), 286)
-        XCTAssertEqual(EnergyMath.gridExport(ctTotal: 120), 0)
+    func testOutputToHomeSplitsExport() {
+        XCTAssertEqual(EnergyMath.outputToHome(ctTotal: -352, gridIn: 0, outputHome: 580), 228)
+        // Soutirage : toute la sortie va à la maison, le réseau complète.
+        XCTAssertEqual(EnergyMath.outputToHome(ctTotal: 120, gridIn: 0, outputHome: 300), 300)
     }
 
     func testHomeTotalNeverNegative() {

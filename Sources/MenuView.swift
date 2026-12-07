@@ -127,7 +127,12 @@ struct MenuView: View {
         let charge = max(0, state.batteryFlow)
         let toBattery = EnergyMath.solarToBattery(solar: state.solarInputPower, charge: charge,
                                                   gridIn: state.gridInputPower)
-        let solarToHome = max(0, min(state.outputHomePower, state.solarInputPower - toBattery))
+        // Pendant une injection, seule la part restée à la maison compte.
+        let outputToHome = monitor.ctReport.map {
+            EnergyMath.outputToHome(ctTotal: $0.totalPower, gridIn: state.gridInputPower,
+                                    outputHome: state.outputHomePower)
+        } ?? state.outputHomePower
+        let solarToHome = max(0, min(outputToHome, state.solarInputPower - toBattery))
         let batteryToHome = state.batteryFlow < -5 ? -state.batteryFlow : 0
         let gridToHome = monitor.ctReport.map {
             EnergyMath.gridToHome(ctTotal: $0.totalPower, gridIn: state.gridInputPower)

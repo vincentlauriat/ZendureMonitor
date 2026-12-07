@@ -135,7 +135,10 @@ struct SankeyFlowView: View {
         let bypass = measured ? gated(gridToHomeWatts) : 0
         // Injection : la part de la sortie SolarFlow qui repart au réseau
         // quitte le ruban Maison pour son propre nœud.
-        let export = measured ? min(gated(EnergyMath.gridExport(ctTotal: ctTotalPower ?? 0)), home) : 0
+        let export = measured
+            ? gated(home - EnergyMath.outputToHome(ctTotal: ctTotalPower ?? 0,
+                                                     gridIn: state.gridInputPower, outputHome: home))
+            : 0
         let homeNet = home - export
 
         let totalIn = solar + gridIn + discharge
@@ -287,7 +290,7 @@ struct SankeyFlowView: View {
             let labelHeight: CGFloat = 30
                 + (extra == nil ? 0 : 14)
                 + (detail == nil ? 0 : 28)
-                + (packs.isEmpty ? 0 : (packs.count > 3 ? 34 : 17))
+                + CGFloat(Self.pillRows(count: packs.count, labelWidth: labelW)) * 17
             nodes.append(SankeyNode(id: id, side: side, x: side == .left ? leftX : rightX,
                                     yTop: slot.top, height: slot.height, ghostHeight: slot.ghost,
                                     width: barW, color: color, title: title, value: value,
@@ -513,15 +516,14 @@ struct SankeyFlowView: View {
                     .foregroundStyle(.tertiary)
             }
             if !node.packs.isEmpty {
-                // Une pastille ne se coupe jamais (« 100 / % ») : si la rangée
-                // ne tient pas dans la colonne, elle passe sur deux lignes.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 3) { packPills(node.packs) }
-                    Grid(alignment: node.side == .left ? .trailing : .leading,
-                         horizontalSpacing: 3, verticalSpacing: 3) {
-                        ForEach(Array(stride(from: 0, to: node.packs.count, by: 2)), id: \.self) { start in
-                            GridRow { packPills(Array(node.packs[start..<min(start + 2, node.packs.count)])) }
-                        }
+                // Une pastille ne se coupe jamais (« 100 / % ») : autant de
+                // rangées que la colonne l'impose — même calcul que la hauteur
+                // réservée au libellé.
+                let perRow = Self.pillsPerRow(labelWidth: labelWidth)
+                Grid(alignment: node.side == .left ? .trailing : .leading,
+                     horizontalSpacing: 3, verticalSpacing: 0) {
+                    ForEach(Array(stride(from: 0, to: node.packs.count, by: perRow)), id: \.self) { start in
+                        GridRow { packPills(Array(node.packs[start..<min(start + perRow, node.packs.count)])) }
                     }
                 }
             }
@@ -529,6 +531,20 @@ struct SankeyFlowView: View {
         .frame(width: labelWidth, alignment: textAlignment)
         .fixedSize(horizontal: false, vertical: true)
         .position(x: edge, y: node.labelCenterY)
+    }
+
+    /// Largeur d'une pastille « 100 % » en .caption2 (texte + marges), plus
+    /// l'espacement : sert à la fois à la grille et à la hauteur réservée.
+    private static let pillStride: CGFloat = 43
+
+    static func pillsPerRow(labelWidth: CGFloat) -> Int {
+        max(1, Int((labelWidth + 3) / pillStride))
+    }
+
+    static func pillRows(count: Int, labelWidth: CGFloat) -> Int {
+        guard count > 0 else { return 0 }
+        let perRow = pillsPerRow(labelWidth: labelWidth)
+        return (count + perRow - 1) / perRow
     }
 
     @ViewBuilder
@@ -543,6 +559,7 @@ struct SankeyFlowView: View {
                 .background(Capsule().fill(.regularMaterial))
                 .overlay(Capsule().strokeBorder(socColor.opacity(0.35), lineWidth: 1))
                 .foregroundStyle(.secondary)
+                .padding(.vertical, 1)
         }
     }
 

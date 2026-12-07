@@ -91,14 +91,14 @@ final class OnboardingRenderTests: XCTestCase {
         state.solarInputPower = 580
         state.outputHomePower = 580
         state.electricLevel = 100
-        state.packs = (1...4).map { PackInfo(serialNumber: "P\($0)", socLevel: 100) }
-        for width in [800.0, 520.0] {
+        for (packCount, width) in [(4, 800.0), (4, 520.0), (3, 520.0), (6, 520.0)] {
+            state.packs = (1...packCount).map { PackInfo(serialNumber: "P\($0)", socLevel: 100) }
             for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
                 let root = SankeyFlowView(state: state, ctTotalPower: -352)
                     .frame(width: width, height: 300)
                     .padding()
                     .background(Color(nsColor: .windowBackgroundColor))
-                try render(root, appearance: appearance, to: "\(dir)/sankey-export-\(Int(width))-\(name).png")
+                try render(root, appearance: appearance, to: "\(dir)/sankey-export-\(packCount)p-\(Int(width))-\(name).png")
             }
         }
     }

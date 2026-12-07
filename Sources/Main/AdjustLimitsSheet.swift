@@ -201,7 +201,9 @@ struct AdjustLimitsSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .disabled(readOnly)
+        // Sans appareil choisi, les curseurs montrent les valeurs du premier :
+        // on les fige pour qu'un réglage ne soit pas effacé au choix suivant.
+        .disabled(readOnly || targets.isEmpty)
     }
 
     private var modeSection: some View {
@@ -244,7 +246,9 @@ struct AdjustLimitsSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .disabled(readOnly)
+        // Sans appareil choisi, les curseurs montrent les valeurs du premier :
+        // on les fige pour qu'un réglage ne soit pas effacé au choix suivant.
+        .disabled(readOnly || targets.isEmpty)
     }
 
     @ViewBuilder

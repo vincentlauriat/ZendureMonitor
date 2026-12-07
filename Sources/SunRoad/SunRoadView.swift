@@ -68,8 +68,8 @@ struct SunRoadView: View {
     private var configured: Bool { latitude != 0 || longitude != 0 }
     private var arrays: [PanelArray] { PanelArrayStore.decode(arraysJSON) }
 
-    /// Conso maison instantanée pour le badge de la scène : CT + injection
-    /// quand le compteur répond, injection SolarFlow seule sinon (même
+    /// Conso maison instantanée pour le badge de la scène : sortie SolarFlow
+    /// + bilan CT quand le compteur répond, sortie seule sinon (même
     /// convention que le schéma de flux et la courbe du jour).
     private var homeWatts: Double {
         guard let state = monitor.state else { return 0 }

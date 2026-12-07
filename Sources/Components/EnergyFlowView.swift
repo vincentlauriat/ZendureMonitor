@@ -78,7 +78,12 @@ struct EnergyFlowView: View {
                 link(from: grid, to: hub, trimFrom: nodeRadius, trimTo: hubRadius,
                      watts: state.gridInputPower, color: gridColor)
                 link(from: hub, to: home, trimFrom: hubRadius, trimTo: nodeRadius,
-                     watts: state.outputHomePower, color: homeColor)
+                     watts: outputToHomeWatts, color: homeColor)
+                // Injection : la part de la sortie qui ne reste pas à la maison.
+                if exportWatts > 1 {
+                    link(from: hub, to: grid, trimFrom: hubRadius, trimTo: nodeRadius,
+                         watts: exportWatts, color: gridColor)
+                }
                 if outletActive {
                     link(from: hub, to: outlet, trimFrom: hubRadius, trimTo: nodeRadius,
                          watts: state.offGridPower, color: outletColor)
@@ -102,7 +107,7 @@ struct EnergyFlowView: View {
                 // dessus) pour laisser leur liaison verticale dégagée.
                 node(at: grid, radius: nodeRadius, icon: "bolt.fill", tint: gridColor,
                      label: "Réseau public", value: gridValue,
-                     active: state.gridInputPower > 1 || gridToHomeWatts > 1, labels: .below)
+                     active: state.gridInputPower > 1 || gridToHomeWatts > 1 || exportWatts > 1, labels: .below)
                 if ctTotalPower != nil {
                     node(at: home, radius: nodeRadius, icon: "house.fill", tint: homeColor,
                          label: "Maison", value: Format.watts(homeTotalWatts),
@@ -154,6 +159,14 @@ struct EnergyFlowView: View {
     }
 
     /// Consommation totale de la maison : soutirage réseau + injection SolarFlow.
+    private var outputToHomeWatts: Double {
+        guard let ct = ctTotalPower else { return state.outputHomePower }
+        return EnergyMath.outputToHome(ctTotal: ct, gridIn: state.gridInputPower,
+                                       outputHome: state.outputHomePower)
+    }
+
+    private var exportWatts: Double { state.outputHomePower - outputToHomeWatts }
+
     private var homeTotalWatts: Double {
         guard let ct = ctTotalPower else { return state.outputHomePower }
         return EnergyMath.homeTotal(ctTotal: ct, gridIn: state.gridInputPower,

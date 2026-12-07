@@ -948,8 +948,8 @@ final class Monitor: ObservableObject {
         // peuvent être espacés jusqu'au cycle getAll (60 s) — un maxDt calé sur
         // pollInterval*3 (15 s par défaut) ne créditerait presque rien.
         let maxDt = connectionMode == .cloud ? Self.cloudStaleAfter : pollInterval * 3
-        // Consommation maison : CT + injection quand le compteur répond,
-        // injection SolarFlow seule sinon (même convention qu'EnergyFlowView).
+        // Consommation maison : sortie SolarFlow + bilan CT (hors charge
+        // secteur) quand le compteur répond, sortie seule sinon.
         let home = ctReport.map {
             EnergyMath.homeTotal(ctTotal: $0.totalPower, gridIn: state.gridInputPower,
                                  outputHome: state.outputHomePower)
