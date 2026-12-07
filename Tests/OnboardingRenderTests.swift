@@ -103,6 +103,31 @@ final class OnboardingRenderTests: XCTestCase {
         }
     }
 
+    /// Courbe « Niveau de batterie » survolée : la bulle lit le % et les kWh
+    /// (capacité de deux SolarFlow 2400 Pro + AB3000L, 10,56 kWh).
+    func testRenderSocChartWithKilowattHours() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let day = "2026-12-07"
+        let midnight = try XCTUnwrap(Monitor.date(fromDayKey: day))
+        let soc: [Double?] = (0..<DayCurves.bucketCount).map { i in
+            let h = Double(i) / 12
+            return h < 9 ? 60 - h * 3 : min(100, 33 + (h - 9) * 14)
+        }
+        let capacity = try XCTUnwrap(BatteryPack.totalCapacityWh(packTypes: [500, 350, 500, 350]))
+        let root = DayCurveChart(day: day, runs: [soc], title: "Niveau de batterie",
+                                 color: .green, unit: "%", fixedDomain: 0...100,
+                                 secondaryValue: { Format.kilowattHours(BatteryPack.storedWh(percent: $0, capacityWh: capacity)) },
+                                 hover: .constant(midnight.addingTimeInterval(11 * 3600)))
+            .frame(width: 600)
+            .padding()
+            .background(Color(nsColor: .windowBackgroundColor))
+        try render(root, appearance: .darkAqua, to: "\(dir)/soc-kwh-dark.png")
+    }
+
     private func render<V: View>(_ view: V, appearance: NSAppearance.Name, to path: String) throws {
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize

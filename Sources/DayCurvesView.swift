@@ -244,18 +244,25 @@ struct DayCurvesView: View {
 
     private func socCard(_ curves: DayCurves) -> some View {
         let levels = curves.soc.means.compactMap { $0 }
+        // Énergie stockée : capacité actuelle des packs, connue quand tous
+        // les modèles sont reconnus (voir BatteryPack).
+        let capacity = monitor.state?.batteryCapacityWh
+        func stored(_ percent: Double) -> String? {
+            capacity.map { Format.kilowattHours(BatteryPack.storedWh(percent: percent, capacityWh: $0)) }
+        }
         return MetricCard(title: "Niveau de batterie", systemImage: "gauge.with.dots.needle.50percent") {
             VStack(alignment: .leading, spacing: 10) {
                 if let low = levels.min(), let high = levels.max() {
                     HStack(alignment: .firstTextBaseline) {
-                        total("Minimum", "\(Int(low.rounded())) %")
+                        total("Minimum", "\(Int(low.rounded())) %", detail: stored(low))
                         Spacer()
-                        total("Maximum", "\(Int(high.rounded())) %", alignment: .trailing)
+                        total("Maximum", "\(Int(high.rounded())) %", detail: stored(high), alignment: .trailing)
                     }
                 }
                 DayCurveChart(day: day, runs: Self.runs(curves.soc.means),
                               title: String(localized: "Niveau de batterie"),
-                              color: socColor, unit: "%", fixedDomain: 0...100, hover: $hoverDate)
+                              color: socColor, unit: "%", fixedDomain: 0...100,
+                              secondaryValue: { stored($0) }, hover: $hoverDate)
             }
         }
     }
@@ -380,13 +387,21 @@ struct DayCurvesView: View {
 
     // MARK: - Éléments
 
-    private func total(_ label: LocalizedStringKey, _ value: String,
+    private func total(_ label: LocalizedStringKey, _ value: String, detail: String? = nil,
                        alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(.title, design: .rounded).weight(.semibold))
-                .monospacedDigit()
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(value)
+                    .font(.system(.title, design: .rounded).weight(.semibold))
+                    .monospacedDigit()
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.system(.title3, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
     }
 
@@ -451,7 +466,7 @@ struct DayCurvesView: View {
 
 /// Courbe d'une journée sur 24 h : ligne fine + remplissage en dégradé,
 /// grille en pointillés, axe des valeurs à droite.
-private struct DayCurveChart: View {
+struct DayCurveChart: View {
     let day: String
     /// Une entrée par segment mesuré, alignée sur les 288 tranches.
     let runs: [[Double?]]
@@ -461,6 +476,8 @@ private struct DayCurveChart: View {
     let unit: String
     var signedAxis = false
     var fixedDomain: ClosedRange<Double>?
+    /// Seconde lecture de la valeur survolée (« 78 % · 8,24 kWh »), si connue.
+    var secondaryValue: (Double) -> String? = { _ in nil }
     @Binding var hover: Date?
 
     private var midnight: Date { Monitor.date(fromDayKey: day) ?? Calendar.current.startOfDay(for: .now) }
@@ -545,7 +562,8 @@ private struct DayCurveChart: View {
         let bucket = Int(date.timeIntervalSince(midnight)) / (DayCurves.bucketMinutes * 60)
         guard bucket >= 0, bucket < DayCurves.bucketCount,
               let value = runs.lazy.compactMap({ $0[bucket] }).first else { return "—" }
-        return "\(Self.format(value)) \(unit)"
+        let main = "\(Self.format(value)) \(unit)"
+        return secondaryValue(value).map { "\(main) · \($0)" } ?? main
     }
 
     private static func format(_ value: Double) -> String {

@@ -8,6 +8,7 @@ struct PackInfo: Identifiable, Equatable {
     var socLevel: Double?      // %
     var temperature: Double?   // °C (report gives 0.1 K)
     var power: Double?         // W
+    var packType: Int?         // code modèle (voir BatteryPack)
 
     /// `maxTemp` arrives in tenths of kelvin (e.g. 3081 → 35 °C).
     static func celsius(fromTenthsKelvin raw: Double) -> Double {
@@ -58,6 +59,9 @@ struct DeviceState {
                       gridReverse: gridReverse, acMode: acMode,
                       outputLimit: outputLimit, inputLimit: inputLimit)
     }
+
+    /// Capacité totale des packs (Wh), nil si un pack n'est pas reconnu.
+    var batteryCapacityWh: Double? { BatteryPack.totalCapacityWh(packTypes: packs.map(\.packType)) }
 
     /// Le surplus peut-il partir sur le réseau ? nil si l'appareil ne le dit pas.
     var feedInAllowed: Bool? { gridReverse.map { $0 == 1 } }
@@ -159,7 +163,8 @@ enum ZendureParser {
                     serialNumber: sn,
                     socLevel: number(pack["socLevel"]),
                     temperature: number(pack["maxTemp"]).map(PackInfo.celsius(fromTenthsKelvin:)),
-                    power: number(pack["power"])
+                    power: number(pack["power"]),
+                    packType: number(pack["packType"]).map(Int.init)
                 )
             }
         }
