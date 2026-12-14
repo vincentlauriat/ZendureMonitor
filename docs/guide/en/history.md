@@ -1,6 +1,6 @@
 # The History window
 
-> **3.0:** the History window is now two sections of the main window: **Measurements** (⌘2: Day, Week, Month, Year) and **History** (⌘3: your Zendure account, up to 365 days). Day curves and totals are kept on your Mac for two years. The Zendure account sign-in is also available in **Settings → Advanced**. "Open it with the purple clock" below now means selecting the section in the sidebar. The screenshots on this page are from 2.6 and will be refreshed.
+> **3.0:** the History window is now two sections of the main window: **Measurements** (⌘2: Day, Week, Month, Year) and **History** (⌘4: your Zendure account, up to 365 days). Day curves and totals are kept on your Mac for two years. The Zendure account sign-in is also available in **Settings → Advanced**. "Open it with the purple clock" below now means selecting the section in the sidebar. The screenshots on this page are from 2.6 and will be refreshed.
 
 *New in 1.12.*
 
@@ -14,13 +14,13 @@ Open it with the **purple clock** in the panel header.
 
 ### Day
 
-‹ › move to the previous or next measured day; click the date (calendar icon) to open a **calendar** and jump straight to a day. One card per curve, averaged over 5-minute slots:
+‹ › move to the previous or next measured day; click the date (calendar icon) to open a **calendar** and jump straight to a day. One card per curve, averaged over 5-minute slots — measured values only (forecasts are in **Projections**, below):
 
+- **Solar production** — the day's measured production and its total;
 - **Battery** — charge above zero, discharge below, with the day's *Charged* and *Discharged* totals;
 - **Battery level** — 0–100 %, with the day's minimum and maximum;
 - **Consumption** — the home's total draw, with the change from the previous day;
 - **Grid** — what the home draws from the grid (Smart CT required; the SolarFlow's own AC charging is not counted);
-- **Solar forecast** (today only) — the forecast as a dotted line over the last 12 h and the next 24 h, with the measured production drawn on top of it up to *Now* so the two can be compared, and the kWh expected over the next 24 h. The forecast is the clear-sky output of your panel arrays (SunRoad settings) attenuated by the hourly cloud cover from Open-Meteo: keep the arrays up to date, it is only as good as they are.
 
 These curves are **recorded by the app itself**: they fill in while it runs (the last 15 days are kept on the Mac). With a [24/7 collector](remote-access.md) (a Raspberry Pi, for example), its measurements fill the gaps and its days — up to 400 — join the calendar. When nothing was measuring, the curve simply stops — a break, never a fake zero.
 
@@ -33,6 +33,21 @@ These curves are **recorded by the app itself**: they fill in while it runs (the
 - Days without a reachable Smart CT have no Grid bar.
 
 Totals combine the app's and the collector's: for each day, the larger value of each source.
+
+## Projections — the next 24 hours
+
+*New.* The **Projections** section (⌘3) looks ahead, from now to the same time tomorrow, in two parts.
+
+**Production and consumption.** Expected solar (the clear-sky output of your panel arrays, attenuated by Open-Meteo's hourly cloud cover) against **typical consumption** — the quarter-hour mean of the last 7 measured days. The totals give the expected production, the typical consumption and the 24 h **surplus** or **shortfall**.
+
+**Storage.** What that balance does to the battery, in hours:
+
+- **Autonomy** — how long the battery covers the home before reaching its reserve, after which the grid takes over;
+- **Battery full** — around what time it reaches its charge ceiling, or "not expected" when the sun is not enough;
+- **Reserve** — the energy stored above the reserve, in kWh, and how many hours it lasts at typical consumption without sun;
+- **Expected grid** — the kWh to draw from the grid and when.
+
+Below the markers, the projected level between reserve and ceiling. The estimate runs every quarter hour: the solar surplus charges the battery up to the ceiling, the shortfall is covered by the battery within the output limit down to the reserve, the rest comes from the grid. The ratio between energy and state of charge is **learnt from your measurements** (shown at the bottom of the screen) rather than taken from the nominal capacity, which ignores losses. It is an estimate: on real days the projected level is usually within 2–10 points of the measured one. When the weather forecast or the typical consumption is missing beyond some hour, the markers say so ("at least until…") instead of claiming 24 h. Charging from the grid below the reserve is not modelled.
 
 ## Signing in with your Zendure account
 

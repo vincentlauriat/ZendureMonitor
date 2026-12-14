@@ -118,14 +118,54 @@ final class OnboardingRenderTests: XCTestCase {
             return h < 9 ? 60 - h * 3 : min(100, 33 + (h - 9) * 14)
         }
         let capacity = try XCTUnwrap(BatteryPack.totalCapacityWh(packTypes: [500, 350, 500, 350]))
+        let hover = HoverState()
+        hover.date = midnight.addingTimeInterval(11 * 3600)
         let root = DayCurveChart(day: day, runs: [soc], title: "Niveau de batterie",
                                  color: .green, unit: "%", fixedDomain: 0...100,
-                                 secondaryValue: { Format.kilowattHours(BatteryPack.storedWh(percent: $0, capacityWh: capacity)) },
-                                 hover: .constant(midnight.addingTimeInterval(11 * 3600)))
+                                 capacityWh: capacity, hover: hover)
             .frame(width: 600)
             .padding()
             .background(Color(nsColor: .windowBackgroundColor))
         try render(root, appearance: .darkAqua, to: "\(dir)/soc-kwh-dark.png")
+    }
+
+    /// Projections : solaire prévu et consommation type sur 24 h glissantes,
+    /// puis niveau projeté avec réserve et plafond, survolés à 13:00.
+    func testRenderProjectionCharts() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let start = try XCTUnwrap(Monitor.date(fromDayKey: "2026-12-07")).addingTimeInterval(10 * 3600)
+        let quarters = (0..<96).map { start.addingTimeInterval(Double($0) * 900) }
+        func hour(_ date: Date) -> Double {
+            Calendar.current.dateComponents([.hour, .minute], from: date).hour.map(Double.init)! +
+                Double(Calendar.current.component(.minute, from: date)) / 60
+        }
+        let solar = quarters.map { ChartPoint(date: $0, value: max(0, 2.3 * sin((hour($0) - 8.5) / 8 * .pi))) }
+        let home = quarters.map { ChartPoint(date: $0, value: (4...6).contains(hour($0)) ? 1.1 : 0.3) }
+        var level = 62.0
+        let levels = zip(solar, home).map { s, h -> ChartPoint in
+            level = min(100, max(10, level + (s.value - h.value) * 250 / 100))
+            return ChartPoint(date: s.date, value: level)
+        }
+        let hover = HoverState()
+        hover.date = start.addingTimeInterval(3 * 3600)
+        let domain = start...start.addingTimeInterval(24 * 3600)
+        let root = VStack(spacing: 24) {
+            ProjectionChart(series: [.init(name: "Solaire prévu", color: .orange, points: solar, filled: true),
+                                     .init(name: "Consommation type", color: .blue, points: home, filled: false)],
+                            domain: domain, unit: "kW", title: "Production et consommation", hover: hover)
+            ProjectionChart(series: [.init(name: "Niveau projeté", color: .green, points: levels, filled: true)],
+                            domain: domain, unit: "%", fixedDomain: 0...100,
+                            rules: [.init(value: 10, label: "Réserve"), .init(value: 100, label: "Plafond")],
+                            title: "Niveau projeté", hover: hover)
+        }
+            .frame(width: 600)
+            .padding()
+            .background(Color(nsColor: .windowBackgroundColor))
+        try render(root, appearance: .darkAqua, to: "\(dir)/projections-dark.png")
     }
 
     private func render<V: View>(_ view: V, appearance: NSAppearance.Name, to path: String) throws {

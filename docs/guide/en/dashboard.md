@@ -6,7 +6,7 @@ title: The dashboard
 
 # The Dashboard window
 
-> **3.0:** there is no separate Dashboard window any more. The energy flow is the hero of the **Now** section of the main window (as a Sankey, with Solar, Battery, Home and Grid tiles, today's curve with the forecast and the day's savings), and the installation diagram, one card per SolarFlow and the Smart CT are in **Devices**. Open the main window from the Dock, the panel's **Open** item, or ⌘0; ⌘1 selects Now and ⌘5 Devices. The indicator cards described below are now spread over these two sections.
+> **3.0:** there is no separate Dashboard window any more. The energy flow is the hero of the **Now** section of the main window (as a Sankey, with Solar, Battery, Home and Grid tiles, today's curve with the forecast and the day's savings), and the installation diagram, one card per SolarFlow and the Smart CT are in **Devices**. Open the main window from the Dock, the panel's **Open** item, or ⌘0; ⌘1 selects Now and ⌘6 Devices. The indicator cards described below are now spread over these two sections.
 
 Open it from the **blue gauge** icon in the panel header, or by double-clicking any chart in the panel. While it is open, the app also appears in the Dock and in Cmd-Tab.
 

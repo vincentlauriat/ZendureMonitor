@@ -13,13 +13,14 @@ import ZendureCore
 /// Sections de la fenêtre principale, telles que Raccourcis les propose.
 /// Miroir de `MainSection` (le paquet reste sans AppIntents).
 enum SectionAppEnum: String, AppEnum {
-    case now, energy, history, sun, devices
+    case now, energy, projections, history, sun, devices
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Section"
 
     static let caseDisplayRepresentations: [SectionAppEnum: DisplayRepresentation] = [
         .now: DisplayRepresentation(title: "Maintenant", image: .init(systemName: "gauge.with.needle")),
         .energy: DisplayRepresentation(title: "Mesures", image: .init(systemName: "chart.xyaxis.line")),
+        .projections: DisplayRepresentation(title: "Projections", image: .init(systemName: "chart.line.uptrend.xyaxis")),
         .history: DisplayRepresentation(title: "Historique", image: .init(systemName: "calendar")),
         .sun: DisplayRepresentation(title: "Soleil", image: .init(systemName: "sun.horizon.fill")),
         .devices: DisplayRepresentation(title: "Appareils", image: .init(systemName: "battery.100percent.bolt")),
@@ -30,6 +31,7 @@ enum SectionAppEnum: String, AppEnum {
         switch section {
         case .now: self = .now
         case .energy: self = .energy
+        case .projections: self = .projections
         case .history: self = .history
         case .sun: self = .sun
         case .devices: self = .devices
@@ -40,6 +42,7 @@ enum SectionAppEnum: String, AppEnum {
         switch self {
         case .now: .now
         case .energy: .energy
+        case .projections: .projections
         case .history: .history
         case .sun: .sun
         case .devices: .devices

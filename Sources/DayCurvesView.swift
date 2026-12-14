@@ -1,17 +1,21 @@
 import Charts
+import Observation
 import SwiftUI
 import ZendureCore
 
 /// Vue « Jour » de la fenêtre Historique : les courbes 5 min enregistrées par
-/// l'app (batterie, niveau, consommation, réseau) et la prévision solaire 24 h.
+/// l'app (solaire, batterie, niveau, consommation, réseau). Les prévisions
+/// sont dans la rubrique Projections : cet écran ne montre que le mesuré.
 ///
 /// Les tranches sans mesure (Mac en veille) sont des coupures de la courbe,
 /// jamais des zéros : on montre ce qui a été mesuré, pas une interpolation.
+///
+/// Fluidité du défilement : l'heure survolée vit dans un `HoverState` que
+/// seule la couche de survol lit — en faisant défiler l'écran, le contenu
+/// glisse sous le pointeur et l'heure survolée change à chaque image : elle ne
+/// doit pas reconstruire les graphes.
 struct DayCurvesView: View {
     @EnvironmentObject private var monitor: Monitor
-    @StateObject private var weather = WeatherService()
-    @AppStorage("sunLatitude") private var latitude: Double = 0
-    @AppStorage("sunLongitude") private var longitude: Double = 0
     /// Jour affiché (`yyyy-MM-dd`) — nil = aujourd'hui.
     @State private var selectedDay: String?
     @AppStorage("measuresScale") private var scale: Scale = .day
@@ -22,13 +26,12 @@ struct DayCurvesView: View {
     @State private var showsDatePicker = false
     /// Heure survolée, partagée par toutes les courbes du jour : la même
     /// heure se lit sur chaque carte pour rapprocher les flux.
-    @State private var hoverDate: Date?
+    @State private var hover = HoverState()
     /// Courbes chargées hors de `body` (EnergyStore), avec le jour concerné :
     /// rien n'est affiché pour un jour tant que ses courbes ne sont pas là.
     @State private var loaded: LoadedDay?
     /// Jours mesurés pour la navigation, gardés d'un jour à l'autre.
     @State private var curveDays: [String] = []
-
     private struct LoadedDay {
         let day: String
         let curves: DayCurves?
@@ -73,9 +76,6 @@ struct DayCurvesView: View {
             case .year: PeriodTotalsView(kind: .year, anchor: $periodAnchor)
             }
         }
-        .task(id: "\(latitude),\(longitude)") {
-            weather.refresh(latitude: latitude, longitude: longitude)
-        }
         .onAppear(perform: applyPendingDay)
         .onChange(of: navigation.pendingDay) { applyPendingDay() }
     }
@@ -89,9 +89,7 @@ struct DayCurvesView: View {
     private var dayContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             dayNavigator
-            if isToday {
-                forecastCard
-            } else if let curves, !curves.solar.isEmpty {
+            if let curves, !curves.solar.isEmpty {
                 solarCard(curves)
             }
             if !isLoaded {
@@ -120,7 +118,7 @@ struct DayCurvesView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .task(id: day) {
-            hoverDate = nil
+            hover.date = nil
             await monitor.loadServerCurves(day: day)
         }
         .task(id: "\(day)|\(monitor.energyRevision)") {
@@ -216,7 +214,8 @@ struct DayCurvesView: View {
                 total("Production", Format.kilowattHours(curves.solarWh))
                 DayCurveChart(day: day, runs: Self.runs(curves.solar.means, scale: 1 / 1000),
                               title: String(localized: "Production solaire"),
-                              color: solarColor, unit: "kW", hover: $hoverDate)
+                              color: solarColor, unit: "kW", hover: hover)
+                    .equatable()
             }
         }
     }
@@ -232,7 +231,8 @@ struct DayCurvesView: View {
                 // Stockée décharge > 0 ; affichée charge en haut, décharge en bas.
                 DayCurveChart(day: day, runs: Self.runs(curves.battery.means, scale: -1 / 1000),
                               title: String(localized: "Batterie : charge au-dessus de zéro, décharge en dessous"),
-                              color: batteryColor, unit: "kW", signedAxis: true, hover: $hoverDate)
+                              color: batteryColor, unit: "kW", signedAxis: true, hover: hover)
+                    .equatable()
                 HStack {
                     Text("↑ charge").font(.caption2).foregroundStyle(.secondary)
                     Spacer()
@@ -262,7 +262,8 @@ struct DayCurvesView: View {
                 DayCurveChart(day: day, runs: Self.runs(curves.soc.means),
                               title: String(localized: "Niveau de batterie"),
                               color: socColor, unit: "%", fixedDomain: 0...100,
-                              secondaryValue: { stored($0) }, hover: $hoverDate)
+                              capacityWh: capacity, hover: hover)
+                    .equatable()
             }
         }
     }
@@ -286,7 +287,8 @@ struct DayCurvesView: View {
                 }
                 DayCurveChart(day: day, runs: Self.runs(curves.home.means, scale: 1 / 1000),
                               title: String(localized: "Consommation"),
-                              color: homeColor, unit: "kW", hover: $hoverDate)
+                              color: homeColor, unit: "kW", hover: hover)
+                    .equatable()
             }
         }
     }
@@ -309,77 +311,11 @@ struct DayCurvesView: View {
                     total("Du réseau", Format.kilowattHours(curves.gridToHomeWh))
                     DayCurveChart(day: day, runs: Self.runs(curves.grid.means),
                                   title: String(localized: "Réseau"),
-                                  color: gridColor, unit: "W", hover: $hoverDate)
+                                  color: gridColor, unit: "W", hover: hover)
+                        .equatable()
                     Text("Soutirage de la maison, hors charge secteur du SolarFlow.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private var forecastCard: some View {
-        let arrays = PanelArrayStore.load()
-        let now = Date.now
-        // Même échelle que les autres courbes du jour (0 h – 24 h) : la
-        // prévision couvre toute la journée, la production réelle s'y
-        // superpose jusqu'à maintenant. Le passé et l'avenir sont calculés
-        // séparément : une météo sans les heures passées (cache d'une version
-        // antérieure) n'efface pas la prévision à venir.
-        let midnight = Monitor.date(fromDayKey: today) ?? Calendar.current.startOfDay(for: now)
-        let nextMidnight = Calendar.current.date(byAdding: .day, value: 1, to: midnight)
-            ?? midnight.addingTimeInterval(24 * 3600)
-        let cloud = weather.weather?.hourlyCloud ?? []
-        let past = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
-                                       from: midnight, hours: now.timeIntervalSince(midnight) / 3600,
-                                       cloudCover: cloud)
-        let upcoming = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
-                                           from: Self.quarterFloor(now),
-                                           hours: nextMidnight.timeIntervalSince(Self.quarterFloor(now)) / 3600,
-                                           cloudCover: cloud)
-        let tomorrow = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
-                                           from: nextMidnight, hours: 24, cloudCover: cloud)
-        let forecast = past + upcoming
-        let measured = Self.measuredSolar(monitor.todayCurves, since: midnight)
-        return MetricCard(title: "Prévision solaire", systemImage: "sun.max.fill") {
-            VStack(alignment: .leading, spacing: 10) {
-                if latitude == 0 && longitude == 0 {
-                    Text("Renseignez la position de l'installation (Réglages → Installation) pour obtenir une prévision.")
-                        .font(.caption).foregroundStyle(.secondary)
-                } else if arrays.isEmpty {
-                    Text("Renseignez vos champs de panneaux (Réglages → Installation) pour obtenir une prévision.")
-                        .font(.caption).foregroundStyle(.secondary)
-                } else if forecast.isEmpty {
-                    HStack(spacing: 6) {
-                        if weather.lastError == nil { ProgressView().controlSize(.small) }
-                        Group {
-                            if let error = weather.lastError {
-                                Text("Prévision météo indisponible : \(error)")
-                            } else {
-                                Text("Chargement de la prévision météo…")
-                            }
-                        }
-                        .font(.caption).foregroundStyle(.secondary)
-                    }
-                } else {
-                    HStack(alignment: .firstTextBaseline) {
-                        total("Produit aujourd'hui", Format.kilowattHours(monitor.todayCurves.solarWh))
-                        Spacer()
-                        total("Encore attendu aujourd'hui", Format.kilowattHours(SolarForecast.energyWh(upcoming)),
-                              alignment: .center)
-                        Spacer()
-                        if !tomorrow.isEmpty {
-                            total("Prévu demain", Format.kilowattHours(SolarForecast.energyWh(tomorrow)),
-                                  alignment: .trailing)
-                        }
-                    }
-                    ForecastChart(measured: measured, forecast: forecast, now: now,
-                                  domain: midnight...nextMidnight,
-                                  color: solarColor, hover: $hoverDate)
-                    HStack(spacing: 14) {
-                        legend("Mesuré", dashed: false)
-                        legend("Prévu (ciel clair × nébulosité Open-Meteo)", dashed: true)
-                    }
                 }
             }
         }
@@ -402,15 +338,6 @@ struct DayCurvesView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-        }
-    }
-
-    private func legend(_ label: LocalizedStringKey, dashed: Bool) -> some View {
-        HStack(spacing: 5) {
-            Capsule()
-                .stroke(solarColor, style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 3] : []))
-                .frame(width: 18, height: 2)
-            Text(label).font(.caption2).foregroundStyle(.secondary)
         }
     }
 
@@ -437,20 +364,6 @@ struct DayCurvesView: View {
         return result
     }
 
-    /// Production mesurée aujourd'hui, depuis `start`, en points datés.
-    private static func measuredSolar(_ curves: DayCurves, since start: Date) -> [SolarForecast.Point] {
-        guard let midnight = Monitor.date(fromDayKey: curves.day) else { return [] }
-        return curves.solar.means.enumerated().compactMap { index, value in
-            guard let value else { return nil }
-            let date = midnight.addingTimeInterval(Double(index * DayCurves.bucketMinutes * 60))
-            return date >= start ? SolarForecast.Point(date: date, watts: value) : nil
-        }
-    }
-
-    private static func quarterFloor(_ date: Date) -> Date {
-        Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 900).rounded(.down) * 900)
-    }
-
     private static func previousDay(_ key: String) -> String? {
         guard let date = Monitor.date(fromDayKey: key),
               let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { return nil }
@@ -464,9 +377,25 @@ struct DayCurvesView: View {
     }
 }
 
+/// Un point daté d'une courbe prévue, dans l'unité affichée.
+struct ChartPoint: Equatable {
+    let date: Date
+    let value: Double
+}
+
+/// Heure survolée partagée par les courbes du jour. Seule la couche de survol
+/// (`HoverMarker`) la lit : la changer ne reconstruit pas les graphes.
+@Observable
+final class HoverState {
+    var date: Date?
+}
+
 /// Courbe d'une journée sur 24 h : ligne fine + remplissage en dégradé,
 /// grille en pointillés, axe des valeurs à droite.
-struct DayCurveChart: View {
+///
+/// `Equatable` : les données comparées, la carte ne se redessine pas quand la
+/// vue parente est réévaluée sans que sa courbe ait changé.
+struct DayCurveChart: View, Equatable {
     let day: String
     /// Une entrée par segment mesuré, alignée sur les 288 tranches.
     let runs: [[Double?]]
@@ -476,24 +405,32 @@ struct DayCurveChart: View {
     let unit: String
     var signedAxis = false
     var fixedDomain: ClosedRange<Double>?
-    /// Seconde lecture de la valeur survolée (« 78 % · 8,24 kWh »), si connue.
-    var secondaryValue: (Double) -> String? = { _ in nil }
-    @Binding var hover: Date?
+    /// Capacité des packs : seconde lecture d'un niveau survolé (« 78 % · 8,24 kWh »).
+    var capacityWh: Double?
+    let hover: HoverState
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.day == rhs.day && lhs.runs == rhs.runs && lhs.title == rhs.title
+            && lhs.color == rhs.color && lhs.unit == rhs.unit && lhs.signedAxis == rhs.signedAxis
+            && lhs.fixedDomain == rhs.fixedDomain && lhs.capacityWh == rhs.capacityWh
+            && lhs.hover === rhs.hover
+    }
 
     private var midnight: Date { Monitor.date(fromDayKey: day) ?? Calendar.current.startOfDay(for: .now) }
 
     private struct Point: Identifiable {
         let id: Int
-        let run: Int
+        let series: String
         let date: Date
         let value: Double
     }
 
     private var points: [Point] {
-        runs.enumerated().flatMap { run, values in
+        let midnight = midnight
+        return runs.enumerated().flatMap { run, values in
             values.enumerated().compactMap { index, value in
                 value.map {
-                    Point(id: run * 10_000 + index, run: run,
+                    Point(id: run * 10_000 + index, series: "m\(run)",
                           date: midnight.addingTimeInterval(Double(index * DayCurves.bucketMinutes * 60)),
                           value: $0)
                 }
@@ -503,36 +440,24 @@ struct DayCurveChart: View {
 
     var body: some View {
         let points = points
-        Chart(points) { point in
-            AreaMark(
-                x: .value("Heure", point.date),
-                yStart: .value("Zéro", 0),
-                yEnd: .value(unit, point.value),
-                series: .value("Segment", point.run)
-            )
-            .foregroundStyle(LinearGradient(
-                colors: [color.opacity(0.28), color.opacity(0.04)],
-                startPoint: .top, endPoint: .bottom))
-            LineMark(
-                x: .value("Heure", point.date),
-                y: .value(unit, point.value),
-                series: .value("Segment", point.run)
-            )
-            .foregroundStyle(color)
-            .lineStyle(StrokeStyle(lineWidth: 1.5))
+        // Dégradés créés une fois, pas à chaque point.
+        let measuredFill = LinearGradient(colors: [color.opacity(0.28), color.opacity(0.04)],
+                                          startPoint: .top, endPoint: .bottom)
+        let domain = domain
+        Chart {
+            ForEach(points) { point in
+                AreaMark(x: .value("Heure", point.date), yStart: .value("Zéro", 0),
+                         yEnd: .value(unit, point.value), series: .value("Série", point.series))
+                    .foregroundStyle(measuredFill)
+                LineMark(x: .value("Heure", point.date), y: .value(unit, point.value),
+                         series: .value("Série", point.series))
+                    .foregroundStyle(color)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+            }
             if signedAxis {
                 RuleMark(y: .value("Zéro", 0))
                     .foregroundStyle(Color.secondary.opacity(0.4))
                     .lineStyle(StrokeStyle(lineWidth: 0.5))
-            }
-            if let hover, let shown = DayChartLayout.clamp(hover, to: domain) {
-                RuleMark(x: .value("Heure", shown))
-                    .foregroundStyle(Color.primary.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                    .annotation(position: .top, spacing: 2,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        DayChartLayout.callout(time: shown, value: valueText(at: shown))
-                    }
             }
         }
         .chartXScale(domain: domain)
@@ -548,7 +473,7 @@ struct DayCurveChart: View {
             }
         }
         .modifier(OptionalYDomain(domain: fixedDomain))
-        .modifier(SharedHover(hover: $hover))
+        .modifier(SharedHover(hover: hover, domain: domain, text: valueText(at:)))
         .frame(height: DayChartLayout.height)
         .accessibilityChartDescriptor(ChartDescriptor(
             title: title, xTitle: String(localized: "Heure"), unit: unit,
@@ -563,7 +488,8 @@ struct DayCurveChart: View {
         guard bucket >= 0, bucket < DayCurves.bucketCount,
               let value = runs.lazy.compactMap({ $0[bucket] }).first else { return "—" }
         let main = "\(Self.format(value)) \(unit)"
-        return secondaryValue(value).map { "\(main) · \($0)" } ?? main
+        guard let capacityWh else { return main }
+        return "\(main) · \(Format.kilowattHours(BatteryPack.storedWh(percent: value, capacityWh: capacityWh)))"
     }
 
     private static func format(_ value: Double) -> String {
@@ -585,116 +511,11 @@ private struct OptionalYDomain: ViewModifier {
     }
 }
 
-/// Prévision en pointillés sur toute la fenêtre, production mesurée en trait
-/// plein superposée jusqu'à « maintenant » : l'écart se lit directement.
-private struct ForecastChart: View {
-    let measured: [SolarForecast.Point]
-    let forecast: [SolarForecast.Point]
-    let now: Date
-    let domain: ClosedRange<Date>
-    let color: Color
-    @Binding var hover: Date?
-
-    private struct Point: Identifiable {
-        let id: String
-        let series: String
-        let date: Date
-        let kw: Double
-    }
-
-    var body: some View {
-        let points = measured.map { Point(id: "m\($0.date.timeIntervalSince1970)", series: "measured",
-                                          date: $0.date, kw: $0.watts / 1000) }
-            + forecast.map { Point(id: "f\($0.date.timeIntervalSince1970)", series: "forecast",
-                                   date: $0.date, kw: $0.watts / 1000) }
-        Chart {
-            ForEach(points) { point in
-                AreaMark(
-                    x: .value("Heure", point.date),
-                    yStart: .value("Zéro", 0),
-                    yEnd: .value("kW", point.kw),
-                    series: .value("Série", point.series)
-                )
-                .foregroundStyle(LinearGradient(
-                    colors: [color.opacity(point.series == "measured" ? 0.28 : 0.14), color.opacity(0.02)],
-                    startPoint: .top, endPoint: .bottom))
-                LineMark(
-                    x: .value("Heure", point.date),
-                    y: .value("kW", point.kw),
-                    series: .value("Série", point.series)
-                )
-                // Prévision : même teinte pleine (contraste ≥ 3:1), en
-                // pointillés et sur un remplissage plus pâle.
-                .foregroundStyle(color)
-                .lineStyle(StrokeStyle(lineWidth: 1.5, dash: point.series == "forecast" ? [3, 3] : []))
-            }
-            RuleMark(x: .value("Maintenant", now))
-                .foregroundStyle(Color.primary.opacity(0.6))
-                .lineStyle(StrokeStyle(lineWidth: 1))
-                // Tenue dans la zone du graphique : au-dessus, elle mordait
-                // sur les totaux de la carte (« Encore attendu aujourd'hui »).
-                .annotation(position: .top, alignment: .center, spacing: 2,
-                            overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                    Text("Maintenant")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.teal, in: Capsule())
-                }
-            if let hover, let shown = DayChartLayout.clamp(hover, to: domain) {
-                RuleMark(x: .value("Heure", shown))
-                    .foregroundStyle(Color.primary.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                    .annotation(position: .top, spacing: 2,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        DayChartLayout.callout(time: shown, value: valueText(at: shown))
-                    }
-            }
-        }
-        .chartXScale(domain: domain)
-        .chartXAxis { DayChartLayout.hourAxis() }
-        .chartYAxis {
-            AxisMarks(position: .trailing) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        DayChartLayout.yLabel("\(number.formatted(.number.precision(.fractionLength(0...1)))) kW")
-                    }
-                }
-            }
-        }
-        .modifier(SharedHover(hover: $hover))
-        .frame(height: DayChartLayout.height)
-        .accessibilityChartDescriptor(ChartDescriptor(
-            title: String(localized: "Prévision solaire"), xTitle: String(localized: "Heure"), unit: "kW",
-            series: [
-                .init(name: String(localized: "Mesuré"),
-                      points: measured.map { (HourLabel.text($0.date), $0.watts / 1000) }),
-                .init(name: String(localized: "Prévu"),
-                      points: forecast.map { (HourLabel.text($0.date), $0.watts / 1000) }),
-            ]))
-    }
-
-    /// Mesuré (si disponible à cette heure) et prévu, au quart d'heure le plus proche.
-    private func valueText(at date: Date) -> String {
-        func nearest(_ points: [SolarForecast.Point], within seconds: TimeInterval) -> Double? {
-            points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-                .flatMap { abs($0.date.timeIntervalSince(date)) <= seconds ? $0.watts / 1000 : nil }
-        }
-        let kw = { (value: Double) in "\(value.formatted(.number.precision(.fractionLength(1)))) kW" }
-        let forecastText = nearest(forecast, within: 900).map(kw) ?? "—"
-        if let measured = nearest(measured, within: 300) {
-            return String(localized: "mesuré \(kw(measured)) · prévu \(forecastText)")
-        }
-        return String(localized: "prévu \(forecastText)")
-    }
-}
-
 /// Mise en page commune des courbes du jour : même hauteur, mêmes graduations
 /// horaires et libellés de l'axe des valeurs de largeur fixe, pour que les
 /// zones de tracé — et donc les heures — tombent au même endroit sur chaque
 /// carte.
-private enum DayChartLayout {
+enum DayChartLayout {
     static let height: CGFloat = 180
     static let yLabelWidth: CGFloat = 54
 
@@ -719,9 +540,10 @@ private enum DayChartLayout {
     }
 
     /// Heure survolée ramenée à la tranche de 5 min, nil hors de la journée.
-    static func clamp(_ date: Date, to domain: ClosedRange<Date>) -> Date? {
+    static func clamp(_ date: Date, to domain: ClosedRange<Date>,
+                      stepMinutes: Int = DayCurves.bucketMinutes) -> Date? {
         guard domain.contains(date) else { return nil }
-        let step = TimeInterval(DayCurves.bucketMinutes * 60)
+        let step = TimeInterval(stepMinutes * 60)
         let offset = (date.timeIntervalSince(domain.lowerBound) / step).rounded(.down) * step
         return domain.lowerBound.addingTimeInterval(offset)
     }
@@ -735,33 +557,76 @@ private enum DayChartLayout {
 }
 
 /// Survol partagé : la position de la souris sur une courbe devient l'heure
-/// affichée par toutes les courbes du jour.
-private struct SharedHover: ViewModifier {
-    @Binding var hover: Date?
+/// affichée par toutes les courbes du jour. L'heure n'est écrite que quand la
+/// tranche de 5 min change, et seul `HoverMarker` la lit.
+struct SharedHover: ViewModifier {
+    let hover: HoverState
+    let domain: ClosedRange<Date>
+    /// Pas de l'heure survolée : la tranche des mesures, le quart d'heure des projections.
+    var stepMinutes = DayCurves.bucketMinutes
+    let text: (Date) -> String
 
     func body(content: Content) -> some View {
         content.chartOverlay { proxy in
             GeometryReader { geometry in
-                Rectangle()
-                    .fill(.clear)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            guard let plot = proxy.plotFrame else { return }
-                            let x = location.x - geometry[plot].origin.x
-                            hover = proxy.value(atX: x, as: Date.self)
-                        case .ended:
-                            hover = nil
+                ZStack(alignment: .topLeading) {
+                    Rectangle()
+                        .fill(.clear)
+                        .contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active(let location):
+                                guard let plot = proxy.plotFrame else { return }
+                                let x = location.x - geometry[plot].origin.x
+                                let date = proxy.value(atX: x, as: Date.self)
+                                    .flatMap { DayChartLayout.clamp($0, to: domain, stepMinutes: stepMinutes) }
+                                if hover.date != date { hover.date = date }
+                            case .ended:
+                                if hover.date != nil { hover.date = nil }
+                            }
                         }
-                    }
+                    HoverMarker(hover: hover, proxy: proxy, plot: proxy.plotFrame.map { geometry[$0] },
+                                domain: domain, text: text)
+                }
             }
         }
     }
 }
 
+/// Repère vertical et bulle de l'heure survolée, dessinés par-dessus le
+/// graphe : seule cette vue dépend de l'heure survolée.
+private struct HoverMarker: View {
+    let hover: HoverState
+    let proxy: ChartProxy
+    let plot: CGRect?
+    let domain: ClosedRange<Date>
+    let text: (Date) -> String
+    @State private var calloutWidth: CGFloat = 120
+
+    var body: some View {
+        if let date = hover.date, domain.contains(date), let plot,
+           let offset = proxy.position(forX: date) {
+            let x = plot.minX + offset
+            let half = calloutWidth / 2
+            let calloutX = min(max(x, plot.minX + half), plot.maxX - half)
+            ZStack(alignment: .topLeading) {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.35))
+                    .frame(width: 1, height: plot.height)
+                    .position(x: x, y: plot.midY)
+                DayChartLayout.callout(time: date, value: text(date))
+                    .fixedSize()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { calloutWidth = $0 }
+                    .position(x: calloutX, y: plot.minY + 10)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 /// « HH:mm » en 24 h, quelle que soit la locale.
-private enum HourLabel {
+enum HourLabel {
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

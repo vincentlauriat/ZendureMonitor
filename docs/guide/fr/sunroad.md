@@ -1,6 +1,6 @@
 # La fenêtre SunRoad (3D)
 
-> **3.0 :** SunRoad devient la section **Soleil** de la fenêtre principale (⌘4). La scène 3D occupe toute la fenêtre ; le panneau latéral décrit ci-dessous est un **inspecteur** standard (bouton de la barre d'outils) groupé en Prévision, Soleil et Champs de panneaux ; les cases de calques deviennent un menu **Calques** dans la barre d'outils, et les affichages et la timeline ±48 h utilisent le Liquid Glass. La position et les champs de panneaux se configurent dans **Réglages → Installation**. Les captures de cette page datent de la 2.6 et seront renouvelées.
+> **3.0 :** SunRoad devient la section **Soleil** de la fenêtre principale (⌘5). La scène 3D occupe toute la fenêtre ; le panneau latéral décrit ci-dessous est un **inspecteur** standard (bouton de la barre d'outils) groupé en Prévision, Soleil et Champs de panneaux ; les cases de calques deviennent un menu **Calques** dans la barre d'outils, et les affichages et la timeline ±48 h utilisent le Liquid Glass. La position et les champs de panneaux se configurent dans **Réglages → Installation**. Les captures de cette page datent de la 2.6 et seront renouvelées.
 
 *Nouveau en 2.0.*
 

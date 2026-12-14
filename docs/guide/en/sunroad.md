@@ -1,6 +1,6 @@
 # The SunRoad window (3D)
 
-> **3.0:** SunRoad is now the **Sun** section of the main window (⌘4). The 3D scene fills the window; the sidebar described below is a standard **inspector** (toolbar button) grouped into Forecast, Sun and Panel arrays; the layer checkboxes are a **Layers** menu in the toolbar, and the readouts and ±48 h timeline use Liquid Glass. Location and panel arrays are configured in **Settings → Installation**. The screenshots on this page are from 2.6 and will be refreshed.
+> **3.0:** SunRoad is now the **Sun** section of the main window (⌘5). The 3D scene fills the window; the sidebar described below is a standard **inspector** (toolbar button) grouped into Forecast, Sun and Panel arrays; the layer checkboxes are a **Layers** menu in the toolbar, and the readouts and ±48 h timeline use Liquid Glass. Location and panel arrays are configured in **Settings → Installation**. The screenshots on this page are from 2.6 and will be refreshed.
 
 *New in 2.0.*
 

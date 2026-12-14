@@ -1,6 +1,6 @@
 # La fenêtre Historique
 
-> **3.0 :** la fenêtre Historique devient deux sections de la fenêtre principale : **Mesures** (⌘2 : Jour, Semaine, Mois, Année) et **Historique** (⌘3 : votre compte Zendure, jusqu'à 365 jours). Les courbes et totaux du jour sont conservés sur votre Mac pendant deux ans. La connexion au compte Zendure est aussi disponible dans **Réglages → Avancé**. « Ouvrez-la avec l'horloge violette » signifie désormais choisir la section dans la barre latérale. Les captures de cette page datent de la 2.6 et seront renouvelées.
+> **3.0 :** la fenêtre Historique devient deux sections de la fenêtre principale : **Mesures** (⌘2 : Jour, Semaine, Mois, Année) et **Historique** (⌘4 : votre compte Zendure, jusqu'à 365 jours). Les courbes et totaux du jour sont conservés sur votre Mac pendant deux ans. La connexion au compte Zendure est aussi disponible dans **Réglages → Avancé**. « Ouvrez-la avec l'horloge violette » signifie désormais choisir la section dans la barre latérale. Les captures de cette page datent de la 2.6 et seront renouvelées.
 
 *Nouveau en 1.12.*
 
@@ -14,13 +14,13 @@ Ouvrez-la avec l'**horloge violette** dans l'en-tête du panneau.
 
 ### Jour
 
-Les flèches ‹ › passent au jour mesuré précédent ou suivant ; un clic sur la date (icône calendrier) ouvre un **calendrier** pour aller directement à un jour. Une carte par courbe, en moyenne par tranche de 5 min :
+Les flèches ‹ › passent au jour mesuré précédent ou suivant ; un clic sur la date (icône calendrier) ouvre un **calendrier** pour aller directement à un jour. Une carte par courbe, en moyenne par tranche de 5 min — uniquement ce qui a été mesuré (les prévisions sont dans **Projections**, ci-dessous) :
 
+- **Production solaire** — la production mesurée du jour et son total ;
 - **Batterie** — charge au-dessus de zéro, décharge en dessous, avec les totaux *Chargé* et *Déchargé* du jour ;
 - **Niveau de batterie** — de 0 à 100 %, avec le minimum et le maximum du jour ;
 - **Consommation** — la consommation totale de la maison, avec l'écart par rapport à la veille ;
 - **Réseau** — ce que la maison tire du réseau (Smart CT requis ; la charge secteur du SolarFlow n'est pas comptée) ;
-- **Prévision solaire** (aujourd'hui seulement) — la prévision en pointillés sur les 12 dernières heures et les 24 prochaines, la production mesurée superposée jusqu'à *Maintenant* pour comparer les deux, et les kWh attendus sur les prochaines 24 h. La prévision est le productible ciel clair de vos champs de panneaux (réglages SunRoad) atténué par la nébulosité horaire d'Open-Meteo : tenez les champs à jour, elle ne vaut que ce qu'ils valent.
 
 Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent tant qu'elle tourne (15 derniers jours conservés sur le Mac). Avec un [collecteur 24/7](acces-distant.md) (un Raspberry Pi, par exemple), les trous sont comblés par ses mesures et ses jours — jusqu'à 400 — s'ajoutent au calendrier. Quand personne ne mesurait, la courbe s'interrompt — une coupure, jamais un faux zéro.
 
@@ -33,6 +33,21 @@ Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent t
 - Les jours sans Smart CT joignable n'ont pas de barre Réseau.
 
 Les totaux combinent ceux de l'app et ceux du collecteur : pour chaque jour, la plus grande valeur de chaque source.
+
+## Projections — les 24 prochaines heures
+
+*Nouveau.* La section **Projections** (⌘3) regarde devant, de maintenant à la même heure demain, en deux temps.
+
+**Production et consommation.** Le solaire prévu (productible ciel clair de vos champs de panneaux, atténué par la nébulosité horaire d'Open-Meteo) face à la **consommation type** — la moyenne, quart d'heure par quart d'heure, des 7 derniers jours mesurés. Les totaux donnent la production prévue, la consommation type et le **surplus** ou le **déficit** des 24 h.
+
+**Stockage.** Ce que ce bilan fait de la batterie, dit en heures :
+
+- **Autonomie** — jusqu'à quand la batterie couvre la maison avant d'atteindre sa réserve, puis le réseau prend le relais ;
+- **Batterie pleine** — vers quelle heure elle atteint son plafond de charge, ou « pas prévue » si le soleil ne suffit pas ;
+- **Réserve** — l'énergie stockée au-dessus de la réserve, en kWh, et combien d'heures elle dure à la consommation type sans soleil ;
+- **Réseau prévu** — les kWh à prendre au réseau et à quelles heures.
+
+Sous les repères, le niveau projeté entre la réserve et le plafond. Le calcul se fait au quart d'heure : le surplus solaire charge la batterie jusqu'au plafond, le déficit est couvert par la batterie dans la limite de sortie jusqu'à la réserve, le reste vient du réseau. Le rapport entre énergie et niveau de charge est **appris sur vos mesures** (affiché en bas de l'écran) plutôt que déduit de la capacité nominale, qui ignore les pertes. C'est une estimation : sur des journées réelles, le niveau prévu s'écarte en général de 2 à 10 points du niveau mesuré. Quand la prévision météo ou la consommation type manque au-delà d'une heure, les repères le disent (« au moins jusqu'à… ») au lieu d'annoncer 24 h. La charge depuis le réseau sous la réserve n'est pas modélisée.
 
 ## Connexion au compte Zendure
 

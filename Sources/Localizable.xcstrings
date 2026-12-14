@@ -1144,9 +1144,6 @@
     "Le soutirage réseau se mesure avec un Smart CT : configurez-le dans Réglages → Réseau." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid draw is measured with a Smart CT: set it up in Settings → Network." } } }
     },
-    "Prévision solaire" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar forecast" } } }
-    },
     "Prévision météo indisponible : %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Weather forecast unavailable: %@" } } }
     },
@@ -1156,11 +1153,140 @@
     "Production attendue dans les prochaines 24 h" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production over the next 24 h" } } }
     },
-    "Mesuré" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured" } } }
+    "%@ demain" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ tomorrow" } } }
     },
-    "Prévu (ciel clair × nébulosité Open-Meteo)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Forecast (clear sky × Open-Meteo cloud cover)" } } }
+    "%lld h" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld h" } } }
+    },
+    "%lld h %lld" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld h %lld" } } }
+    },
+    "%lld min" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld min" } } }
+    },
+    "Aucun soutirage prévu." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No grid draw expected." } } }
+    },
+    "Autonomie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Autonomy" } } }
+    },
+    "Consommation type" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Typical consumption" } } }
+    },
+    "Consommation type (moyenne des 7 derniers jours)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Typical consumption (average of the last 7 days)" } } }
+    },
+    "Déficit" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Shortfall" } } }
+    },
+    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (%lld Wh par point de niveau en décharge, %lld en charge). La charge depuis le réseau sous la réserve n'est pas modélisée." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit, calibrated on your measurements (%1$lld Wh per level point when discharging, %2$lld when charging). Charging from the grid below the reserve is not modelled." } } }
+    },
+    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie. La charge depuis le réseau sous la réserve n'est pas modélisée." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit. Charging from the grid below the reserve is not modelled." } } }
+    },
+    "Il faut quelques jours de mesures de la batterie pour calibrer la projection." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A few days of battery measurements are needed to calibrate the projection." } } }
+    },
+    "La batterie ne descend pas à sa réserve (%lld %%)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery stays above its reserve (%lld %%)." } } }
+    },
+    "La maison est alimentée par le soleil et le réseau." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The home runs on solar and the grid." } } }
+    },
+    "La projection du stockage attend la prévision solaire." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The storage projection is waiting for the solar forecast." } } }
+    },
+    "La projection du stockage attend quelques jours de mesures de consommation." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The storage projection needs a few days of consumption measurements." } } }
+    },
+    "Le niveau ou les limites de la batterie ne sont pas encore connus." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery level or limits are not known yet." } } }
+    },
+    "Le soleil des 24 prochaines heures ne suffit pas à la remplir." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The next 24 hours of sun are not enough to fill it." } } }
+    },
+    "Niveau de batterie projeté" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projected battery level" } } }
+    },
+    "Niveau projeté" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projected level" } } }
+    },
+    "Plafond" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ceiling" } } }
+    },
+    "Plafond de charge : %lld %%" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Charge ceiling: %lld %%" } } }
+    },
+    "Pleine" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Full" } } }
+    },
+    "Production et consommation" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Production and consumption" } } }
+    },
+    "Production et consommation prévues" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production and consumption" } } }
+    },
+    "Production prévue" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production" } } }
+    },
+    "Projections" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projections" } } }
+    },
+    "Réseau prévu" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected grid" } } }
+    },
+    "Réserve atteinte" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reserve reached" } } }
+    },
+    "Solaire prévu" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected solar" } } }
+    },
+    "Solaire prévu (ciel clair × nébulosité Open-Meteo)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected solar (clear sky × Open-Meteo cloud cover)" } } }
+    },
+    "Stockage" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Storage" } } }
+    },
+    "Surplus" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Surplus" } } }
+    },
+    "au-dessus de la réserve de %lld %%" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "above the %lld %% reserve" } } }
+    },
+    "dans %@ (plafond %lld %%)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "in %1$@ (ceiling %2$lld %%)" } } }
+    },
+    "dans %@, puis le réseau prend le relais" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "in %@, then the grid takes over" } } }
+    },
+    "de %@ à %@%@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "from %1$@ to %2$@%3$@" } } }
+    },
+    "jusqu'à %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "until %@" } } }
+    },
+    "pas prévue" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "not expected" } } }
+    },
+    "plus de 24 h" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "over 24 h" } } }
+    },
+    "vers %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "around %@" } } }
+    },
+    "≈ %@ de consommation type, sans soleil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "≈ %@ of typical consumption, without sun" } } }
+    },
+    "au moins jusqu'à %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "at least until %@" } } }
+    },
+    "pas avant %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "not before %@" } } }
+    },
+    "Projection arrêtée à %@ : prévision météo ou consommation type incomplète au-delà." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projection stops at %@: weather forecast or typical consumption incomplete beyond." } } }
     },
     "Maintenant" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Now" } } }
@@ -1644,21 +1770,6 @@
     },
     "Hors ligne — dernières données à %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Offline — last data at %@" } } }
-    },
-    "Produit aujourd'hui" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Produced today" } } }
-    },
-    "Encore attendu aujourd'hui" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Still expected today" } } }
-    },
-    "Prévu demain" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected tomorrow" } } }
-    },
-    "mesuré %@ · prévu %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "measured %@ · forecast %@" } } }
-    },
-    "prévu %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "forecast %@" } } }
     },
     "Batterie : charge au-dessus de zéro, décharge en dessous" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery: charge above zero, discharge below" } } }
