@@ -17,6 +17,7 @@ struct MainWindowView: View {
                 Section("Suivi") {
                     row(.now)
                     row(.energy)
+                    row(.projections)
                     row(.history)
                     row(.sun)
                 }
@@ -69,6 +70,8 @@ struct MainWindowView: View {
             NowScreen()
         case .energy:
             HistoryView(content: .day)
+        case .projections:
+            ProjectionsView()
         case .history:
             HistoryView(content: .history)
         case .sun:

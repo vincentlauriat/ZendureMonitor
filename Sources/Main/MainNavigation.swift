@@ -65,6 +65,7 @@ extension MainSection {
         switch self {
         case .now: "Maintenant"
         case .energy: "Mesures"
+        case .projections: "Projections"
         case .history: "Historique"
         case .sun: "Soleil"
         case .devices: "Appareils"
@@ -75,6 +76,7 @@ extension MainSection {
         switch self {
         case .now: "gauge.with.needle"
         case .energy: "chart.xyaxis.line"
+        case .projections: "chart.line.uptrend.xyaxis"
         case .history: "calendar"
         case .sun: "sun.horizon.fill"
         case .devices: "battery.100percent.bolt"
@@ -85,9 +87,10 @@ extension MainSection {
         switch self {
         case .now: "1"
         case .energy: "2"
-        case .history: "3"
-        case .sun: "4"
-        case .devices: "5"
+        case .projections: "3"
+        case .history: "4"
+        case .sun: "5"
+        case .devices: "6"
         }
     }
 }

@@ -53,7 +53,7 @@ final class WeatherService: ObservableObject {
             .init(name: "hourly", value: "cloud_cover"),
             // Horodatage Unix : pas d'ambiguïté de fuseau sur les heures.
             .init(name: "timeformat", value: "unixtime"),
-            .init(name: "forecast_days", value: "2"),
+            .init(name: "forecast_days", value: "3"),
             // La veille aussi : la prévision du graphe « Mesures » couvre les
             // 12 dernières heures, superposée à la production réelle.
             .init(name: "past_days", value: "1"),

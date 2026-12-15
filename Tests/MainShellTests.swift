@@ -25,7 +25,7 @@ final class MainSectionTests: XCTestCase {
     }
 
     func testRawValuesAreStable() {
-        XCTAssertEqual(MainSection.allCases.map(\.rawValue), ["now", "energy", "history", "sun", "devices"])
+        XCTAssertEqual(MainSection.allCases.map(\.rawValue), ["now", "energy", "projections", "history", "sun", "devices"])
     }
 }
 

@@ -128,6 +128,9 @@ targets:
       - path: Sources/Components/FlowAccessibility.swift
       # Rendu hors écran de la courbe « Niveau de batterie » (% · kWh).
       - path: Sources/DayCurvesView.swift
+      # Rendu hors écran des courbes de Projections.
+      - path: Sources/ProjectionsView.swift
+      - path: Sources/ProjectionCharts.swift
       - path: Sources/WeatherService.swift
       - path: Sources/Components/MetricCard.swift
       - path: Sources/PeriodTotalsView.swift

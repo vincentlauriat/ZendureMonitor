@@ -70,10 +70,11 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 
 ![Sun — the neighborhood in 3D under the sun's real arc, with the sidebar](docs/sunroad.png)
 
-**The main window** (sidebar: *Now*, *Measurements*, *History*, *Sun*, *Devices*)
+**The main window** (sidebar: *Now*, *Measurements*, *Projections*, *History*, *Sun*, *Devices*)
 
 - **Now** — the energy flow as the hero, four tiles (Solar, Battery ring with the reserve, Home, Grid), today's curve with the forecast, the day's savings and a status pill with Retry. In 3.0 the flow is shown as the **Sankey**; *Devices* carries the installation diagram.
-- **Measurements** — Day curves (battery power and level, consumption, grid draw, 24 h forecast on one time scale with a shared hover cursor) and Week / Month / Year totals with a calendar.
+- **Measurements** — what was measured, nothing else: Day curves (solar, battery power and level, consumption, grid draw on one time scale with a shared hover cursor) and Week / Month / Year totals with a calendar.
+- **Projections** — the next 24 hours, flows then storage. *Production and consumption*: expected solar (clear sky × Open-Meteo cloud cover) against typical consumption (average of the last 7 measured days), with the surplus or shortfall. *Storage*: what that balance does to the battery, in hours — autonomy (when the reserve is reached and the grid takes over), when the battery is full, the energy above the reserve and how long it lasts at typical consumption without sun, the expected grid draw and when — plus the projected level against reserve and ceiling.
 - **History** — your Zendure account's daily energy over up to 365 days, per device.
 - **Sun** — the 3D scene full-bleed, with an inspector (Forecast, Sun, Panel arrays), a Layers menu and a ±48 h timeline.
 - **Devices** — installation diagram, one card per SolarFlow, Smart CT, connection, and *Adjust Limits…*.
@@ -183,7 +184,7 @@ Pure Swift / SwiftUI, no third-party dependency besides Sparkle. Generated with 
 ```
 Sources/
   ZendureMonitorApp.swift   @main — one `Window` scene (main window), `MenuBarExtra` (panel),
-                            `Settings` scene (six panes), app commands (Go menu ⌘1–⌘5, ⌘0,
+                            `Settings` scene (six panes), app commands (Go menu ⌘1–⌘6, ⌘0,
                             ⌘R, ⇧⌘E); starts the Sparkle updater at launch. A regular Dock
                             app (no LSUIElement since 3.0)
   Main/                     main window: MainWindowView (NavigationSplitView sidebar),
@@ -219,6 +220,7 @@ Sources/
   MenuView.swift            compact menu-bar panel (value rows, mini flow, warnings, menu items)
   DayCurvesView / PeriodTotalsView / HistoryView / HistoryNavigation
                             Measurements (Day, Week/Month/Year) and History screens
+  ProjectionsView.swift     Projections: next 24 h of flows and storage (EnergyForecast)
   SettingsView.swift        six panes: General, Menu Bar, Connection, Installation,
                             Notifications, Advanced
   LocationFetcher.swift     one-shot CoreLocation fix to prefill the sun position
@@ -233,7 +235,8 @@ Packages/ZendureCore/       local Swift package (Foundation only), linked by the
                             and the tests: Format, SunCalc (NOAA ephemerides, twilights,
                             solstices), SolarGeometry (panel arrays, incidence, clear-sky
                             output), EnergyMath, DailyAccumulator, DayCurves, PeriodTotals,
-                            SolarForecast, OutageWatchdog, BatteryAlerts, BatteryLevel,
+                            SolarForecast, EnergyForecast (projections), OutageWatchdog,
+                            BatteryAlerts, BatteryLevel,
                             LimitControl and ControlLog (battery limits + write log),
                             MainSection, DeepLink, Onboarding, WidgetSnapshot
 Tests/                      unit tests (parser, Cloud, Smart CT, SunCalc, SolarGeometry, Format,
@@ -254,6 +257,19 @@ Design choices:
 - **Stale-data policy:** on errors the last reading stays visible (with a warning row) for 60 s, then the display falls back to "no data" — avoids flapping on a single missed poll.
 - **Security & privacy:** the zenSDK API has no authentication, so the app never exposes it beyond the LAN (VPN only, see below); the Cloud Key and the Zendure account password live in the macOS **Keychain**; cloud mode is read-only; writes need an explicit *Apply* and a confirmation for risky values; ephemerides are computed locally (NOAA) and only the weather forecast is fetched from Open-Meteo; the widget and intents get a read-only snapshot through an App Group.
 - **Privacy/entitlements:** `NSLocalNetworkUsageDescription` + `NSBonjourServices` (macOS local-network privacy), `NSAllowsLocalNetworking` for cleartext HTTP to `.local` hosts. IP literals are ATS-exempt.
+
+### 4b. Projections — how the next 24 hours are estimated
+
+`EnergyForecast` (ZendureCore, pure and unit-tested) turns measured days into a forecast:
+
+- **Typical consumption** — per 5-minute bucket (wall-clock time, so DST days line up), the mean of the last 7 measured days, app and 24/7 collector merged (home output plus Smart CT grid draw). A bucket seen on fewer than two days takes its hour's mean; when a whole hour is missing the simulation stops there and the storage tiles say *at least until* instead of claiming the full 24 h. Known bias: when the battery is full and the surplus is exported, the SolarFlow output counts as consumption.
+- **Battery calibration** — the reported battery power and the state of charge do not agree with the nominal pack capacity alone: on a 10.56 kWh installation (105.6 Wh per level point) the measurements gave ~100 Wh per point when discharging and ~130 when charging (losses). Both coefficients are learnt from measured buckets where the battery clearly charges or discharges; the nominal capacity is only the fallback.
+- **Energy balance** — every quarter hour from now: solar surplus charges up to the charge ceiling (`socSet`), the shortfall is covered by the battery within the output limit and down to the reserve (`minSoc`), the rest comes from the grid. A zero output limit (a Smart CT snapshot) is not applied to the whole horizon. Not modelled: charging from the grid below the reserve, a maximum pack charge power.
+- **Storage markers** — reserve reached (end of autonomy), battery full, usable energy above the reserve and how long it lasts at typical consumption without sun, expected grid energy and its time spans.
+
+Walk-forward backtest on December 2026 (7-day calibration and profile, real solar): state-of-charge error mostly 2–10 points over a day, two days at 17–18 points.
+
+The Measurements screen stays measured-only. Its scrolling (presumed cause, to be confirmed on the live app) is addressed by keeping the shared hover time in an `@Observable HoverState` read only by an overlay marker: content sliding under a still pointer fires continuous hover on every frame, which rebuilt every chart.
 
 ### 5. Release & auto-update pipeline
 
@@ -309,11 +325,11 @@ The app registers the `zendure-monitor://` URL scheme (`CFBundleURLTypes` in `pr
 open "zendure-monitor://history/day?date=2026-11-28"
 ```
 
-Keyboard: the *Go* menu selects a section — ⌘1 Now, ⌘2 Measurements, ⌘3 History, ⌘4 Sun, ⌘5 Devices — ⌘0 brings the main window back, ⌘R Refresh, ⇧⌘E Export history CSV, ⌘← / ⌘→ previous / next day or period, and *Check for Updates…* is in the app menu.
+Keyboard: the *Go* menu selects a section — ⌘1 Now, ⌘2 Measurements, ⌘3 Projections, ⌘4 History, ⌘5 Sun, ⌘6 Devices — ⌘0 brings the main window back, ⌘R Refresh, ⇧⌘E Export history CSV, ⌘← / ⌘→ previous / next day or period, and *Check for Updates…* is in the app menu.
 
 ### Shortcuts, Siri and Spotlight
 
-Two App Intents (`Sources/Intents/`, French source strings with `AppShortcuts.xcstrings` translations), both **read-only**: *Open a section* (Now, Measurements, History, Sun, Devices) and *Solar status* (`SolarStatusSummary`: solar, battery, home and grid in one sentence). Battery control is deliberately never an intent.
+Two App Intents (`Sources/Intents/`, French source strings with `AppShortcuts.xcstrings` translations), both **read-only**: *Open a section* (Now, Measurements, Projections, History, Sun, Devices) and *Solar status* (`SolarStatusSummary`: solar, battery, home and grid in one sentence). Battery control is deliberately never an intent.
 
 ### Beta update channel
 

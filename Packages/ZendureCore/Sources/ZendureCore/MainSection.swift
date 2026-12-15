@@ -4,8 +4,9 @@ import Foundation
 /// `defaultsKey`: keep them stable.
 public enum MainSection: String, CaseIterable, Sendable {
     /// `energy` is the Measurements screen (raw value kept from 3.0 beta 1,
-    /// where it held both histories); `history` is the Zendure account history.
-    case now, energy, history, sun, devices
+    /// where it held both histories); `history` is the Zendure account history;
+    /// `projections` is the next 24 hours (flows, then storage).
+    case now, energy, projections, history, sun, devices
 
     /// UserDefaults key holding the selected section (restored on launch).
     public static let defaultsKey = "mainSection"
