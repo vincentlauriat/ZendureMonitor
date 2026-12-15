@@ -6,7 +6,7 @@ La section **Projections** répond à une question : *la batterie va-t-elle teni
 
 ## Le graphique principal
 
-Une seule courbe : le **niveau de batterie projeté**, de maintenant à la même heure demain. Derrière, des bandes de fond disent **qui alimente la maison** à chaque instant :
+Une seule courbe : le **niveau de batterie projeté**, de maintenant à la même heure demain (après-demain en 48 h). Derrière, des bandes de fond disent **qui alimente la maison** à chaque instant :
 
 - **Soleil** — fond jaune et icône ☀️ ;
 - **Batterie** — pas de fond et icône 🔋 ;
@@ -20,7 +20,7 @@ Au-dessus, une **phrase de verdict**, par exemple : « La batterie tient jusqu'�
 - **Réseau** — l'énergie à prendre au réseau, en kWh et en euros (selon le prix du kWh des Réglages) ;
 - **Autosuffisance** — la part de la consommation couverte sans le réseau.
 
-Dès que vous changez une hypothèse, chaque tuile indique son écart par rapport à la situation actuelle, et le titre devient « Votre scénario ».
+Dès que vous changez une hypothèse, le titre devient « Votre scénario », une courbe grise en pointillés (« Sans changement ») montre la situation actuelle, et le réseau et l'autosuffisance indiquent leur écart par rapport à elle — l'autonomie aussi, quand l'une des deux projections atteint la réserve.
 
 ## « Et si… » — trois réglages visuels
 
@@ -28,7 +28,7 @@ Dès que vous changez une hypothèse, chaque tuile indique son écart par rappor
 - **Maison** — un seul curseur, la consommation de la journée en kWh. Il part de votre consommation mesurée ; la forme de vos journées est conservée, seule l'énergie change ;
 - **Appareil** — lave-linge, lave-vaisselle, four ou voiture électrique. Il se place tout seul au pic solaire ; cliquez ou faites glisser sur le graphique pour le déplacer.
 
-**Revenir à aujourd'hui** remet tout à zéro.
+**Revenir à aujourd'hui** remet toutes les hypothèses à zéro (l'horizon choisi est conservé).
 
 ## Réglages avancés
 
@@ -36,11 +36,11 @@ Repliés par défaut : l'**horizon** (24 ou 48 h), le **pourcentage de productio
 
 ## Détail des flux et de la batterie
 
-Replié lui aussi : le graphique empilé des flux d'énergie, les barres de bilan (solaire, maison, batterie, réseau), les tuiles *Pleine* et *Réserve* avec leur heure, le solaire réellement utilisé et le surplus.
+Replié lui aussi : le graphique empilé des flux d'énergie, deux barres de bilan (d'où vient la consommation, où va la production), la tuile *Batterie pleine* (vers quelle heure) et la tuile *Réserve* (l'énergie au-dessus de la réserve et sa durée sans soleil), le solaire réellement utilisé et le surplus.
 
 ## Comment c'est calculé
 
-- La **consommation type** est la moyenne, quart d'heure par quart d'heure, des 7 derniers jours mesurés (les courbes du [collecteur 24/7](acces-distant.md) sont incluses).
+- La **consommation type** est la moyenne, quart d'heure par quart d'heure, des 7 derniers jours (ceux qui ont des mesures) (les courbes du [collecteur 24/7](acces-distant.md) sont incluses).
 - Le rapport entre énergie et niveau de charge est **appris sur vos mesures**, séparément en charge et en décharge (les pertes les rendent différents : environ 130 Wh par point en charge contre 100 en décharge sur une batterie de 10,56 kWh), plutôt que déduit de la capacité nominale.
 - Chaque quart d'heure : le solaire alimente d'abord la maison, le surplus charge la batterie jusqu'au plafond, le déficit est couvert par la batterie dans la limite de sortie jusqu'à la réserve, le reste vient du réseau.
 - Si l'appareil ne transmet pas la **réserve** ou le **plafond**, l'app suppose 10 % et 100 % et l'indique ; vous pouvez les régler dans les réglages avancés.

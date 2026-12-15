@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Appareil ajouté" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Appliance" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Appareil" } }
+      }
+    },
     "Qui alimente la maison :" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "What powers the home:" } } }
     },

@@ -6,7 +6,7 @@
 
 ## The main chart
 
-One curve: the **projected battery level**, from now to the same time tomorrow. Behind it, background bands say **who powers the home** at each moment:
+One curve: the **projected battery level**, from now to the same time tomorrow (the day after in 48 h). Behind it, background bands say **who powers the home** at each moment:
 
 - **Sun** — yellow fill and a ☀️ icon;
 - **Battery** — no fill and a 🔋 icon;
@@ -20,7 +20,7 @@ Above it, a **one-sentence verdict**, for example: "The battery lasts until 21:4
 - **Grid** — the energy to draw from the grid, in kWh and in money (using the kWh price from Settings);
 - **Self-sufficiency** — the share of consumption covered without the grid.
 
-As soon as you change an assumption, each tile shows its difference from the current situation and the title becomes "Your scenario".
+As soon as you change an assumption, the title becomes "Your scenario", a grey dashed curve ("No change") shows the current situation, and the grid and self-sufficiency tiles show their difference from it — autonomy too, when either projection reaches the reserve.
 
 ## "What if…" — three visual controls
 
@@ -28,7 +28,7 @@ As soon as you change an assumption, each tile shows its difference from the cur
 - **Home** — a single slider, the day's consumption in kWh. It starts at your measured consumption; the shape of your days is kept, only the energy changes;
 - **Appliance** — washer, dishwasher, oven or electric car. It places itself at the solar peak; click or drag on the chart to move it.
 
-**Back to today** resets everything.
+**Back to today** resets every assumption (the chosen horizon is kept).
 
 ## Advanced settings
 
@@ -36,11 +36,11 @@ Collapsed by default: the **horizon** (24 or 48 h), the solar **production perce
 
 ## Flow and battery details
 
-Also collapsed: the stacked energy-flow chart, the balance bars (solar, home, battery, grid), the *Full* and *Reserve* tiles with their time, the solar actually used and the surplus.
+Also collapsed: the stacked energy-flow chart, two balance bars (where consumption comes from, where production goes), the *Battery full* tile (around what time) and the *Reserve* tile (energy above the reserve and how long it lasts without sun), the solar actually used and the surplus.
 
 ## How it is computed
 
-- **Typical consumption** is the quarter-hour mean of the last 7 measured days (the [24/7 collector](remote-access.md) curves are included).
+- **Typical consumption** is the quarter-hour mean of the last 7 days (those with measurements) (the [24/7 collector](remote-access.md) curves are included).
 - The ratio between energy and state of charge is **learnt from your measurements**, separately when charging and discharging (losses make them differ: about 130 Wh per point charging against 100 discharging on a 10.56 kWh battery), rather than taken from the nominal capacity.
 - Every quarter hour: solar feeds the home first, the surplus charges the battery up to the ceiling, the shortfall is covered by the battery within the output limit down to the reserve, the rest comes from the grid.
 - If the device does not report the **reserve** or the **ceiling**, the app assumes 10 % and 100 % and says so; you can set them in the advanced settings.
