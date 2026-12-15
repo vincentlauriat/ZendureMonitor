@@ -136,3 +136,38 @@ struct ConnectionStatusPill: View {
         .frame(width: 320)
     }
 }
+
+/// Pastille permanente « Cloud : lecture seule », affichée sur Maintenant et
+/// Appareils quand la source est le Cloud. Le sens passe par le cadenas et le
+/// texte, pas par la teinte seule ; le popover dit ce que le Cloud fait perdre.
+struct CloudReadOnlyBadge: View {
+    @State private var showsDetails = false
+
+    var body: some View {
+        Button {
+            showsDetails.toggle()
+        } label: {
+            Label("Cloud : lecture seule", systemImage: "lock.fill")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.secondary.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(Text("Ce que le mode Cloud ne permet pas"))
+        .popover(isPresented: $showsDetails, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Cloud : lecture seule", systemImage: "lock.fill")
+                    .font(.headline)
+                Text("Le cloud Zendure refuse les écritures : les limites de la batterie se consultent, mais ne se modifient pas. Repassez en mode local pour les régler.")
+                Text("Le Smart CT n'est lu que sur le réseau local : hors du réseau, le soutirage n'est pas mesuré.")
+                Text("Certains appareils ne remontent pas la réserve ni le plafond de charge en mode Cloud.")
+            }
+            .font(.callout)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(16)
+            .frame(width: 320)
+        }
+    }
+}
