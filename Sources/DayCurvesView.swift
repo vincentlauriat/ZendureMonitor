@@ -127,6 +127,10 @@ struct DayCurvesView: View {
             hover.date = nil
             await monitor.loadServerCurves(day: day)
         }
+        .task(id: day) {
+            // Prévision fraîche à l'ouverture du jour en cours (le service ne recalcule que chaque minute).
+            if isToday { projections.refresh() }
+        }
         .task(id: "\(day)|\(monitor.energyRevision)") {
             await reload()
         }

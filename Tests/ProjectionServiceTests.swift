@@ -256,19 +256,37 @@ final class ProjectionServiceTests: XCTestCase {
     private var transport = MonitorBehaviourTests.FakeTransport()
 
     /// Monitor sans boucles, collecteur factice et préférences jetables.
-    private func makeService(throttle: TimeInterval = 60) -> (ProjectionService, Monitor, UserDefaults) {
+    private func makeService(throttle: TimeInterval = 60, tick: Duration = .seconds(60),
+                             requestDelay: Duration? = nil) -> (ProjectionService, Monitor, UserDefaults) {
         let suite = "test-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
         defaults.set("collector:1", forKey: "historyServer")
         transport = MonitorBehaviourTests.FakeTransport()
         transport.set("http://collector:1/days", json: "[\"2026-06-01\"]")
-        let monitor = Monitor(defaults: defaults, transport: transport, sleep: { _ in },
+        let monitor = Monitor(defaults: defaults,
+                              transport: requestDelay.map { DelayedTransport(base: transport, delay: $0) } ?? transport,
+                              sleep: { _ in },
                               notifier: MonitorBehaviourTests.FakeNotifier(),
                               widgets: MonitorBehaviourTests.FakeWidgets(),
                               credentials: MonitorBehaviourTests.FakeCredentials(),
                               startLoops: false)
-        return (ProjectionService(monitor: monitor, defaults: defaults, energyThrottle: throttle), monitor, defaults)
+        return (ProjectionService(monitor: monitor, defaults: defaults, energyThrottle: throttle, tick: tick),
+                monitor, defaults)
+    }
+
+    /// Collecteur lent : chaque requête met `delay` à répondre.
+    private struct DelayedTransport: HTTPTransport {
+        let base: MonitorBehaviourTests.FakeTransport
+        let delay: Duration
+        func data(from url: URL) async throws -> (Data, URLResponse) {
+            try await Task.sleep(for: delay)
+            return try await base.data(from: url)
+        }
+        func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+            try await Task.sleep(for: delay)
+            return try await base.data(for: request)
+        }
     }
 
     private func settle(_ seconds: Double = 0.3) async {
@@ -298,16 +316,31 @@ final class ProjectionServiceTests: XCTestCase {
     }
 
     func testRapidEnergyRevisionsRefreshAtMostOncePerWindow() async {
-        let (service, monitor, _) = makeService(throttle: 0.6)
+        let (service, monitor, _) = makeService(throttle: 2)
         service.start()
-        await settle(0.7)
+        await settle(0.3)
         let before = service.snapshot?.generation ?? 0
         for _ in 0..<5 { await monitor.loadServerCurves(day: "2026-06-01", force: true) }
         await settle(0.2)
         let inWindow = (service.snapshot?.generation ?? 0) - before
         XCTAssertLessThanOrEqual(inWindow, 1, "cinq révisions dans la fenêtre : un recalcul au plus")
-        await settle(0.9)
+        await settle(2.5)
         let afterWindow = (service.snapshot?.generation ?? 0) - before
+        XCTAssertGreaterThanOrEqual(afterWindow, 1, "la fenêtre refermée, un recalcul a bien lieu")
         XCTAssertLessThanOrEqual(afterWindow, 2, "puis au plus un recalcul de fin de fenêtre")
+    }
+
+    /// Collecteur lent : la boucle tourne et le collecteur annonce ses jours
+    /// pendant le chargement ; rien ne doit l'interrompre, le premier
+    /// chargement aboutit et publie.
+    func testFirstLoadCompletesDespiteTicksAndCollectorAnnouncements() async {
+        let (service, _, _) = makeService(tick: .milliseconds(30), requestDelay: .milliseconds(40))
+        service.start()
+        var waited = 0.0
+        while service.snapshot == nil, waited < 8 {
+            await settle(0.1)
+            waited += 0.1
+        }
+        XCTAssertNotNil(service.snapshot, "le premier chargement doit aboutir malgré les ticks et l'annonce de /days")
     }
 }

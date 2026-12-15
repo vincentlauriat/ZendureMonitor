@@ -54,12 +54,19 @@ final class ProjectionService: ObservableObject {
     private let monitor: Monitor
     private let defaults: UserDefaults
     private let energyThrottle: TimeInterval
+    private let tick: Duration
+    private let recentDaysInterval: TimeInterval
     private let weather = WeatherService()
     private var recentDays: [DayCurves] = []
     /// Faux tant que le premier chargement des jours récents n'est pas fini :
     /// un calcul sans eux ferait croire à l'absence de consommation mesurée.
     private var recentDaysLoaded = false
     private var recentDaysLoadedAt = Date.distantPast
+    /// Un chargement des jours récents est en cours : ni la boucle horaire ni
+    /// une annonce du collecteur (que ce chargement provoque lui-même en lisant
+    /// `/days`) ne l'interrompent ; l'annonce est rejouée une fois terminé.
+    private var isLoadingRecentDays = false
+    private var recentDaysDirty = false
     private var generation = 0
     private var cancellables: Set<AnyCancellable> = []
     private var loop: Task<Void, Never>?
@@ -67,11 +74,15 @@ final class ProjectionService: ObservableObject {
     private var recentDaysTask: Task<Void, Never>?
     private var location: (lat: Double, lon: Double) = (0, 0)
 
-    /// `energyThrottle` : délai minimal entre deux recalculs dus aux courbes d'énergie.
-    init(monitor: Monitor, defaults: UserDefaults = .standard, energyThrottle: TimeInterval = 60) {
+    /// `energyThrottle` : délai minimal entre deux recalculs dus aux courbes d'énergie ;
+    /// `tick` : période de la boucle ; `recentDaysInterval` : période du rechargement des jours récents.
+    init(monitor: Monitor, defaults: UserDefaults = .standard, energyThrottle: TimeInterval = 60,
+         tick: Duration = .seconds(60), recentDaysInterval: TimeInterval = 3600) {
         self.monitor = monitor
         self.defaults = defaults
         self.energyThrottle = energyThrottle
+        self.tick = tick
+        self.recentDaysInterval = recentDaysInterval
     }
 
     /// Lance les déclencheurs et la boucle d'une minute — à appeler une fois, au lancement.
@@ -91,7 +102,7 @@ final class ProjectionService: ObservableObject {
             .store(in: &cancellables)
         // La révision change à chaque relevé (~5 s) : au plus un recalcul par fenêtre.
         monitor.$energyRevision.dropFirst()
-            .throttle(for: .seconds(energyThrottle), scheduler: RunLoop.main, latest: true)
+            .throttle(for: .seconds(energyThrottle), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in self?.requestRefresh() }
             .store(in: &cancellables)
         // Nouveau jour, ou le collecteur connaît de nouveaux jours.
@@ -99,7 +110,7 @@ final class ProjectionService: ObservableObject {
             .sink { [weak self] _ in self?.reloadRecentDays() }
             .store(in: &cancellables)
         monitor.$serverCurveDays.removeDuplicates().dropFirst()
-            .sink { [weak self] _ in self?.reloadRecentDays() }
+            .sink { [weak self] _ in self?.collectorDaysChanged() }
             .store(in: &cancellables)
         weather.$weather.dropFirst()
             .sink { [weak self] _ in self?.requestRefresh() }
@@ -113,11 +124,14 @@ final class ProjectionService: ObservableObject {
             .store(in: &cancellables)
 
         reloadRecentDays()
-        loop = Task { [weak self] in
+        loop = Task { [weak self, tick] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
+                try? await Task.sleep(for: tick)
                 guard !Task.isCancelled, let self else { return }
-                if Date.now.timeIntervalSince(self.recentDaysLoadedAt) >= 3600 { self.reloadRecentDays() }
+                if self.recentDaysLoaded, !self.isLoadingRecentDays,
+                   Date.now.timeIntervalSince(self.recentDaysLoadedAt) >= self.recentDaysInterval {
+                    self.reloadRecentDays()
+                }
                 // Cache de 30 min dans WeatherService : sans effet entre deux météos.
                 self.weather.refresh(latitude: self.location.lat, longitude: self.location.lon)
                 self.refresh()
@@ -144,10 +158,17 @@ final class ProjectionService: ObservableObject {
         }
     }
 
+    private func collectorDaysChanged() {
+        if isLoadingRecentDays { recentDaysDirty = true } else { reloadRecentDays() }
+    }
+
     /// Seul chemin de chargement des jours récents (le premier compris) : un
-    /// chargement plus récent annule le précédent, dont le résultat est jeté.
+    /// changement de jour plus récent annule le chargement précédent, dont le
+    /// résultat est jeté.
     private func reloadRecentDays() {
         recentDaysTask?.cancel()
+        isLoadingRecentDays = true
+        recentDaysDirty = false
         recentDaysTask = Task { [weak self] in
             guard let self else { return }
             let days = await self.monitor.loadRecentCurves(before: self.monitor.todayCurves.day,
@@ -156,7 +177,9 @@ final class ProjectionService: ObservableObject {
             self.recentDays = days
             self.recentDaysLoaded = true
             self.recentDaysLoadedAt = .now
+            self.isLoadingRecentDays = false
             self.refresh()
+            if self.recentDaysDirty { self.reloadRecentDays() }
         }
     }
 
