@@ -14,7 +14,7 @@ Open it with the **purple clock** in the panel header.
 
 ### Day
 
-‹ › move to the previous or next measured day; click the date (calendar icon) to open a **calendar** and jump straight to a day. One card per curve, averaged over 5-minute slots — measured values only (forecasts are in **Projections**, below):
+‹ › move to the previous or next measured day; click the date (calendar icon) to open a **calendar** and jump straight to a day. One card per curve, averaged over 5-minute slots — measured up to now. **Today**, each card continues with a **dashed forecast** after a *Now* marker: solar over the whole day (with *Still expected today* and *Expected tomorrow*), the others to midnight from typical consumption and the current battery settings. Past days show measured values only:
 
 - **Solar production** — the day's measured production and its total;
 - **Battery** — charge above zero, discharge below, with the day's *Charged* and *Discharged* totals;
@@ -34,20 +34,9 @@ These curves are **recorded by the app itself**: they fill in while it runs (the
 
 Totals combine the app's and the collector's: for each day, the larger value of each source.
 
-## Projections — the next 24 hours
+## Projections
 
-*New.* The **Projections** section (⌘3) looks ahead, from now to the same time tomorrow, in two parts.
-
-**Production and consumption.** Expected solar (the clear-sky output of your panel arrays, attenuated by Open-Meteo's hourly cloud cover) against **typical consumption** — the quarter-hour mean of the last 7 measured days. The totals give the expected production, the typical consumption and the 24 h **surplus** or **shortfall**.
-
-**Storage.** What that balance does to the battery, in hours:
-
-- **Autonomy** — how long the battery covers the home before reaching its reserve, after which the grid takes over;
-- **Battery full** — around what time it reaches its charge ceiling, or "not expected" when the sun is not enough;
-- **Reserve** — the energy stored above the reserve, in kWh, and how many hours it lasts at typical consumption without sun;
-- **Expected grid** — the kWh to draw from the grid and when.
-
-Below the markers, the projected level between reserve and ceiling. The estimate runs every quarter hour: the solar surplus charges the battery up to the ceiling, the shortfall is covered by the battery within the output limit down to the reserve, the rest comes from the grid. The ratio between energy and state of charge is **learnt from your measurements** (shown at the bottom of the screen) rather than taken from the nominal capacity, which ignores losses. It is an estimate: on real days the projected level is usually within 2–10 points of the measured one. When the weather forecast or the typical consumption is missing beyond some hour, the markers say so ("at least until…") instead of claiming 24 h. Charging from the grid below the reserve is not modelled.
+The next-24-hour projections (autonomy, battery full, grid, "What if…" scenarios) have their own page: [Projections](projections.md).
 
 ## Signing in with your Zendure account
 
@@ -80,4 +69,4 @@ This API is **not contractual**: field names and units (assumed Wh) come from co
 
 ---
 
-[← The dashboard](dashboard.md) | [Index](../README.md) | [The SunRoad window →](sunroad.md)
+[← The dashboard](dashboard.md) | [Index](../README.md) | [Projections →](projections.md)

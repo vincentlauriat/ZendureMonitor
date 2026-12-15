@@ -191,7 +191,9 @@ struct ProjectionsView: View {
                         houseControl(inputs)
                     }
                     .frame(maxWidth: 320)
-                    control("Appareil") {
+                    // Clé distincte de « Appareil » (réglages, feuille des limites), traduite
+                    // « Device » : ici c'est un appareil ménager, « Appliance ».
+                    control("Appareil ajouté") {
                         HStack(spacing: 6) {
                             ForEach(ScenarioSettings.Appliance.icons, id: \.self) { appliance in
                                 applianceButton(appliance, inputs: inputs)
