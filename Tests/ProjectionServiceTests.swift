@@ -76,7 +76,7 @@ final class ProjectionServiceTests: XCTestCase {
     // MARK: - Oracles : l'ancien code des vues
 
     /// `ProjectionsView.refreshInputs` d'avant le service.
-    private func oldInputs(_ s: ProjectionService.Source, hours: Int) -> ProjectionsView.Inputs {
+    private func oldInputs(_ s: ProjectionService.Source, hours: Int) -> ProjectionInputs {
         let start = Date(timeIntervalSince1970: (s.now.timeIntervalSince1970 / 900).rounded(.down) * 900)
         let hasSite = s.latitude != 0 || s.longitude != 0
         var solar: [ScenarioSettings.Sky: [SolarForecast.Point]] = [:]
@@ -99,12 +99,12 @@ final class ProjectionServiceTests: XCTestCase {
         let loadProfile = EnergyForecast.loadProfile(s.recentDays)
         let learnt = EnergyForecast.calibrate(s.recentDays + [s.todayCurves])
         let state = s.state
-        var current: ProjectionsView.CurrentBattery?
+        var current: CurrentBattery?
         if let level = state?.electricLevel {
             current = .init(level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
                             outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil })
         }
-        return ProjectionsView.Inputs(
+        return ProjectionInputs(
             start: start, horizonHours: hours, hasSite: hasSite, hasPanelArrays: !s.arrays.isEmpty,
             weatherError: s.weatherError, solar: solar, loadProfile: loadProfile,
             loadShape: EnergyForecast.loadShape(loadProfile),
@@ -146,7 +146,7 @@ final class ProjectionServiceTests: XCTestCase {
             let calibration = EnergyForecast.calibrate(s.recentDays + [s.todayCurves])
                 ?? state.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
             if let calibration, profile.contains(where: { $0 != nil }) {
-                let current = ProjectionsView.CurrentBattery(
+                let current = CurrentBattery(
                     level: level, knownFloor: state.socMin, knownCeiling: state.socMax,
                     outputLimit: state.outputLimit.flatMap { $0 > 0 ? $0 : nil })
                 let battery = EnergyForecast.Battery(level: level, floor: current.floor,
@@ -173,7 +173,7 @@ final class ProjectionServiceTests: XCTestCase {
 
     // MARK: - Comparaisons
 
-    private func assertSame(_ new: ProjectionsView.Inputs, _ old: ProjectionsView.Inputs,
+    private func assertSame(_ new: ProjectionInputs, _ old: ProjectionInputs,
                             file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(new.start, old.start, file: file, line: line)
         XCTAssertEqual(new.horizonHours, old.horizonHours, file: file, line: line)
@@ -217,27 +217,12 @@ final class ProjectionServiceTests: XCTestCase {
         assertSame(snapshot.today, today)
     }
 
-    func testBaselineIsTheReferenceSimulationOfTheOldPair() {
-        let s = source(now: date(10, 7), state: device())
-        let snapshot = ProjectionService.snapshot(s)
-        for hours in ProjectionService.horizons {
-            var neutral = ScenarioSettings()
-            neutral.horizonHours = hours
-            let reference = Outcome.pair(inputs: oldInputs(s, hours: hours), settings: neutral)!.reference
-            let baseline = snapshot.baselines[hours]!
-            XCTAssertEqual(baseline.steps, reference.steps)
-            XCTAssertEqual(baseline.balance, reference.balance)
-            XCTAssertEqual(baseline.storage.summary, reference.storage.summary)
-            XCTAssertEqual(baseline.storage.levels, reference.storage.levels)
-        }
-    }
-
     func testMatchesWithAssumedFloorAndNoOutputLimit() {
         let s = source(now: date(15, 52), state: device(level: 41, floor: nil, ceiling: nil, limit: 0))
         let snapshot = ProjectionService.snapshot(s)
         assertSame(snapshot.inputs[24]!, oldInputs(s, hours: 24))
         assertSame(snapshot.today, oldToday(s))
-        XCTAssertEqual(snapshot.inputs[24]?.current?.floor, ProjectionsView.CurrentBattery.assumedFloor)
+        XCTAssertEqual(snapshot.inputs[24]?.current?.floor, CurrentBattery.assumedFloor)
         XCTAssertNil(snapshot.inputs[24]?.current?.outputLimit)
     }
 
@@ -250,7 +235,6 @@ final class ProjectionServiceTests: XCTestCase {
         assertSame(snapshot.inputs[24]!, oldInputs(noWeather, hours: 24))
         assertSame(snapshot.today, oldToday(noWeather))
         XCTAssertEqual(snapshot.today.status, .weatherError("offline"))
-        XCTAssertNil(snapshot.baselines[24])
     }
 
     func testMatchesWithoutSiteOrPanelArrays() {
@@ -267,8 +251,63 @@ final class ProjectionServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.today.status, .noPanelArrays)
     }
 
-    func testGenerationIsCarriedToTheSnapshot() {
-        let s = source(now: date(10, 7), state: device())
-        XCTAssertEqual(ProjectionService.snapshot(s, generation: 7).generation, 7)
+    // MARK: - Déclencheurs
+
+    private var transport = MonitorBehaviourTests.FakeTransport()
+
+    /// Monitor sans boucles, collecteur factice et préférences jetables.
+    private func makeService(throttle: TimeInterval = 60) -> (ProjectionService, Monitor, UserDefaults) {
+        let suite = "test-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        defaults.set("collector:1", forKey: "historyServer")
+        transport = MonitorBehaviourTests.FakeTransport()
+        transport.set("http://collector:1/days", json: "[\"2026-06-01\"]")
+        let monitor = Monitor(defaults: defaults, transport: transport, sleep: { _ in },
+                              notifier: MonitorBehaviourTests.FakeNotifier(),
+                              widgets: MonitorBehaviourTests.FakeWidgets(),
+                              credentials: MonitorBehaviourTests.FakeCredentials(),
+                              startLoops: false)
+        return (ProjectionService(monitor: monitor, defaults: defaults, energyThrottle: throttle), monitor, defaults)
+    }
+
+    private func settle(_ seconds: Double = 0.3) async {
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    func testNoSnapshotBeforeRecentDaysAreLoaded() async {
+        let (service, _, _) = makeService()
+        service.refresh()
+        XCTAssertNil(service.snapshot, "sans les jours récents, la projection croirait à l'absence de consommation")
+        service.start()
+        service.refresh()
+        XCTAssertNil(service.snapshot, "le chargement n'a pas encore rendu la main")
+        await settle()
+        XCTAssertNotNil(service.snapshot)
+    }
+
+    func testUnrelatedDefaultsWriteDoesNotRefresh() async {
+        let (service, _, defaults) = makeService()
+        service.start()
+        await settle()
+        let generation = service.snapshot?.generation
+        XCTAssertNotNil(generation)
+        defaults.set("x", forKey: "somethingElse")
+        await settle()
+        XCTAssertEqual(service.snapshot?.generation, generation)
+    }
+
+    func testRapidEnergyRevisionsRefreshAtMostOncePerWindow() async {
+        let (service, monitor, _) = makeService(throttle: 0.6)
+        service.start()
+        await settle(0.7)
+        let before = service.snapshot?.generation ?? 0
+        for _ in 0..<5 { await monitor.loadServerCurves(day: "2026-06-01", force: true) }
+        await settle(0.2)
+        let inWindow = (service.snapshot?.generation ?? 0) - before
+        XCTAssertLessThanOrEqual(inWindow, 1, "cinq révisions dans la fenêtre : un recalcul au plus")
+        await settle(0.9)
+        let afterWindow = (service.snapshot?.generation ?? 0) - before
+        XCTAssertLessThanOrEqual(afterWindow, 2, "puis au plus un recalcul de fin de fenêtre")
     }
 }

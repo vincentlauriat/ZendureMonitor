@@ -9,10 +9,12 @@ import ZendureCore
 ///
 /// Elle possède l'unique `WeatherService` de l'installation (position
 /// `sunLatitude`/`sunLongitude`) et les 7 derniers jours mesurés. Recalcul :
-/// chaque minute, à chaque météo reçue, à chaque révision des courbes
-/// d'énergie, quand niveau / réserve / plafond / limite de sortie changent,
-/// quand la position change, et les jours récents sont rechargés au
-/// changement de jour. Le calcul lui-même est une fonction pure
+/// chaque minute, à chaque météo reçue, au plus une fois par minute pour les
+/// révisions des courbes d'énergie (elles changent à chaque relevé), quand
+/// niveau / réserve / plafond / limite de sortie changent, quand la position
+/// change. Les jours récents sont rechargés au lancement, au changement de
+/// jour, quand le collecteur annonce de nouveaux jours et toutes les heures ;
+/// rien n'est publié avant le premier chargement. Le calcul lui-même est une fonction pure
 /// (`snapshot(_:generation:)`), testable sans `Monitor` ni `UserDefaults`.
 @MainActor
 final class ProjectionService: ObservableObject {
@@ -37,9 +39,7 @@ final class ProjectionService: ObservableObject {
         let generation: Int
         let now: Date
         /// Entrées de Projections, par horizon (24 et 48 h).
-        let inputs: [Int: ProjectionsView.Inputs]
-        /// Situation actuelle (météo prévue, réglages neutres), par horizon.
-        let baselines: [Int: Outcome]
+        let inputs: [Int: ProjectionInputs]
         /// Prévision d'aujourd'hui pour les cartes de Mesures.
         let today: TodayForecast
     }
@@ -52,8 +52,14 @@ final class ProjectionService: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
 
     private let monitor: Monitor
+    private let defaults: UserDefaults
+    private let energyThrottle: TimeInterval
     private let weather = WeatherService()
     private var recentDays: [DayCurves] = []
+    /// Faux tant que le premier chargement des jours récents n'est pas fini :
+    /// un calcul sans eux ferait croire à l'absence de consommation mesurée.
+    private var recentDaysLoaded = false
+    private var recentDaysLoadedAt = Date.distantPast
     private var generation = 0
     private var cancellables: Set<AnyCancellable> = []
     private var loop: Task<Void, Never>?
@@ -61,14 +67,17 @@ final class ProjectionService: ObservableObject {
     private var recentDaysTask: Task<Void, Never>?
     private var location: (lat: Double, lon: Double) = (0, 0)
 
-    init(monitor: Monitor) {
+    /// `energyThrottle` : délai minimal entre deux recalculs dus aux courbes d'énergie.
+    init(monitor: Monitor, defaults: UserDefaults = .standard, energyThrottle: TimeInterval = 60) {
         self.monitor = monitor
+        self.defaults = defaults
+        self.energyThrottle = energyThrottle
     }
 
     /// Lance les déclencheurs et la boucle d'une minute — à appeler une fois, au lancement.
     func start() {
         guard loop == nil else { return }
-        location = Self.storedLocation()
+        location = storedLocation()
         weather.refresh(latitude: location.lat, longitude: location.lon)
 
         // Les `@Published` émettent avant l'écriture : le recalcul est reporté
@@ -80,10 +89,16 @@ final class ProjectionService: ObservableObject {
             .removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.requestRefresh() }
             .store(in: &cancellables)
+        // La révision change à chaque relevé (~5 s) : au plus un recalcul par fenêtre.
         monitor.$energyRevision.dropFirst()
+            .throttle(for: .seconds(energyThrottle), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in self?.requestRefresh() }
             .store(in: &cancellables)
+        // Nouveau jour, ou le collecteur connaît de nouveaux jours.
         monitor.$todayCurves.map(\.day).removeDuplicates().dropFirst()
+            .sink { [weak self] _ in self?.reloadRecentDays() }
+            .store(in: &cancellables)
+        monitor.$serverCurveDays.removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.reloadRecentDays() }
             .store(in: &cancellables)
         weather.$weather.dropFirst()
@@ -92,16 +107,17 @@ final class ProjectionService: ObservableObject {
         weather.$lastError.dropFirst()
             .sink { [weak self] _ in self?.requestRefresh() }
             .store(in: &cancellables)
-        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: defaults)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.locationMayHaveChanged() }
             .store(in: &cancellables)
 
+        reloadRecentDays()
         loop = Task { [weak self] in
-            await self?.loadRecentDays()
-            self?.refresh()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 guard !Task.isCancelled, let self else { return }
+                if Date.now.timeIntervalSince(self.recentDaysLoadedAt) >= 3600 { self.reloadRecentDays() }
                 // Cache de 30 min dans WeatherService : sans effet entre deux météos.
                 self.weather.refresh(latitude: self.location.lat, longitude: self.location.lon)
                 self.refresh()
@@ -111,6 +127,7 @@ final class ProjectionService: ObservableObject {
 
     /// Recalcule maintenant (ouverture d'une vue qui veut des chiffres à l'instant).
     func refresh(now: Date = .now) {
+        guard recentDaysLoaded else { return }
         generation += 1
         let source = Source(now: now, latitude: location.lat, longitude: location.lon,
                             arrays: PanelArrayStore.load(), weather: weather.weather,
@@ -127,31 +144,32 @@ final class ProjectionService: ObservableObject {
         }
     }
 
+    /// Seul chemin de chargement des jours récents (le premier compris) : un
+    /// chargement plus récent annule le précédent, dont le résultat est jeté.
     private func reloadRecentDays() {
         recentDaysTask?.cancel()
         recentDaysTask = Task { [weak self] in
-            await self?.loadRecentDays()
+            guard let self else { return }
+            let days = await self.monitor.loadRecentCurves(before: self.monitor.todayCurves.day,
+                                                           count: Self.recentDayCount)
             guard !Task.isCancelled else { return }
-            self?.refresh()
+            self.recentDays = days
+            self.recentDaysLoaded = true
+            self.recentDaysLoadedAt = .now
+            self.refresh()
         }
     }
 
-    private func loadRecentDays() async {
-        let days = await monitor.loadRecentCurves(before: monitor.todayCurves.day, count: Self.recentDayCount)
-        guard !Task.isCancelled else { return }
-        recentDays = days
-    }
-
     private func locationMayHaveChanged() {
-        let stored = Self.storedLocation()
+        let stored = storedLocation()
         guard stored != location else { return }
         location = stored
         weather.refresh(latitude: stored.lat, longitude: stored.lon)
         requestRefresh()
     }
 
-    private static func storedLocation() -> (lat: Double, lon: Double) {
-        (UserDefaults.standard.double(forKey: "sunLatitude"), UserDefaults.standard.double(forKey: "sunLongitude"))
+    private func storedLocation() -> (lat: Double, lon: Double) {
+        (defaults.double(forKey: "sunLatitude"), defaults.double(forKey: "sunLongitude"))
     }
 
     // MARK: - Calcul pur
@@ -160,24 +178,19 @@ final class ProjectionService: ObservableObject {
     static func snapshot(_ source: Source, generation: Int = 0) -> Snapshot {
         let loadProfile = EnergyForecast.loadProfile(source.recentDays)
         let learnt = EnergyForecast.calibrate(source.recentDays + [source.todayCurves])
-        var inputs: [Int: ProjectionsView.Inputs] = [:]
-        var baselines: [Int: Outcome] = [:]
+        var inputs: [Int: ProjectionInputs] = [:]
         for hours in horizons {
-            let built = Self.inputs(source, hours: hours, loadProfile: loadProfile, learnt: learnt)
-            inputs[hours] = built
-            var neutral = ScenarioSettings()
-            neutral.horizonHours = hours
-            baselines[hours] = Outcome.pair(inputs: built, settings: neutral)?.reference
+            inputs[hours] = Self.inputs(source, hours: hours, loadProfile: loadProfile, learnt: learnt)
         }
         let calibration = learnt ?? source.state?.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
-        return Snapshot(generation: generation, now: source.now, inputs: inputs, baselines: baselines,
+        return Snapshot(generation: generation, now: source.now, inputs: inputs,
                         today: TodayForecast.make(source, loadProfile: loadProfile, calibration: calibration))
     }
 
     /// Entrées de Projections pour un horizon : courbes solaires par ciel au
     /// quart d'heure depuis `now`, profil, calibration, valeurs de la batterie.
     static func inputs(_ source: Source, hours: Int, loadProfile: [Double?],
-                       learnt: EnergyForecast.Calibration?) -> ProjectionsView.Inputs {
+                       learnt: EnergyForecast.Calibration?) -> ProjectionInputs {
         let start = Date(timeIntervalSince1970: (source.now.timeIntervalSince1970 / 900).rounded(.down) * 900)
         let hasSite = source.latitude != 0 || source.longitude != 0
         var solar: [ScenarioSettings.Sky: [SolarForecast.Point]] = [:]
@@ -199,13 +212,13 @@ final class ProjectionService: ObservableObject {
             }
         }
         let state = source.state
-        var current: ProjectionsView.CurrentBattery?
+        var current: CurrentBattery?
         if let level = state?.electricLevel {
-            current = ProjectionsView.CurrentBattery(
+            current = CurrentBattery(
                 level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
                 outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil })
         }
-        return ProjectionsView.Inputs(
+        return ProjectionInputs(
             start: start, horizonHours: hours, hasSite: hasSite, hasPanelArrays: !source.arrays.isEmpty,
             weatherError: source.weatherError, solar: solar, loadProfile: loadProfile,
             loadShape: EnergyForecast.loadShape(loadProfile),

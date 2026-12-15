@@ -849,7 +849,7 @@ struct TodayForecast {
         var startLevel: Double?
         if let state = source.state, let level = state.electricLevel, !upcoming.isEmpty {
             if let calibration, profile.contains(where: { $0 != nil }) {
-                let current = ProjectionsView.CurrentBattery(
+                let current = CurrentBattery(
                     level: level, knownFloor: state.socMin, knownCeiling: state.socMax,
                     outputLimit: state.outputLimit.flatMap { $0 > 0 ? $0 : nil })
                 let battery = EnergyForecast.Battery(level: level, floor: current.floor,
