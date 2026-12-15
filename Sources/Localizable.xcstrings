@@ -1,6 +1,105 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Qui alimente la maison :" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "What powers the home:" } } }
+    },
+    "le soleil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "sun" } } }
+    },
+    "la batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "battery" } } }
+    },
+    "le réseau" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "grid" } } }
+    },
+    "%" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%" } } }
+    },
+    "%@ /jour (habituel : %@)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ /day (usual: %2$@)" } } }
+    },
+    "%@ /jour, comme d'habitude" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ /day, as usual" } } }
+    },
+    "%@ pendant %@ — cliquez sur le graphique pour le déplacer." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ for %2$@ — click the chart to move it." } } }
+    },
+    "Ajoutez un appareil, puis cliquez sur le graphique pour le placer." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add an appliance, then click the chart to place it." } } }
+    },
+    "Aucun recours au réseau." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No power drawn from the grid." } } }
+    },
+    "Bas" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bottom" } } }
+    },
+    "Batterie et soleil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery and sun" } } }
+    },
+    "Début" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Start" } } }
+    },
+    "Détail des flux et de la batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Flow and battery details" } } }
+    },
+    "En attente de quelques jours de mesures." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for a few days of measurements." } } }
+    },
+    "Et si…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "What if…" } } }
+    },
+    "Fin" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "End" } } }
+    },
+    "Haut" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Top" } } }
+    },
+    "La batterie est à sa réserve : la maison vit du soleil et du réseau." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery is at its reserve: the home runs on sun and grid." } } }
+    },
+    "La batterie tient au moins jusqu'à %@." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery lasts at least until %@." } } }
+    },
+    "La batterie tient jusqu'à %@." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery lasts until %@." } } }
+    },
+    "La batterie tient les %lld heures." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery lasts the whole %lld hours." } } }
+    },
+    "Le réseau fournira %@ (%@)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The grid will supply %1$@ (%2$@)." } } }
+    },
+    "Les %lld prochaines heures" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Next %lld hours" } } }
+    },
+    "Pleine · %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Full · %@" } } }
+    },
+    "Puissance de l'appareil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Appliance power" } } }
+    },
+    "Revenir à aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Back to today" } } }
+    },
+    "Réglages avancés" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Advanced settings" } } }
+    },
+    "Réserve %lld %% · plafond %lld %%" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reserve %1$lld %% · ceiling %2$lld %%" } } }
+    },
+    "Réserve ou plafond non transmis par l'appareil : valeurs supposées, réglables dans « Réglages avancés »." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reserve or ceiling not reported by the device: assumed values, adjustable in “Advanced settings”." } } }
+    },
+    "Réserve · %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reserve · %@" } } }
+    },
+    "Sans changement" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No change" } } }
+    },
+    "Votre scénario" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your scenario" } } }
+    },
     "Produit aujourd'hui" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Produced today" } } }
     },
@@ -34,12 +133,6 @@
     "%@ (supposé)" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ (assumed)" } } }
     },
-    "%@ /jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ /day" } } }
-    },
-    "%@ /jour (mesurée)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ /day (measured)" } } }
-    },
     "%@ après-demain" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ the day after tomorrow" } } }
     },
@@ -57,12 +150,6 @@
     },
     "48 h" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "48 h" } } }
-    },
-    "Actuel" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Current" } } }
-    },
-    "Appareil ajouté" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Added appliance" } } }
     },
     "Aucun" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "None" } } }
@@ -88,9 +175,6 @@
     "Ciel" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sky" } } }
     },
-    "Consommation cible" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Target consumption" } } }
-    },
     "Consommation prévue" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected consumption" } } }
     },
@@ -102,12 +186,6 @@
     },
     "Durée" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Duration" } } }
-    },
-    "Démarrage" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Start" } } }
-    },
-    "En résumé" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "At a glance" } } }
     },
     "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (%lld Wh par point de niveau en décharge, %lld en charge). La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau sous la réserve n'est pas modélisée." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit, calibrated on your measurements (%lld Wh per charge-level point when discharging, %lld when charging). Typical consumption is the average of the last 7 days. Charging from the grid below the reserve is not modelled." } } }
@@ -126,9 +204,6 @@
     },
     "injecté ou perdu" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "exported or lost" } } }
-    },
-    "L'appareil n'a pas transmis sa réserve ou son plafond : valeurs supposées (réserve 10 %, plafond 100 %), à ajuster dans le scénario." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The device did not report its reserve or ceiling: assumed values (reserve 10 %, ceiling 100 %), adjust them in the scenario." } } }
     },
     "La cible est sous le talon sur 24 h (%@) : la maison reste au talon." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The target is below the baseload over 24 h (%@): the home stays at the baseload." } } }
@@ -166,23 +241,11 @@
     "Puissance" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Power" } } }
     },
-    "Revenir à la situation actuelle" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Back to current situation" } } }
-    },
     "Réseau → maison" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid → home" } } }
     },
     "sans limite" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "no limit" } } }
-    },
-    "Scénario" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Scenario" } } }
-    },
-    "Simulation : rien n'est envoyé à la batterie" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Simulation: nothing is sent to the battery" } } }
-    },
-    "Situation actuelle" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Current situation" } } }
     },
     "Solaire utilisé" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar used" } } }
@@ -1363,9 +1426,6 @@
     "%lld min" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld min" } } }
     },
-    "Aucun soutirage prévu." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No grid draw expected." } } }
-    },
     "Autonomie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Autonomy" } } }
     },
@@ -1402,14 +1462,8 @@
     "Projections" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projections" } } }
     },
-    "Réseau prévu" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected grid" } } }
-    },
     "Réserve atteinte" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reserve reached" } } }
-    },
-    "Stockage" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Storage" } } }
     },
     "Surplus" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Surplus" } } }
@@ -1422,9 +1476,6 @@
     },
     "dans %@, puis le réseau prend le relais" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "in %@, then the grid takes over" } } }
-    },
-    "de %@ à %@%@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "from %1$@ to %2$@%3$@" } } }
     },
     "jusqu'à %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "until %@" } } }
