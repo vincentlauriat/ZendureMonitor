@@ -166,6 +166,26 @@ final class OnboardingRenderTests: XCTestCase {
             .padding()
             .background(Color(nsColor: .windowBackgroundColor))
         try render(root, appearance: .darkAqua, to: "\(dir)/projections-dark.png")
+
+        // Flux et bilan, simulés par le moteur réel sur les mêmes courbes.
+        let battery = EnergyForecast.Battery(level: 62, floor: 10, ceiling: 100, outputLimit: 800)
+        let steps = EnergyForecast.simulate(
+            battery: battery, calibration: .init(capacityWh: 10_000),
+            solar: solar.map { SolarForecast.Point(date: $0.date, watts: $0.value * 1000) },
+            load: { date in home.first { $0.date == date }.map { $0.value * 1000 } })
+        let flows = VStack(alignment: .leading, spacing: 12) {
+            FlowChart(steps: steps, domain: domain, hover: hover)
+            FlowLegend()
+            BalanceBars(balance: EnergyForecast.balance(steps))
+            HStack {
+                RatioGauge(value: EnergyForecast.balance(steps).selfSufficiency, tint: .green)
+                RatioGauge(value: EnergyForecast.balance(steps).selfConsumption, tint: .orange)
+            }
+        }
+            .frame(width: 700)
+            .padding()
+            .background(Color(nsColor: .windowBackgroundColor))
+        try render(flows, appearance: .darkAqua, to: "\(dir)/projection-flows-dark.png")
     }
 
     private func render<V: View>(_ view: V, appearance: NSAppearance.Name, to path: String) throws {

@@ -4,8 +4,10 @@ import SwiftUI
 import ZendureCore
 
 /// Vue « Jour » de la fenêtre Historique : les courbes 5 min enregistrées par
-/// l'app (solaire, batterie, niveau, consommation, réseau). Les prévisions
-/// sont dans la rubrique Projections : cet écran ne montre que le mesuré.
+/// l'app (solaire, batterie, niveau, consommation, réseau). Aujourd'hui,
+/// chaque carte prolonge le mesuré par sa prévision en pointillés jusqu'à
+/// minuit (situation actuelle, sans hypothèse) ; les scénarios sont dans la
+/// rubrique Projections.
 ///
 /// Les tranches sans mesure (Mac en veille) sont des coupures de la courbe,
 /// jamais des zéros : on montre ce qui a été mesuré, pas une interpolation.
@@ -32,6 +34,13 @@ struct DayCurvesView: View {
     @State private var loaded: LoadedDay?
     /// Jours mesurés pour la navigation, gardés d'un jour à l'autre.
     @State private var curveDays: [String] = []
+    /// Prévision du jour, calculée hors de `body` (minute, météo, mesures).
+    @State private var forecast: TodayForecast?
+    /// Jours mesurés récents : consommation type et calibration de la batterie.
+    @State private var recentDays: [DayCurves] = []
+    @StateObject private var weather = WeatherService()
+    @AppStorage("sunLatitude") private var latitude: Double = 0
+    @AppStorage("sunLongitude") private var longitude: Double = 0
     private struct LoadedDay {
         let day: String
         let curves: DayCurves?
@@ -89,7 +98,9 @@ struct DayCurvesView: View {
     private var dayContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             dayNavigator
-            if let curves, !curves.solar.isEmpty {
+            if isToday {
+                todaySolarCard
+            } else if let curves, !curves.solar.isEmpty {
                 solarCard(curves)
             }
             if !isLoaded {
@@ -123,7 +134,30 @@ struct DayCurvesView: View {
         }
         .task(id: "\(day)|\(monitor.energyRevision)") {
             await reload()
+            refreshForecast()
         }
+        .task(id: "\(latitude),\(longitude)") {
+            weather.refresh(latitude: latitude, longitude: longitude)
+        }
+        .task(id: today) {
+            recentDays = await monitor.loadRecentCurves(before: today, count: 7)
+            refreshForecast()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard !Task.isCancelled else { return }
+                refreshForecast()
+            }
+        }
+        .onChange(of: weather.weather) { refreshForecast() }
+    }
+
+    /// Prévision du jour visible seulement sur aujourd'hui.
+    private var todayForecast: TodayForecast? { isToday ? forecast : nil }
+
+    private func refreshForecast() {
+        forecast = TodayForecast.make(monitor: monitor, recentDays: recentDays,
+                                      weather: weather.weather, weatherError: weather.lastError,
+                                      latitude: latitude, longitude: longitude)
     }
 
     /// Charge les courbes du jour affiché, de la veille et la liste des jours
@@ -220,6 +254,45 @@ struct DayCurvesView: View {
         }
     }
 
+    /// Production solaire du jour : mesurée en trait plein, prévue en
+    /// pointillés sur toute la journée — l'écart se lit directement.
+    private var todaySolarCard: some View {
+        let measured = curves.map { Self.runs($0.solar.means, scale: 1 / 1000) } ?? []
+        return MetricCard(title: "Production solaire", systemImage: "sun.max.fill") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    total("Produit aujourd'hui", Format.kilowattHours(curves?.solarWh ?? 0))
+                    if let forecast, forecast.status == .ready {
+                        Spacer()
+                        total("Encore attendu aujourd'hui", Format.kilowattHours(forecast.upcomingSolarWh),
+                              alignment: .center)
+                        Spacer()
+                        if let tomorrow = forecast.tomorrowSolarWh {
+                            total("Prévu demain", Format.kilowattHours(tomorrow), alignment: .trailing)
+                        }
+                    }
+                }
+                DayCurveChart(day: day, runs: measured,
+                              title: String(localized: "Production solaire"),
+                              color: solarColor, unit: "kW",
+                              forecast: todayForecast?.solar ?? [], now: todayForecast?.now, hover: hover)
+                    .equatable()
+                switch forecast?.status {
+                case .ready:
+                    legend(color: solarColor, forecast: "Prévu (ciel clair × nébulosité Open-Meteo)")
+                case .noSite:
+                    note("Renseignez la position de l'installation (Réglages → Installation) pour obtenir une prévision.")
+                case .noPanelArrays:
+                    note("Renseignez vos champs de panneaux (Réglages → Installation) pour obtenir une prévision.")
+                case .weatherError(let error):
+                    note("Prévision météo indisponible : \(error)")
+                case .loadingWeather, nil:
+                    note("Chargement de la prévision météo…")
+                }
+            }
+        }
+    }
+
     private func batteryCard(_ curves: DayCurves) -> some View {
         MetricCard(title: "Batterie", systemImage: "battery.75percent") {
             VStack(alignment: .leading, spacing: 10) {
@@ -231,8 +304,10 @@ struct DayCurvesView: View {
                 // Stockée décharge > 0 ; affichée charge en haut, décharge en bas.
                 DayCurveChart(day: day, runs: Self.runs(curves.battery.means, scale: -1 / 1000),
                               title: String(localized: "Batterie : charge au-dessus de zéro, décharge en dessous"),
-                              color: batteryColor, unit: "kW", signedAxis: true, hover: hover)
+                              color: batteryColor, unit: "kW", signedAxis: true,
+                              forecast: todayForecast?.battery ?? [], now: todayForecast?.now, hover: hover)
                     .equatable()
+                simulationLegend(batteryColor)
                 HStack {
                     Text("↑ charge").font(.caption2).foregroundStyle(.secondary)
                     Spacer()
@@ -262,8 +337,10 @@ struct DayCurvesView: View {
                 DayCurveChart(day: day, runs: Self.runs(curves.soc.means),
                               title: String(localized: "Niveau de batterie"),
                               color: socColor, unit: "%", fixedDomain: 0...100,
-                              capacityWh: capacity, hover: hover)
+                              capacityWh: capacity,
+                              forecast: todayForecast?.level ?? [], now: todayForecast?.now, hover: hover)
                     .equatable()
+                simulationLegend(socColor)
             }
         }
     }
@@ -287,8 +364,10 @@ struct DayCurvesView: View {
                 }
                 DayCurveChart(day: day, runs: Self.runs(curves.home.means, scale: 1 / 1000),
                               title: String(localized: "Consommation"),
-                              color: homeColor, unit: "kW", hover: hover)
+                              color: homeColor, unit: "kW",
+                              forecast: todayForecast?.home ?? [], now: todayForecast?.now, hover: hover)
                     .equatable()
+                simulationLegend(homeColor)
             }
         }
     }
@@ -296,6 +375,16 @@ struct DayCurvesView: View {
     private func gridCard(_ curves: DayCurves) -> some View {
         MetricCard(title: "Réseau", systemImage: "bolt.horizontal.fill") {
             VStack(alignment: .leading, spacing: 10) {
+                let gridForecast = todayForecast?.grid ?? []
+                if !curves.grid.isEmpty || !gridForecast.isEmpty {
+                    total("Du réseau", Format.kilowattHours(curves.gridToHomeWh))
+                    DayCurveChart(day: day, runs: Self.runs(curves.grid.means),
+                                  title: String(localized: "Réseau"),
+                                  color: gridColor, unit: "W",
+                                  forecast: gridForecast, now: todayForecast?.now, hover: hover)
+                        .equatable()
+                    simulationLegend(gridColor, measured: !curves.grid.isEmpty)
+                }
                 if curves.grid.isEmpty {
                     Group {
                         if monitor.ctConfigured {
@@ -308,11 +397,6 @@ struct DayCurvesView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    total("Du réseau", Format.kilowattHours(curves.gridToHomeWh))
-                    DayCurveChart(day: day, runs: Self.runs(curves.grid.means),
-                                  title: String(localized: "Réseau"),
-                                  color: gridColor, unit: "W", hover: hover)
-                        .equatable()
                     Text("Soutirage de la maison, hors charge secteur du SolarFlow.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -322,6 +406,44 @@ struct DayCurvesView: View {
     }
 
     // MARK: - Éléments
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Légende des cartes simulées, ou la raison de l'absence de projection.
+    @ViewBuilder
+    private func simulationLegend(_ color: Color, measured: Bool = true) -> some View {
+        if let forecast = todayForecast {
+            if forecast.hasSimulation {
+                legend(color: color, forecast: "Projeté jusqu'à minuit (consommation type, réglages actuels)",
+                       measured: measured)
+            } else if forecast.status == .ready {
+                Text("Pas de projection : niveau de batterie ou historique de consommation encore inconnu.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func legend(color: Color, forecast label: LocalizedStringKey, measured: Bool = true) -> some View {
+        HStack(spacing: 14) {
+            if measured { legendItem("Mesuré", color: color, dashed: false) }
+            legendItem(label, color: color, dashed: true)
+        }
+    }
+
+    private func legendItem(_ label: LocalizedStringKey, color: Color, dashed: Bool) -> some View {
+        HStack(spacing: 5) {
+            Capsule()
+                .stroke(color, style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 3] : []))
+                .frame(width: 18, height: 2)
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
 
     private func total(_ label: LocalizedStringKey, _ value: String, detail: String? = nil,
                        alignment: HorizontalAlignment = .leading) -> some View {
@@ -407,16 +529,25 @@ struct DayCurveChart: View, Equatable {
     var fixedDomain: ClosedRange<Double>?
     /// Capacité des packs : seconde lecture d'un niveau survolé (« 78 % · 8,24 kWh »).
     var capacityWh: Double?
+    /// Prévision dans l'unité affichée, en pointillés ; vide hors d'aujourd'hui.
+    var forecast: [ChartPoint] = []
+    /// Repère « Maintenant », posé quand une prévision est affichée.
+    var now: Date?
     let hover: HoverState
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.day == rhs.day && lhs.runs == rhs.runs && lhs.title == rhs.title
             && lhs.color == rhs.color && lhs.unit == rhs.unit && lhs.signedAxis == rhs.signedAxis
             && lhs.fixedDomain == rhs.fixedDomain && lhs.capacityWh == rhs.capacityWh
+            && lhs.forecast == rhs.forecast && lhs.now == rhs.now
             && lhs.hover === rhs.hover
     }
 
-    private var midnight: Date { Monitor.date(fromDayKey: day) ?? Calendar.current.startOfDay(for: .now) }
+    /// Minuit du jour affiché. Lu une seule fois par rendu et passé aux
+    /// calculs : `Monitor.date(fromDayKey:)` passe par un DateFormatter, et la
+    /// 3.0.2 le rappelait pour chaque point — 30 % du fil principal pendant un
+    /// défilement (Instruments, 2026-12-14).
+    private var resolvedMidnight: Date { Monitor.date(fromDayKey: day) ?? Calendar.current.startOfDay(for: .now) }
 
     private struct Point: Identifiable {
         let id: Int
@@ -425,9 +556,8 @@ struct DayCurveChart: View, Equatable {
         let value: Double
     }
 
-    private var points: [Point] {
-        let midnight = midnight
-        return runs.enumerated().flatMap { run, values in
+    private func points(from midnight: Date) -> [Point] {
+        runs.enumerated().flatMap { run, values in
             values.enumerated().compactMap { index, value in
                 value.map {
                     Point(id: run * 10_000 + index, series: "m\(run)",
@@ -439,11 +569,14 @@ struct DayCurveChart: View, Equatable {
     }
 
     var body: some View {
-        let points = points
+        let midnight = resolvedMidnight
+        let points = points(from: midnight)
+        let domain = midnight...midnight.addingTimeInterval(24 * 3600)
         // Dégradés créés une fois, pas à chaque point.
         let measuredFill = LinearGradient(colors: [color.opacity(0.28), color.opacity(0.04)],
                                           startPoint: .top, endPoint: .bottom)
-        let domain = domain
+        let forecastFill = LinearGradient(colors: [color.opacity(0.12), color.opacity(0.02)],
+                                          startPoint: .top, endPoint: .bottom)
         Chart {
             ForEach(points) { point in
                 AreaMark(x: .value("Heure", point.date), yStart: .value("Zéro", 0),
@@ -453,6 +586,30 @@ struct DayCurveChart: View, Equatable {
                          series: .value("Série", point.series))
                     .foregroundStyle(color)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
+            }
+            // Prévision : même teinte (contraste ≥ 3:1), en pointillés sur un
+            // remplissage plus pâle.
+            ForEach(Array(forecast.enumerated()), id: \.offset) { _, point in
+                AreaMark(x: .value("Heure", point.date), yStart: .value("Zéro", 0),
+                         yEnd: .value(unit, point.value), series: .value("Série", "forecast"))
+                    .foregroundStyle(forecastFill)
+                LineMark(x: .value("Heure", point.date), y: .value(unit, point.value),
+                         series: .value("Série", "forecast"))
+                    .foregroundStyle(color)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            }
+            if let now, !forecast.isEmpty, domain.contains(now) {
+                RuleMark(x: .value("Maintenant", now))
+                    .foregroundStyle(Color.primary.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .annotation(position: .top, alignment: .center, spacing: 2,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        Text("Maintenant")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.teal, in: Capsule())
+                    }
             }
             if signedAxis {
                 RuleMark(y: .value("Zéro", 0))
@@ -473,23 +630,37 @@ struct DayCurveChart: View, Equatable {
             }
         }
         .modifier(OptionalYDomain(domain: fixedDomain))
-        .modifier(SharedHover(hover: hover, domain: domain, text: valueText(at:)))
+        .modifier(SharedHover(hover: hover, domain: domain,
+                              text: { valueText(at: $0, midnight: midnight) }))
         .frame(height: DayChartLayout.height)
         .accessibilityChartDescriptor(ChartDescriptor(
             title: title, xTitle: String(localized: "Heure"), unit: unit,
-            series: [.init(name: title, points: points.map { (HourLabel.text($0.date), $0.value) })]))
+            series: [.init(name: title, points: points.map { (HourLabel.text($0.date), $0.value) })]
+                + (forecast.isEmpty ? [] : [.init(name: String(localized: "Prévu"),
+                                                  points: forecast.map { (HourLabel.text($0.date), $0.value) })])))
     }
 
-    private var domain: ClosedRange<Date> { midnight...midnight.addingTimeInterval(24 * 3600) }
-
     /// Valeur de la tranche de 5 min survolée, « — » quand elle n'a pas été mesurée.
-    private func valueText(at date: Date) -> String {
+    private func valueText(at date: Date, midnight: Date) -> String {
         let bucket = Int(date.timeIntervalSince(midnight)) / (DayCurves.bucketMinutes * 60)
-        guard bucket >= 0, bucket < DayCurves.bucketCount,
-              let value = runs.lazy.compactMap({ $0[bucket] }).first else { return "—" }
-        let main = "\(Self.format(value)) \(unit)"
-        guard let capacityWh else { return main }
-        return "\(main) · \(Format.kilowattHours(BatteryPack.storedWh(percent: value, capacityWh: capacityWh)))"
+        var measured: String?
+        if bucket >= 0, bucket < DayCurves.bucketCount,
+           let value = runs.lazy.compactMap({ $0[bucket] }).first {
+            let main = "\(Self.format(value)) \(unit)"
+            measured = capacityWh.map {
+                "\(main) · \(Format.kilowattHours(BatteryPack.storedWh(percent: value, capacityWh: $0)))"
+            } ?? main
+        }
+        // Prévision au quart d'heure : le point le plus proche, à 7 min 30 près.
+        let predicted = forecast
+            .min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+            .flatMap { abs($0.date.timeIntervalSince(date)) <= 450 ? "\(Self.format($0.value)) \(unit)" : nil }
+        switch (measured, predicted) {
+        case let (measured?, predicted?): return String(localized: "mesuré \(measured) · prévu \(predicted)")
+        case let (measured?, nil): return measured
+        case let (nil, predicted?): return String(localized: "prévu \(predicted)")
+        case (nil, nil): return "—"
+        }
     }
 
     private static func format(_ value: Double) -> String {
@@ -526,8 +697,8 @@ enum DayChartLayout {
             .frame(width: yLabelWidth, alignment: .trailing)
     }
 
-    static func hourAxis() -> some AxisContent {
-        AxisMarks(values: .stride(by: .hour, count: 3)) { value in
+    static func hourAxis(every hours: Int = 3) -> some AxisContent {
+        AxisMarks(values: .stride(by: .hour, count: hours)) { value in
             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
             AxisValueLabel {
                 if let date = value.as(Date.self) {
@@ -635,4 +806,112 @@ enum HourLabel {
     }()
 
     static func text(_ date: Date) -> String { formatter.string(from: date) }
+}
+
+// MARK: - Prévision du jour
+
+/// Prévisions de l'écran Mesures pour aujourd'hui, dans l'unité de chaque
+/// carte : le solaire sur toute la journée (ciel clair × nébulosité), le
+/// reste simulé de maintenant à minuit avec la consommation type et les
+/// réglages actuels de la batterie — la « situation actuelle » de Projections.
+struct TodayForecast {
+    enum Status: Equatable {
+        case ready, noSite, noPanelArrays, loadingWeather
+        case weatherError(String)
+    }
+
+    let status: Status
+    let now: Date
+    /// Production prévue (kW), minuit → minuit.
+    let solar: [ChartPoint]
+    let upcomingSolarWh: Double
+    let tomorrowSolarWh: Double?
+    /// Batterie (kW, charge au-dessus de zéro), niveau (%), maison (kW), réseau (W).
+    let battery: [ChartPoint]
+    let level: [ChartPoint]
+    let home: [ChartPoint]
+    let grid: [ChartPoint]
+
+    var hasSimulation: Bool { !level.isEmpty }
+
+    @MainActor
+    static func make(monitor: Monitor, recentDays: [DayCurves], weather: WeatherService.Weather?,
+                     weatherError: String?, latitude: Double, longitude: Double,
+                     now: Date = .now, calendar: Calendar = .current) -> TodayForecast {
+        let midnight = calendar.startOfDay(for: now)
+        let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight)
+            ?? midnight.addingTimeInterval(24 * 3600)
+        let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 900).rounded(.down) * 900)
+        let arrays = PanelArrayStore.load()
+        let hasSite = latitude != 0 || longitude != 0
+        let cloud = weather?.hourlyCloud ?? []
+        func curve(from: Date, to: Date) -> [SolarForecast.Point] {
+            guard hasSite, to > from else { return [] }
+            return SolarForecast.curve(calendar: calendar, arrays: arrays, latitude: latitude, longitude: longitude,
+                                       from: from, hours: to.timeIntervalSince(from) / 3600, cloudCover: cloud)
+        }
+        // Passé et avenir calculés séparément : une météo sans les heures
+        // passées n'efface pas la prévision à venir.
+        let past = curve(from: midnight, to: start)
+        let upcoming = curve(from: start, to: nextMidnight)
+        let tomorrow = curve(from: nextMidnight, to: nextMidnight.addingTimeInterval(24 * 3600))
+        let status: Status = if !hasSite {
+            .noSite
+        } else if arrays.isEmpty {
+            .noPanelArrays
+        } else if past.isEmpty && upcoming.isEmpty {
+            weatherError.map(Status.weatherError) ?? .loadingWeather
+        } else {
+            .ready
+        }
+
+        var steps: [EnergyForecast.Step] = []
+        var startLevel: Double?
+        if let state = monitor.state, let level = state.electricLevel, !upcoming.isEmpty {
+            let profile = EnergyForecast.loadProfile(recentDays)
+            let calibration = EnergyForecast.calibrate(recentDays + [monitor.todayCurves])
+                ?? state.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
+            if let calibration, profile.contains(where: { $0 != nil }) {
+                let current = ProjectionsView.CurrentBattery(
+                    level: level, knownFloor: state.socMin, knownCeiling: state.socMax,
+                    outputLimit: state.outputLimit.flatMap { $0 > 0 ? $0 : nil })
+                let battery = EnergyForecast.Battery(level: level, floor: current.floor,
+                                                     ceiling: max(current.ceiling, current.floor),
+                                                     outputLimit: current.outputLimit)
+                steps = EnergyForecast.simulate(battery: battery, calibration: calibration, solar: upcoming) {
+                    EnergyForecast.value(of: profile, at: $0, calendar: calendar)
+                }
+                startLevel = level
+            }
+        }
+        let quarter: TimeInterval = 900
+        return TodayForecast(
+            status: status, now: now,
+            solar: (past + upcoming).map { ChartPoint(date: $0.date, value: $0.watts / 1000) },
+            upcomingSolarWh: SolarForecast.energyWh(upcoming),
+            tomorrowSolarWh: tomorrow.isEmpty ? nil : SolarForecast.energyWh(tomorrow),
+            // Batterie stockée décharge > 0, affichée charge en haut.
+            battery: steps.map { ChartPoint(date: $0.date, value: -$0.batteryWatts / 1000) },
+            level: steps.isEmpty ? [] : [ChartPoint(date: start, value: startLevel ?? 0)]
+                + steps.map { ChartPoint(date: $0.date.addingTimeInterval(quarter), value: $0.level) },
+            home: steps.map { ChartPoint(date: $0.date, value: $0.homeWatts / 1000) },
+            grid: steps.map { ChartPoint(date: $0.date, value: $0.gridWatts) })
+    }
+}
+
+extension Monitor {
+    /// Courbes des `count` jours qui précèdent `day`, collecteur 24/7 compris
+    /// (il comble les nuits où le Mac dormait).
+    func loadRecentCurves(before day: String, count: Int) async -> [DayCurves] {
+        var result: [DayCurves] = []
+        var key = day
+        for _ in 0..<count {
+            guard let date = Monitor.date(fromDayKey: key),
+                  let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { break }
+            key = Monitor.dayKey(previous)
+            await loadServerCurves(day: key)
+            if let curves = await loadDayCurves(for: key) { result.append(curves) }
+        }
+        return result
+    }
 }

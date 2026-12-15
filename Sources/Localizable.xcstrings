@@ -1,11 +1,206 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Produit aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Produced today" } } }
+    },
+    "Encore attendu aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Still expected today" } } }
+    },
+    "Prévu demain" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected tomorrow" } } }
+    },
+    "Prévu (ciel clair × nébulosité Open-Meteo)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Forecast (clear sky × Open-Meteo cloud cover)" } } }
+    },
+    "Mesuré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured" } } }
+    },
+    "mesuré %@ · prévu %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "measured %@ · forecast %@" } } }
+    },
+    "prévu %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "forecast %@" } } }
+    },
+    "Projeté jusqu'à minuit (consommation type, réglages actuels)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projected to midnight (typical consumption, current settings)" } } }
+    },
+    "Pas de projection : niveau de batterie ou historique de consommation encore inconnu." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No projection: battery level or consumption history not known yet." } } }
+    },
+    "%@ (mesuré)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ (measured)" } } }
+    },
+    "%@ (supposé)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ (assumed)" } } }
+    },
+    "%@ /jour" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ /day" } } }
+    },
+    "%@ /jour (mesurée)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ /day (measured)" } } }
+    },
+    "%@ après-demain" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ the day after tomorrow" } } }
+    },
     "%@ ne produit ni n'injecte rien depuis %lld min alors que le soleil est haut — vérifier l'appareil (défaut, batterie pleine sans exutoire…)." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ has produced and injected nothing for %lld min while the sun is high — check the device (fault, full battery with no outlet…)." } } }
     },
+    "%@ vs actuel" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ vs. current" } } }
+    },
+    "%@%lld pts" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@%lld pts" } } }
+    },
+    "24 h" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "24 h" } } }
+    },
+    "48 h" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "48 h" } } }
+    },
+    "Actuel" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Current" } } }
+    },
+    "Appareil ajouté" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Added appliance" } } }
+    },
+    "Aucun" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "None" } } }
+    },
+    "Autosuffisance" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Self-sufficiency" } } }
+    },
+    "Batterie → maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery → home" } } }
+    },
+    "Bilan" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Balance" } } }
+    },
+    "Bilan sur %lld h" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Balance over %lld h" } } }
+    },
+    "Ce que le soleil produit en plus" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Extra solar production" } } }
+    },
+    "Ce qui alimente la maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "What powers the home" } } }
+    },
+    "Ciel" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sky" } } }
+    },
+    "Consommation cible" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Target consumption" } } }
+    },
+    "Consommation prévue" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected consumption" } } }
+    },
+    "de la consommation sans le réseau" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "of consumption without the grid" } } }
+    },
+    "de la production, sur place ou stockée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "of production, used or stored" } } }
+    },
+    "Durée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Duration" } } }
+    },
+    "Démarrage" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Start" } } }
+    },
+    "En résumé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "At a glance" } } }
+    },
+    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (%lld Wh par point de niveau en décharge, %lld en charge). La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau sous la réserve n'est pas modélisée." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit, calibrated on your measurements (%lld Wh per charge-level point when discharging, %lld when charging). Typical consumption is the average of the last 7 days. Charging from the grid below the reserve is not modelled." } } }
+    },
+    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie. La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau sous la réserve n'est pas modélisée." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit. Typical consumption is the average of the last 7 days. Charging from the grid below the reserve is not modelled." } } }
+    },
+    "Flux d'énergie prévus" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected energy flows" } } }
+    },
+    "Four (2,5 kW, 1 h)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Oven (2.5 kW, 1 h)" } } }
+    },
+    "Horizon" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Horizon" } } }
+    },
+    "injecté ou perdu" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "exported or lost" } } }
+    },
+    "L'appareil n'a pas transmis sa réserve ou son plafond : valeurs supposées (réserve 10 %, plafond 100 %), à ajuster dans le scénario." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The device did not report its reserve or ceiling: assumed values (reserve 10 %, ceiling 100 %), adjust them in the scenario." } } }
+    },
+    "La cible est sous le talon sur 24 h (%@) : la maison reste au talon." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The target is below the baseload over 24 h (%@): the home stays at the baseload." } } }
+    },
+    "La projection attend quelques jours de mesures de consommation." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The projection needs a few days of consumption measurements." } } }
+    },
+    "Lave-linge (2 kW, 2 h)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Washing machine (2 kW, 2 h)" } } }
+    },
+    "Lave-vaisselle (1,8 kW, 1 h 30)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Dishwasher (1.8 kW, 1 h 30)" } } }
+    },
+    "Le niveau de la batterie n'est pas encore connu." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery level is not known yet." } } }
+    },
     "Le SolarFlow" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The SolarFlow" } } }
+    },
+    "Le soleil des %lld prochaines heures ne suffit pas à la remplir." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The sun over the next %lld hours is not enough to fill it." } } }
+    },
+    "Niveau de départ" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Starting level" } } }
+    },
+    "Personnalisé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom" } } }
+    },
+    "plus de %lld h" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "more than %lld h" } } }
+    },
+    "Projection" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projection" } } }
+    },
+    "Puissance" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Power" } } }
+    },
+    "Revenir à la situation actuelle" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Back to current situation" } } }
+    },
+    "Réseau → maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid → home" } } }
+    },
+    "sans limite" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "no limit" } } }
+    },
+    "Scénario" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Scenario" } } }
+    },
+    "Simulation : rien n'est envoyé à la batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Simulation: nothing is sent to the battery" } } }
+    },
+    "Situation actuelle" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Current situation" } } }
+    },
+    "Solaire utilisé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar used" } } }
+    },
+    "Soleil en trop" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Spare solar" } } }
+    },
+    "Soleil → batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sun → battery" } } }
+    },
+    "Soleil → maison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sun → home" } } }
+    },
+    "Talon" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Baseload" } } }
+    },
+    "Talon : ce que la maison consomme en continu (veilles, réfrigérateur, VMC). Au-dessus, la forme de vos journées est conservée." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Baseload: what the home draws continuously (standby, fridge, ventilation). Above it, the shape of your days is kept." } } }
     },
     "Un SolarFlow ne répond plus" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A SolarFlow stopped responding" } } }
@@ -132,6 +327,9 @@
     },
     "Commande envoyée aux %lld appareils." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Command sent to %lld devices." } } }
+    },
+    "Voiture électrique (3,7 kW, 4 h)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Electric car (3.7 kW, 4 h)" } } }
     },
     "Échec après %lld/%lld appareil(s) : %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Failed after %lld/%lld device(s): %@" } } }
@@ -1171,20 +1369,8 @@
     "Autonomie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Autonomy" } } }
     },
-    "Consommation type" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Typical consumption" } } }
-    },
-    "Consommation type (moyenne des 7 derniers jours)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Typical consumption (average of the last 7 days)" } } }
-    },
     "Déficit" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Shortfall" } } }
-    },
-    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (%lld Wh par point de niveau en décharge, %lld en charge). La charge depuis le réseau sous la réserve n'est pas modélisée." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit, calibrated on your measurements (%1$lld Wh per level point when discharging, %2$lld when charging). Charging from the grid below the reserve is not modelled." } } }
-    },
-    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie. La charge depuis le réseau sous la réserve n'est pas modélisée." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit. Charging from the grid below the reserve is not modelled." } } }
     },
     "Il faut quelques jours de mesures de la batterie pour calibrer la projection." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A few days of battery measurements are needed to calibrate the projection." } } }
@@ -1194,18 +1380,6 @@
     },
     "La maison est alimentée par le soleil et le réseau." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The home runs on solar and the grid." } } }
-    },
-    "La projection du stockage attend la prévision solaire." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The storage projection is waiting for the solar forecast." } } }
-    },
-    "La projection du stockage attend quelques jours de mesures de consommation." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The storage projection needs a few days of consumption measurements." } } }
-    },
-    "Le niveau ou les limites de la batterie ne sont pas encore connus." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The battery level or limits are not known yet." } } }
-    },
-    "Le soleil des 24 prochaines heures ne suffit pas à la remplir." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The next 24 hours of sun are not enough to fill it." } } }
     },
     "Niveau de batterie projeté" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projected battery level" } } }
@@ -1222,12 +1396,6 @@
     "Pleine" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Full" } } }
     },
-    "Production et consommation" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Production and consumption" } } }
-    },
-    "Production et consommation prévues" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production and consumption" } } }
-    },
     "Production prévue" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production" } } }
     },
@@ -1239,12 +1407,6 @@
     },
     "Réserve atteinte" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reserve reached" } } }
-    },
-    "Solaire prévu" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected solar" } } }
-    },
-    "Solaire prévu (ciel clair × nébulosité Open-Meteo)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected solar (clear sky × Open-Meteo cloud cover)" } } }
     },
     "Stockage" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Storage" } } }
@@ -1269,9 +1431,6 @@
     },
     "pas prévue" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "not expected" } } }
-    },
-    "plus de 24 h" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "over 24 h" } } }
     },
     "vers %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "around %@" } } }

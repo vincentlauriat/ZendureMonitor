@@ -39,12 +39,16 @@ public enum EnergyForecast {
         public var ceiling: Double
         /// Plafond de sortie AC de l'onduleur, nil s'il n'est pas connu.
         public var outputLimit: Double?
+        /// Puissance de charge maximale, nil si elle n'est pas bornée.
+        public var chargeLimit: Double?
 
-        public init(level: Double, floor: Double, ceiling: Double, outputLimit: Double?) {
+        public init(level: Double, floor: Double, ceiling: Double, outputLimit: Double?,
+                    chargeLimit: Double? = nil) {
             self.level = level
             self.floor = floor
             self.ceiling = ceiling
             self.outputLimit = outputLimit
+            self.chargeLimit = chargeLimit
         }
     }
 
@@ -56,6 +60,33 @@ public enum EnergyForecast {
         public var level: Double
         /// Soutirage réseau de la maison.
         public var gridWatts: Double
+        /// Charge de la maison prévue.
+        public var homeWatts: Double = 0
+        /// Production solaire prévue.
+        public var solarWatts: Double = 0
+        /// Part du solaire qui alimente directement la maison.
+        public var solarToHomeWatts: Double = 0
+        /// Surplus solaire qui ne trouve pas de place (batterie pleine ou
+        /// plafond atteint) : injecté ou perdu.
+        public var surplusWatts: Double = 0
+
+        /// Solaire stocké dans la batterie.
+        public var solarToBatteryWatts: Double { max(-batteryWatts, 0) }
+        /// Batterie qui alimente la maison.
+        public var batteryToHomeWatts: Double { max(batteryWatts, 0) }
+
+        public init(date: Date, batteryWatts: Double, level: Double, gridWatts: Double,
+                    homeWatts: Double = 0, solarWatts: Double = 0,
+                    solarToHomeWatts: Double = 0, surplusWatts: Double = 0) {
+            self.date = date
+            self.batteryWatts = batteryWatts
+            self.level = level
+            self.gridWatts = gridWatts
+            self.homeWatts = homeWatts
+            self.solarWatts = solarWatts
+            self.solarToHomeWatts = solarToHomeWatts
+            self.surplusWatts = surplusWatts
+        }
     }
 
     /// Un point daté d'une courbe prévue.
@@ -176,22 +207,29 @@ public enum EnergyForecast {
             let sun = max(point.watts, 0)
             var batteryWatts = 0.0
             var delivered: Double
+            var fromSun: Double
+            var surplus = 0.0
             if sun >= output {
                 // Surplus : charge jusqu'au plafond, le reste n'est pas stocké.
                 let room = max(battery.ceiling - level, 0) * calibration.whPerPointCharging / stepHours
-                let charge = min(sun - output, room)
+                let charge = min(sun - output, room, battery.chargeLimit ?? .infinity)
                 batteryWatts = -charge
                 level += charge * stepHours / calibration.whPerPointCharging
                 delivered = output
+                fromSun = output
+                surplus = sun - output - charge
             } else {
                 let available = max(level - battery.floor, 0) * calibration.whPerPointDischarging / stepHours
                 let discharge = min(output - sun, available)
                 batteryWatts = discharge
                 level -= discharge * stepHours / calibration.whPerPointDischarging
                 delivered = sun + discharge
+                fromSun = sun
             }
             steps.append(Step(date: point.date, batteryWatts: batteryWatts,
-                              level: level, gridWatts: max(home - delivered, 0)))
+                              level: level, gridWatts: max(home - delivered, 0),
+                              homeWatts: home, solarWatts: sun,
+                              solarToHomeWatts: fromSun, surplusWatts: max(surplus, 0)))
         }
         return steps
     }
@@ -278,5 +316,141 @@ extension EnergyForecast {
                        fullAt: fullAt, startsFull: startsFull, usableWh: usableWh,
                        usableDuration: duration, gridWh: gridWh, gridSpans: spans,
                        simulatedUntil: steps.last.map { $0.date.addingTimeInterval(step) } ?? start)
+    }
+}
+
+// MARK: - Scénarios et bilan
+
+extension EnergyForecast {
+    /// Un appareil ajouté au scénario : une charge constante sur une plage.
+    public struct ExtraLoad: Equatable {
+        public var watts: Double
+        public var start: Date
+        public var duration: TimeInterval
+
+        public init(watts: Double, start: Date, duration: TimeInterval) {
+            self.watts = watts
+            self.start = start
+            self.duration = duration
+        }
+
+        func watts(at date: Date) -> Double {
+            date >= start && date < start.addingTimeInterval(duration) ? watts : 0
+        }
+    }
+
+    /// Ce que dit le profil de consommation type d'une journée : le talon
+    /// (ce que la maison consomme en continu) et l'énergie au-dessus.
+    public struct LoadShape: Equatable {
+        /// Talon : 10e centile des tranches du profil (W). Le minimum seul
+        /// serait tiré par une tranche isolée.
+        public var baseloadWatts: Double
+        /// Énergie d'une journée au-dessus du talon (Wh).
+        public var variableWh: Double
+
+        /// Consommation d'une journée (Wh).
+        public var dailyWh: Double { baseloadWatts * 24 + variableWh }
+
+        public init(baseloadWatts: Double, variableWh: Double) {
+            self.baseloadWatts = baseloadWatts
+            self.variableWh = variableWh
+        }
+    }
+
+    /// Talon et énergie variable du profil, nil sans aucune tranche connue.
+    /// Les tranches inconnues comptent pour la moyenne des connues.
+    public static func loadShape(_ profile: [Double?]) -> LoadShape? {
+        let known = profile.compactMap { $0 }.map { max($0, 0) }
+        guard !known.isEmpty else { return nil }
+        let sorted = known.sorted()
+        let baseload = sorted[Int((Double(sorted.count - 1) * 0.1).rounded(.down))]
+        let hours = Double(DayCurves.bucketMinutes) / 60
+        let above = known.reduce(0) { $0 + max($1 - baseload, 0) * hours }
+        // Ramené à 24 h si des tranches manquent.
+        let variable = above * Double(DayCurves.bucketCount) / Double(known.count)
+        return LoadShape(baseloadWatts: baseload, variableWh: variable)
+    }
+
+    /// Hypothèses d'un scénario, appliquées à la prévision de référence.
+    /// Simulation seulement : rien n'est envoyé à l'appareil.
+    public struct Scenario: Equatable {
+        /// Facteur appliqué à la production solaire prévue (1 = prévision).
+        public var solarFactor: Double
+        /// Consommation visée sur une journée (Wh), nil = celle mesurée.
+        public var targetDailyWh: Double?
+        /// Talon visé (W), nil = celui mesuré.
+        public var baseloadWatts: Double?
+        public var extraLoads: [ExtraLoad]
+
+        public init(solarFactor: Double = 1, targetDailyWh: Double? = nil, baseloadWatts: Double? = nil,
+                    extraLoads: [ExtraLoad] = []) {
+            self.solarFactor = solarFactor
+            self.targetDailyWh = targetDailyWh
+            self.baseloadWatts = baseloadWatts
+            self.extraLoads = extraLoads
+        }
+
+        public func solar(_ curve: [SolarForecast.Point]) -> [SolarForecast.Point] {
+            solarFactor == 1 ? curve : curve.map { .init(date: $0.date, watts: $0.watts * max(solarFactor, 0)) }
+        }
+
+        /// Facteur appliqué à la part au-dessus du talon pour atteindre la
+        /// cible : 0 quand la cible ne dépasse pas le talon sur 24 h.
+        public func variableFactor(_ shape: LoadShape) -> Double {
+            let baseload = max(baseloadWatts ?? shape.baseloadWatts, 0)
+            let target = max(targetDailyWh ?? shape.dailyWh, 0)
+            guard shape.variableWh > 0 else { return 0 }
+            return max(target - baseload * 24, 0) / shape.variableWh
+        }
+
+        /// Charge de la maison du scénario : le talon visé, plus la part du
+        /// profil au-dessus du talon mesuré, mise à l'échelle pour atteindre
+        /// la cible — la forme des journées est conservée. Puis les appareils
+        /// ajoutés. Là où la consommation type est inconnue, elle reste
+        /// inconnue : la simulation s'y arrête, comme la référence.
+        public func load(_ base: @escaping (Date) -> Double?, shape: LoadShape?) -> (Date) -> Double? {
+            let extras = extraLoads
+            let transform: (Double) -> Double
+            if let shape, targetDailyWh != nil || baseloadWatts != nil {
+                let baseload = max(baseloadWatts ?? shape.baseloadWatts, 0)
+                let factor = variableFactor(shape)
+                transform = { baseload + max($0 - shape.baseloadWatts, 0) * factor }
+            } else {
+                transform = { $0 }
+            }
+            return { date in
+                base(date).map { transform($0) + extras.reduce(0) { $0 + $1.watts(at: date) } }
+            }
+        }
+    }
+
+    /// Énergies (Wh) d'une simulation, par origine et par usage.
+    public struct Balance: Equatable {
+        public var solarWh: Double
+        public var homeWh: Double
+        public var solarToHomeWh: Double
+        public var solarToBatteryWh: Double
+        public var batteryToHomeWh: Double
+        public var gridWh: Double
+        public var surplusWh: Double
+
+        /// Part de la consommation couverte sans le réseau.
+        public var selfSufficiency: Double? {
+            homeWh > 0 ? min(max(1 - gridWh / homeWh, 0), 1) : nil
+        }
+
+        /// Part de la production solaire utilisée sur place (maison ou batterie).
+        public var selfConsumption: Double? {
+            solarWh > 0 ? min(max((solarToHomeWh + solarToBatteryWh) / solarWh, 0), 1) : nil
+        }
+    }
+
+    public static func balance(_ steps: [Step], stepMinutes: Int = 15) -> Balance {
+        let hours = Double(stepMinutes) / 60
+        func sum(_ value: (Step) -> Double) -> Double { steps.reduce(0) { $0 + value($1) * hours } }
+        return Balance(solarWh: sum(\.solarWatts), homeWh: sum(\.homeWatts),
+                       solarToHomeWh: sum(\.solarToHomeWatts), solarToBatteryWh: sum(\.solarToBatteryWatts),
+                       batteryToHomeWh: sum(\.batteryToHomeWatts), gridWh: sum(\.gridWatts),
+                       surplusWh: sum(\.surplusWatts))
     }
 }

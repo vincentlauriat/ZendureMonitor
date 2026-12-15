@@ -227,3 +227,94 @@ final class EnergyForecastStorageTests: XCTestCase {
         XCTAssertNil(storage.usableDuration)
     }
 }
+
+final class EnergyForecastScenarioTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+    private let calibration = EnergyForecast.Calibration(capacityWh: 10_000)
+
+    private func points(_ watts: [Double]) -> [SolarForecast.Point] {
+        watts.enumerated().map { SolarForecast.Point(date: start.addingTimeInterval(Double($0.offset) * 900), watts: $0.element) }
+    }
+
+    func testFlowsAddUp() {
+        // 1 kW de soleil, maison à 400 W, batterie presque pleine : 600 W de surplus,
+        // dont une partie seulement entre dans la batterie.
+        let battery = EnergyForecast.Battery(level: 99.9, floor: 10, ceiling: 100, outputLimit: nil)
+        let steps = EnergyForecast.simulate(battery: battery, calibration: calibration,
+                                            solar: points([1000, 1000]), load: { _ in 400 })
+        for step in steps {
+            XCTAssertEqual(step.solarToHomeWatts + step.solarToBatteryWatts + step.surplusWatts,
+                           step.solarWatts, accuracy: 0.001)
+            XCTAssertEqual(step.solarToHomeWatts + step.batteryToHomeWatts + step.gridWatts,
+                           step.homeWatts, accuracy: 0.001)
+        }
+        XCTAssertGreaterThan(steps[1].surplusWatts, 590)
+    }
+
+    func testChargeLimitCapsCharging() {
+        let battery = EnergyForecast.Battery(level: 50, floor: 10, ceiling: 100, outputLimit: nil, chargeLimit: 300)
+        let steps = EnergyForecast.simulate(battery: battery, calibration: calibration,
+                                            solar: points([2000, 2000]), load: { _ in 200 })
+        XCTAssertEqual(steps.count, 2)
+        XCTAssertEqual(steps[0].solarToBatteryWatts, 300, accuracy: 0.001)
+        XCTAssertEqual(steps[0].surplusWatts, 1500, accuracy: 0.001)
+    }
+
+    func testScenarioScalesSolarAndAddsAppliance() {
+        let scenario = EnergyForecast.Scenario(
+            solarFactor: 0.5,
+            extraLoads: [.init(watts: 1000, start: start.addingTimeInterval(900), duration: 900)])
+        XCTAssertEqual(scenario.solar(points([800])).first?.watts, 400)
+        let load = scenario.load({ _ in 300 }, shape: nil)
+        XCTAssertEqual(load(start), 300)
+        XCTAssertEqual(load(start.addingTimeInterval(900)), 1300)
+        XCTAssertEqual(load(start.addingTimeInterval(1800)), 300)
+        XCTAssertNil(scenario.load({ _ in nil }, shape: nil)(start))
+    }
+
+    func testLoadShapeBaseloadAndDailyEnergy() {
+        // 90 % des tranches à 200 W, 10 % à 1 200 W.
+        let profile: [Double?] = (0..<DayCurves.bucketCount).map { $0 % 10 == 0 ? 1200 : 200 }
+        let shape = try! XCTUnwrap(EnergyForecast.loadShape(profile))
+        XCTAssertEqual(shape.baseloadWatts, 200)
+        // 29 tranches de 5 min à 1 000 W au-dessus du talon.
+        XCTAssertEqual(shape.variableWh, 29 * 1000 * 5 / 60, accuracy: 0.001)
+        XCTAssertEqual(shape.dailyWh, 200 * 24 + 29 * 1000 * 5 / 60, accuracy: 0.001)
+        XCTAssertNil(EnergyForecast.loadShape([nil, nil]))
+    }
+
+    func testTargetAndBaseloadKeepShapeAndHitTarget() {
+        let profile: [Double?] = (0..<DayCurves.bucketCount).map { $0 % 2 == 0 ? 1000 : 200 }
+        let shape = try! XCTUnwrap(EnergyForecast.loadShape(profile))
+        // Talon 300 W, cible 12 kWh : 7,2 kWh de talon, 4,8 kWh répartis selon la forme.
+        let scenario = EnergyForecast.Scenario(targetDailyWh: 12_000, baseloadWatts: 300)
+        let base: (Date) -> Double? = { date in
+            Int(date.timeIntervalSince1970 / 300) % 2 == 0 ? 1000 : 200
+        }
+        let load = scenario.load(base, shape: shape)
+        let day = (0..<DayCurves.bucketCount).map { Date(timeIntervalSince1970: Double($0) * 300) }
+        let total = day.reduce(0) { $0 + load($1)! * 5 / 60 }
+        XCTAssertEqual(total, 12_000, accuracy: 1)
+        XCTAssertEqual(load(day[1])!, 300, accuracy: 0.001)
+
+        // Cible sous le talon sur 24 h : la maison reste au talon.
+        let low = EnergyForecast.Scenario(targetDailyWh: 1000, baseloadWatts: 300)
+        XCTAssertEqual(low.variableFactor(shape), 0)
+        XCTAssertEqual(low.load(base, shape: shape)(day[0])!, 300, accuracy: 0.001)
+    }
+
+    func testBalanceAndRatios() {
+        let battery = EnergyForecast.Battery(level: 50, floor: 10, ceiling: 100, outputLimit: nil)
+        // Un quart d'heure de soleil (800 W pour 400 W de maison), puis la nuit.
+        let steps = EnergyForecast.simulate(battery: battery, calibration: calibration,
+                                            solar: points([800, 0]), load: { _ in 400 })
+        let balance = EnergyForecast.balance(steps)
+        XCTAssertEqual(balance.solarWh, 200, accuracy: 0.001)
+        XCTAssertEqual(balance.homeWh, 200, accuracy: 0.001)
+        XCTAssertEqual(balance.solarToBatteryWh, 100, accuracy: 0.001)
+        XCTAssertEqual(balance.batteryToHomeWh, 100, accuracy: 0.001)
+        XCTAssertEqual(balance.gridWh, 0, accuracy: 0.001)
+        XCTAssertEqual(balance.selfSufficiency ?? 0, 1, accuracy: 0.001)
+        XCTAssertEqual(balance.selfConsumption ?? 0, 1, accuracy: 0.001)
+    }
+}
