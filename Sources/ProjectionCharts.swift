@@ -246,3 +246,242 @@ struct RatioGauge: View {
         .tint(tint)
     }
 }
+
+/// Le graphique principal de Projections : le niveau de batterie projeté,
+/// sur fond des moments où le soleil charge et où le réseau prend le relais,
+/// avec les repères « pleine » et « réserve ». Quand un appareil est ajouté,
+/// un clic ou un glissé sur le graphique le place dans la journée.
+struct DayStoryChart: View, Equatable {
+    struct Marker: Equatable {
+        let date: Date
+        let level: Double
+        let label: String
+    }
+
+    struct Appliance: Equatable {
+        let start: Date
+        let end: Date
+        let systemImage: String
+    }
+
+    let levels: [ChartPoint]
+    /// Niveau de la situation actuelle, quand le scénario s'en écarte.
+    let reference: [ChartPoint]
+    let steps: [EnergyForecast.Step]
+    let floor: Double
+    let ceiling: Double
+    let markers: [Marker]
+    let appliance: Appliance?
+    let domain: ClosedRange<Date>
+    let axisHours: Int
+    /// Appelé avec l'heure cliquée, quand un appareil est à placer.
+    var onPlace: ((Date) -> Void)?
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.levels == rhs.levels && lhs.reference == rhs.reference && lhs.steps == rhs.steps
+            && lhs.floor == rhs.floor && lhs.ceiling == rhs.ceiling && lhs.markers == rhs.markers
+            && lhs.appliance == rhs.appliance && lhs.domain == rhs.domain && lhs.axisHours == rhs.axisHours
+    }
+
+    /// Qui alimente la maison pendant une plage.
+    enum Source: Equatable {
+        case sun, battery, grid
+
+        var systemImage: String {
+            switch self {
+            case .sun: "sun.max.fill"
+            case .battery: "battery.75percent"
+            case .grid: "bolt.horizontal.fill"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .sun: EnergyPalette.solar
+            case .battery: EnergyPalette.battery
+            case .grid: EnergyPalette.grid
+            }
+        }
+    }
+
+    private struct Band: Identifiable {
+        let id: Int
+        let start: Date
+        let end: Date
+        let source: Source
+    }
+
+    /// Qui alimente la maison à ce pas : le réseau dès qu'il est sollicité,
+    /// sinon la batterie quand elle se décharge, sinon le soleil.
+    static func source(of step: EnergyForecast.Step) -> Source {
+        if step.gridWatts > 50 { return .grid }
+        if step.batteryToHomeWatts > 50 { return .battery }
+        return .sun
+    }
+
+    /// Plages contiguës d'une même source.
+    private var bands: [Band] {
+        var bands: [Band] = []
+        var current: (start: Date, end: Date, source: Source)?
+        for step in steps {
+            let end = step.date.addingTimeInterval(900)
+            let source = Self.source(of: step)
+            if let open = current, source == open.source, open.end == step.date {
+                current?.end = end
+            } else {
+                if let open = current {
+                    bands.append(Band(id: bands.count, start: open.start, end: open.end, source: open.source))
+                }
+                current = (step.date, end, source)
+            }
+        }
+        if let open = current {
+            bands.append(Band(id: bands.count, start: open.start, end: open.end, source: open.source))
+        }
+        return bands
+    }
+
+    var body: some View {
+        let fill = LinearGradient(colors: [EnergyPalette.battery.opacity(0.35), EnergyPalette.battery.opacity(0.05)],
+                                  startPoint: .top, endPoint: .bottom)
+        Chart {
+            // Soleil : aplat jaune. Batterie : pas de fond (la courbe de
+            // niveau, qui descend, le dit). Réseau : hachures (dessinées en
+            // fond, voir chartBackground). Le sens ne repose pas sur la
+            // teinte seule : chaque plage porte aussi son icône.
+            ForEach(bands) { band in
+                RectangleMark(xStart: .value("Début", band.start), xEnd: .value("Fin", band.end),
+                              yStart: .value("Bas", 0), yEnd: .value("Haut", 100))
+                    .foregroundStyle(band.source == .sun ? EnergyPalette.solar.opacity(0.22) : Color.clear)
+                    .annotation(position: .overlay, alignment: .top) {
+                        if band.end.timeIntervalSince(band.start) >= 45 * 60 {
+                            Image(systemName: band.source.systemImage)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(band.source.color)
+                                .padding(.top, 6)
+                                .accessibilityHidden(true)
+                        }
+                    }
+            }
+            RuleMark(y: .value("Réserve", floor))
+                .foregroundStyle(Color.secondary.opacity(0.5))
+                .lineStyle(StrokeStyle(lineWidth: 0.8, dash: [4, 3]))
+            RuleMark(y: .value("Plafond", ceiling))
+                .foregroundStyle(Color.secondary.opacity(0.5))
+                .lineStyle(StrokeStyle(lineWidth: 0.8, dash: [4, 3]))
+            ForEach(Array(reference.enumerated()), id: \.offset) { _, point in
+                LineMark(x: .value("Heure", point.date), y: .value("%", point.value),
+                         series: .value("Série", "reference"))
+                    .foregroundStyle(Color.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
+            }
+            ForEach(Array(levels.enumerated()), id: \.offset) { _, point in
+                AreaMark(x: .value("Heure", point.date), yStart: .value("Zéro", 0),
+                         yEnd: .value("%", point.value), series: .value("Série", "level"))
+                    .foregroundStyle(fill)
+                LineMark(x: .value("Heure", point.date), y: .value("%", point.value),
+                         series: .value("Série", "level"))
+                    .foregroundStyle(EnergyPalette.battery)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5))
+            }
+            if let appliance {
+                RectangleMark(xStart: .value("Début", appliance.start), xEnd: .value("Fin", appliance.end),
+                              yStart: .value("Bas", 0), yEnd: .value("Haut", 100))
+                    .foregroundStyle(EnergyPalette.home.opacity(0.18))
+                    .annotation(position: .overlay, alignment: .top) {
+                        Image(systemName: appliance.systemImage)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(5)
+                            .background(EnergyPalette.home, in: Circle())
+                            .padding(.top, 4)
+                    }
+            }
+            ForEach(Array(markers.enumerated()), id: \.offset) { _, marker in
+                PointMark(x: .value("Heure", marker.date), y: .value("%", marker.level))
+                    .foregroundStyle(EnergyPalette.battery)
+                    .symbolSize(70)
+                    .annotation(position: marker.level > 50 ? .bottom : .top, spacing: 4,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        Text(verbatim: marker.label)
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(.regularMaterial, in: Capsule())
+                    }
+            }
+        }
+        .chartXScale(domain: domain)
+        .chartYScale(domain: 0...100)
+        .chartXAxis { DayChartLayout.hourAxis(every: axisHours) }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: [0, 25, 50, 75, 100]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                AxisValueLabel {
+                    if let number = value.as(Double.self) { DayChartLayout.yLabel("\(Int(number)) %") }
+                }
+            }
+        }
+        .chartBackground { proxy in
+            GeometryReader { geometry in
+                if let plot = proxy.plotFrame {
+                    let frame = geometry[plot]
+                    ForEach(bands.filter { $0.source == .grid }) { band in
+                        if let x0 = proxy.position(forX: band.start), let x1 = proxy.position(forX: band.end) {
+                            GridHatch()
+                                .frame(width: max(x1 - x0, 1), height: frame.height)
+                                .position(x: frame.minX + (x0 + x1) / 2, y: frame.midY)
+                        }
+                    }
+                }
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let onPlace {
+                    Rectangle()
+                        .fill(.clear)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                            guard let plot = proxy.plotFrame else { return }
+                            let x = drag.location.x - geometry[plot].origin.x
+                            if let date: Date = proxy.value(atX: x) { onPlace(date) }
+                        })
+                        .onHover { inside in
+                            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                        }
+                }
+            }
+        }
+        .frame(height: 260)
+        .accessibilityChartDescriptor(ChartDescriptor(
+            title: String(localized: "Niveau de batterie projeté"), xTitle: String(localized: "Heure"), unit: "%",
+            series: [.init(name: String(localized: "Niveau projeté"),
+                           points: levels.map { (HourLabel.text($0.date), $0.value) })]))
+    }
+}
+
+/// Hachures du réseau : fond orange léger et traits obliques, distinctes de
+/// l'aplat solaire même pour qui confond les teintes.
+struct GridHatch: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(EnergyPalette.grid.opacity(0.10))
+            HatchLines().stroke(EnergyPalette.grid.opacity(0.55), lineWidth: 1.2)
+        }
+        .clipped()
+        .allowsHitTesting(false)
+    }
+
+    private struct HatchLines: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            var x = rect.minX - rect.height
+            while x < rect.maxX {
+                path.move(to: CGPoint(x: x, y: rect.maxY))
+                path.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
+                x += 8
+            }
+            return path
+        }
+    }
+}

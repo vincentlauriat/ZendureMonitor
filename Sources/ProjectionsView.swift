@@ -5,13 +5,13 @@ import ZendureCore
 /// Rubrique « Projections » : les prochaines heures, et ce qu'elles
 /// deviendraient sous d'autres hypothèses.
 ///
-/// - Scénario : météo, consommation, appareil ajouté, réglages de batterie et
-///   horizon, recalculés en direct. Simulation seulement : rien n'est envoyé
-///   à l'appareil.
-/// - En résumé : autosuffisance, solaire utilisé, réseau, soleil en trop,
-///   avec l'écart à la situation actuelle.
-/// - Flux : d'où vient l'énergie de la maison, où part le soleil en trop.
-/// - Stockage : ce que le bilan fait de la batterie, dit en heures.
+/// - En haut, la journée en un graphique (niveau de batterie sur fond des
+///   moments solaires et réseau) et une phrase : jusqu'où tient la batterie,
+///   ce que coûtera le réseau.
+/// - « Et si… » : trois réglages visuels (ciel, consommation, appareil placé
+///   d'un clic sur le graphique), le reste dans « Réglages avancés ».
+///   Simulation seulement : rien n'est envoyé à l'appareil.
+/// - Le détail des flux et de la batterie, replié.
 ///
 /// Les entrées lourdes (courbes solaires, profil, calibration) sont calculées
 /// une fois par minute ; un réglage du scénario ne relance que la simulation.
@@ -25,6 +25,8 @@ struct ProjectionsView: View {
     @State private var settings = ScenarioSettings()
     @State private var result: Outcome.Pair?
     @State private var hover = HoverState()
+    @State private var showsAdvanced = false
+    @State private var showsDetails = false
 
     /// Jours de mesure pris pour le profil de consommation et la calibration.
     private static let recentDayCount = 7
@@ -33,13 +35,14 @@ struct ProjectionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let inputs {
-                    scenarioCard(inputs)
                     if let result {
-                        summaryCard(result)
-                        flowsCard(result, inputs: inputs)
-                        storageCard(result, inputs: inputs)
+                        heroCard(result, inputs: inputs)
                     } else {
                         gapCard(inputs)
+                    }
+                    scenarioCard(inputs)
+                    if let result {
+                        detailsCard(result, inputs: inputs)
                     }
                     methodNote
                 } else {
@@ -164,84 +167,161 @@ struct ProjectionsView: View {
 
     // MARK: - Scénario
 
+    /// Trois réglages visuels — ciel, maison, appareil — et le reste replié.
     private func scenarioCard(_ inputs: Inputs) -> some View {
-        MetricCard(title: "Scénario", systemImage: "slider.horizontal.3") {
+        MetricCard(title: "Et si…", systemImage: "slider.horizontal.3") {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 32) {
+                    control("Ciel") {
+                        Picker("Ciel", selection: $settings.sky) {
+                            ForEach(ScenarioSettings.Sky.allCases, id: \.self) { sky in
+                                Image(systemName: sky.systemImage)
+                                    .help(Text(sky.label))
+                                    .accessibilityLabel(Text(sky.label))
+                                    .tag(sky)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .controlSize(.large)
+                        .fixedSize()
+                        Text(settings.sky.label).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    control("Maison") {
+                        houseControl(inputs)
+                    }
+                    .frame(maxWidth: 320)
+                    control("Appareil") {
+                        HStack(spacing: 6) {
+                            ForEach(ScenarioSettings.Appliance.icons, id: \.self) { appliance in
+                                applianceButton(appliance, inputs: inputs)
+                            }
+                        }
+                        Text(settings.appliance == .none
+                             ? String(localized: "Ajoutez un appareil, puis cliquez sur le graphique pour le placer.")
+                             : String(localized: "\(Format.watts(settings.applianceWatts)) pendant \(Self.duration(settings.applianceHours * 3600)) — cliquez sur le graphique pour le déplacer."))
+                            .font(.caption2).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: 260)
+                    Spacer(minLength: 0)
+                    Button {
+                        settings.reset()
+                    } label: {
+                        Label("Revenir à aujourd'hui", systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(!settings.isModified)
+                }
+                DisclosureGroup(isExpanded: $showsAdvanced) {
+                    advancedControls(inputs)
+                        .padding(.top, 8)
+                } label: {
+                    Text("Réglages avancés").font(.callout)
+                }
+            }
+        }
+    }
+
+    private func control<Content: View>(_ title: LocalizedStringKey,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.semibold))
+            content()
+        }
+    }
+
+    /// Un seul curseur : la consommation de la journée, partie de la mesure.
+    @ViewBuilder
+    private func houseControl(_ inputs: Inputs) -> some View {
+        if let shape = inputs.loadShape {
+            let measuredKWh = shape.dailyWh / 1000
+            let target = settings.targetDailyKWh ?? measuredKWh
+            HStack(spacing: 8) {
+                Image(systemName: "house").font(.caption).foregroundStyle(.secondary)
+                Slider(value: Binding(get: { target }, set: { settings.targetDailyKWh = $0 }),
+                       in: 1...max(40, (measuredKWh * 2).rounded(.up)), step: 0.5)
+                    .labelsHidden()
+                Image(systemName: "house.fill").font(.title3).foregroundStyle(.secondary)
+            }
+            Text(settings.targetDailyKWh == nil
+                 ? String(localized: "\(Self.kWh(target)) /jour, comme d'habitude")
+                 : String(localized: "\(Self.kWh(target)) /jour (habituel : \(Self.kWh(measuredKWh)))"))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(settings.targetDailyKWh == nil ? Color.secondary : Color.accentColor)
+        } else {
+            Text("En attente de quelques jours de mesures.").font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    private func applianceButton(_ appliance: ScenarioSettings.Appliance, inputs: Inputs) -> some View {
+        let selected = settings.appliance == appliance
+        return Button {
+            if selected {
+                settings.appliance = .none
+            } else {
+                settings.appliance = appliance
+                if let preset = appliance.preset {
+                    settings.applianceWatts = preset.watts
+                    settings.applianceHours = preset.hours
+                }
+                settings.applianceStartHours = Self.sunniestStart(inputs: inputs, hours: settings.applianceHours)
+            }
+        } label: {
+            Image(systemName: appliance.systemImage)
+                .font(.title3)
+                .frame(width: 40, height: 32)
+                .foregroundStyle(selected ? Color.white : Color.primary)
+                .background(selected ? EnergyPalette.home : Color.secondary.opacity(0.12),
+                            in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .help(Text(appliance.label))
+        .accessibilityLabel(Text(appliance.label))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Départ (heures après le début) qui centre l'appareil sur le pic solaire prévu.
+    static func sunniestStart(inputs: Inputs, hours: Double) -> Double {
+        let solar = (inputs.solar[.forecast] ?? []).prefix(96)
+        guard let peak = solar.max(by: { $0.watts < $1.watts }), peak.watts > 0 else { return 2 }
+        let offset = peak.date.timeIntervalSince(inputs.start) / 3600 - hours / 2
+        return min(max((offset * 4).rounded() / 4, 0), Double(inputs.horizonHours - 1))
+    }
+
+    /// Tout ce qui affine le scénario sans être nécessaire pour l'essayer.
+    private func advancedControls(_ inputs: Inputs) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 28, verticalSpacing: 10) {
+            GridRow {
+                VStack(alignment: .leading, spacing: 10) {
+                    groupTitle("Période", systemImage: "clock")
                     Picker("Horizon", selection: $settings.horizonHours) {
                         Text("24 h").tag(24)
                         Text("48 h").tag(48)
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
                     .fixedSize()
-                    Label("Simulation : rien n'est envoyé à la batterie", systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button {
-                        settings.reset()
-                    } label: {
-                        Label("Revenir à la situation actuelle", systemImage: "arrow.uturn.backward")
+                    groupTitle("Soleil", systemImage: "sun.max")
+                    slider("Production", value: $settings.solarPercent, in: 25...150, step: 5,
+                           text: "\(Int(settings.solarPercent)) %", isDefault: settings.solarPercent == 100)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 10) {
+                    groupTitle("Consommation", systemImage: "house")
+                    if let shape = inputs.loadShape {
+                        consumptionTargetControls(shape)
                     }
-                    .disabled(!settings.isModified)
-                }
-                Grid(alignment: .topLeading, horizontalSpacing: 28, verticalSpacing: 10) {
-                    GridRow {
-                        sunControls
-                        loadControls(inputs)
-                        batteryControls(inputs)
+                    if settings.appliance != .none {
+                        slider("Puissance de l'appareil", value: $settings.applianceWatts, in: 300...7400, step: 100,
+                               text: Format.watts(settings.applianceWatts), isDefault: false)
+                        slider("Durée", value: $settings.applianceHours, in: 0.25...8, step: 0.25,
+                               text: Self.duration(settings.applianceHours * 3600), isDefault: false)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                batteryControls(inputs)
             }
         }
-    }
-
-    private var sunControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            groupTitle("Soleil", systemImage: "sun.max")
-            Picker("Ciel", selection: $settings.sky) {
-                ForEach(ScenarioSettings.Sky.allCases, id: \.self) { sky in
-                    Text(sky.label).tag(sky)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            slider("Production", value: $settings.solarPercent, in: 25...150, step: 5,
-                   text: "\(Int(settings.solarPercent)) %", isDefault: settings.solarPercent == 100)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func loadControls(_ inputs: Inputs) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            groupTitle("Consommation", systemImage: "house")
-            if let shape = inputs.loadShape {
-                consumptionTargetControls(shape)
-            }
-            Picker("Appareil ajouté", selection: $settings.appliance) {
-                ForEach(ScenarioSettings.Appliance.allCases, id: \.self) { appliance in
-                    Text(appliance.label).tag(appliance)
-                }
-            }
-            .onChange(of: settings.appliance) { _, appliance in
-                if let preset = appliance.preset {
-                    settings.applianceWatts = preset.watts
-                    settings.applianceHours = preset.hours
-                }
-            }
-            if settings.appliance != .none {
-                slider("Puissance", value: $settings.applianceWatts, in: 300...7400, step: 100,
-                       text: Format.watts(settings.applianceWatts), isDefault: false)
-                slider("Durée", value: $settings.applianceHours, in: 0.25...8, step: 0.25,
-                       text: Self.duration(settings.applianceHours * 3600), isDefault: false)
-                slider("Démarrage", value: $settings.applianceStartHours,
-                       in: 0...Double(inputs.horizonHours - 1), step: 0.25,
-                       text: Self.clock(inputs.start.addingTimeInterval(settings.applianceStartHours * 3600),
-                                        from: inputs.start),
-                       isDefault: false)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Consommation cible (kWh par jour) et talon (W), partis des valeurs
@@ -252,14 +332,7 @@ struct ProjectionsView: View {
         let measuredKWh = shape.dailyWh / 1000
         let target = settings.targetDailyKWh ?? measuredKWh
         let baseload = settings.baseloadWatts ?? shape.baseloadWatts
-        let targetRange = 1...max(40, (measuredKWh * 2).rounded(.up))
         let baseloadRange = 0...max(1500, (shape.baseloadWatts * 3 / 50).rounded(.up) * 50)
-        slider("Consommation cible", value: Binding(get: { target }, set: { settings.targetDailyKWh = $0 }),
-               in: targetRange, step: 0.5,
-               text: settings.targetDailyKWh == nil
-                   ? String(localized: "\(Self.kWh(target)) /jour (mesurée)")
-                   : String(localized: "\(Self.kWh(target)) /jour"),
-               isDefault: settings.targetDailyKWh == nil)
         slider("Talon", value: Binding(get: { baseload }, set: { settings.baseloadWatts = $0 }),
                in: baseloadRange, step: 10,
                text: settings.baseloadWatts == nil
@@ -344,28 +417,132 @@ struct ProjectionsView: View {
 
     // MARK: - En résumé
 
-    private func summaryCard(_ pair: Outcome.Pair) -> some View {
+    /// La journée en un graphique et une phrase : jusqu'où tient la batterie,
+    /// ce que coûtera le réseau.
+    private func heroCard(_ pair: Outcome.Pair, inputs: Inputs) -> some View {
         let scenario = pair.scenario
-        let reference = settings.isModified ? pair.reference : nil
+        let storage = scenario.storage
+        let summary = storage.summary
         let balance = scenario.balance
-        return MetricCard(title: "En résumé", systemImage: "gauge.with.dots.needle.67percent") {
-            HStack(alignment: .top, spacing: 20) {
-                gaugeTile("Autosuffisance", value: balance.selfSufficiency, tint: EnergyPalette.battery,
-                          detail: "de la consommation sans le réseau",
-                          delta: Self.pointsDelta(balance.selfSufficiency, reference?.balance.selfSufficiency))
-                gaugeTile("Solaire utilisé", value: balance.selfConsumption, tint: EnergyPalette.solar,
-                          detail: "de la production, sur place ou stockée",
-                          delta: Self.pointsDelta(balance.selfConsumption, reference?.balance.selfConsumption))
-                summaryTile("Réseau", value: Format.kilowattHours(balance.gridWh),
-                            detail: Format.currency(balance.gridWh / 1000 * monitor.kwhPrice),
-                            delta: reference.flatMap {
-                                Self.energyDelta(balance.gridWh - $0.balance.gridWh, lowerIsBetter: true)
-                            })
-                summaryTile("Soleil en trop", value: Format.kilowattHours(balance.surplusWh),
-                            detail: String(localized: "injecté ou perdu"),
-                            delta: reference.flatMap {
-                                Self.energyDelta(balance.surplusWh - $0.balance.surplusWh, lowerIsBetter: true)
-                            })
+        let reference = settings.isModified ? pair.reference : nil
+        let start = inputs.start
+        var markers: [DayStoryChart.Marker] = []
+        if let date = summary.fullAt, !summary.startsFull {
+            markers.append(.init(date: date, level: storage.ceiling,
+                                 label: String(localized: "Pleine · \(Self.clock(date, from: start))")))
+        }
+        if let date = summary.reserveReachedAt, !summary.startsAtReserve {
+            markers.append(.init(date: date, level: storage.floor,
+                                 label: String(localized: "Réserve · \(Self.clock(date, from: start))")))
+        }
+        var appliance: DayStoryChart.Appliance?
+        if settings.appliance != .none {
+            let begin = start.addingTimeInterval(settings.applianceStartHours * 3600)
+            appliance = .init(start: begin, end: begin.addingTimeInterval(settings.applianceHours * 3600),
+                              systemImage: settings.appliance.systemImage)
+        }
+        let assumed = (settings.floor == nil && inputs.current?.knownFloor == nil)
+            || (settings.ceiling == nil && inputs.current?.knownCeiling == nil)
+        return MetricCard(title: settings.isModified ? "Votre scénario" : "Les \(inputs.horizonHours) prochaines heures",
+                          systemImage: "battery.75percent") {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(verbatim: Self.verdict(storage: storage, balance: balance, price: monitor.kwhPrice,
+                                            horizonHours: inputs.horizonHours, start: start))
+                    .font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if settings.sky == .forecast, inputs.solar[.forecast]?.isEmpty != false {
+                    weatherNotice(inputs)
+                }
+                HStack(alignment: .top, spacing: 20) {
+                    autonomyTile(storage, reference: reference?.storage, inputs: inputs)
+                    summaryTile("Réseau", value: Format.kilowattHours(balance.gridWh),
+                                detail: Format.currency(balance.gridWh / 1000 * monitor.kwhPrice),
+                                delta: reference.flatMap {
+                                    Self.energyDelta(balance.gridWh - $0.balance.gridWh, lowerIsBetter: true)
+                                })
+                    gaugeTile("Autosuffisance", value: balance.selfSufficiency, tint: EnergyPalette.battery,
+                              detail: "de la consommation sans le réseau",
+                              delta: Self.pointsDelta(balance.selfSufficiency, reference?.balance.selfSufficiency))
+                }
+                DayStoryChart(
+                    levels: storage.levels, reference: reference?.storage.levels ?? [],
+                    steps: scenario.steps, floor: storage.floor, ceiling: storage.ceiling,
+                    markers: markers, appliance: appliance, domain: start...inputs.end,
+                    axisHours: inputs.horizonHours > 24 ? 6 : 3,
+                    onPlace: settings.appliance == .none ? nil : { date in
+                        let hours = date.timeIntervalSince(start) / 3600 - settings.applianceHours / 2
+                        settings.applianceStartHours = min(max((hours * 4).rounded() / 4, 0),
+                                                           Double(inputs.horizonHours - 1))
+                    })
+                    .equatable()
+                HStack(spacing: 16) {
+                    Text("Qui alimente la maison :").font(.caption2).foregroundStyle(.secondary)
+                    swatch("le soleil", systemImage: "sun.max.fill", tint: EnergyPalette.solar) {
+                        RoundedRectangle(cornerRadius: 2).fill(EnergyPalette.solar.opacity(0.45))
+                    }
+                    swatch("la batterie", systemImage: "battery.75percent", tint: EnergyPalette.battery) {
+                        RoundedRectangle(cornerRadius: 2).stroke(Color.secondary.opacity(0.5), lineWidth: 1)
+                    }
+                    swatch("le réseau", systemImage: "bolt.horizontal.fill", tint: EnergyPalette.grid) {
+                        GridHatch().clipShape(RoundedRectangle(cornerRadius: 2))
+                    }
+                    if reference != nil {
+                        legend("Sans changement", color: .secondary)
+                    }
+                    Spacer()
+                    Text("Réserve \(Int(storage.floor.rounded())) % · plafond \(Int(storage.ceiling.rounded())) %")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                if assumed {
+                    Label("Réserve ou plafond non transmis par l'appareil : valeurs supposées, réglables dans « Réglages avancés ».",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// « La batterie tient jusqu'à 20:10. Le réseau fournira 10,5 kWh (2,10 €). »
+    static func verdict(storage: Outcome.Storage, balance: EnergyForecast.Balance, price: Double,
+                        horizonHours: Int, start: Date) -> String {
+        let summary = storage.summary
+        let battery: String = if summary.startsAtReserve {
+            String(localized: "La batterie est à sa réserve : la maison vit du soleil et du réseau.")
+        } else if let date = summary.reserveReachedAt {
+            String(localized: "La batterie tient jusqu'à \(clock(date, from: start)).")
+        } else if storage.truncated {
+            String(localized: "La batterie tient au moins jusqu'à \(clock(summary.simulatedUntil, from: start)).")
+        } else {
+            String(localized: "La batterie tient les \(horizonHours) heures.")
+        }
+        let grid: String = balance.gridWh >= 50
+            ? String(localized: "Le réseau fournira \(Format.kilowattHours(balance.gridWh)) (\(Format.currency(balance.gridWh / 1000 * price))).")
+            : String(localized: "Aucun recours au réseau.")
+        return "\(battery) \(grid)"
+    }
+
+    private func swatch<Fill: View>(_ label: LocalizedStringKey, systemImage: String, tint: Color,
+                                    @ViewBuilder fill: () -> Fill) -> some View {
+        HStack(spacing: 5) {
+            fill().frame(width: 18, height: 12)
+            Image(systemName: systemImage).font(.caption2).foregroundStyle(tint)
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    /// Le détail, replié : flux au quart d'heure, bilan, repères de stockage.
+    private func detailsCard(_ pair: Outcome.Pair, inputs: Inputs) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            DisclosureGroup(isExpanded: $showsDetails) {
+                VStack(alignment: .leading, spacing: 16) {
+                    flowsCard(pair, inputs: inputs)
+                    storageCard(pair, inputs: inputs)
+                }
+                .padding(.top, 8)
+            } label: {
+                Text("Détail des flux et de la batterie").font(.callout)
             }
         }
     }
@@ -437,9 +614,6 @@ struct ProjectionsView: View {
         let net = balance.solarWh - balance.homeWh
         return MetricCard(title: "Flux d'énergie", systemImage: "arrow.left.arrow.right") {
             VStack(alignment: .leading, spacing: 10) {
-                if settings.sky == .forecast, inputs.solar[.forecast]?.isEmpty != false {
-                    weatherNotice(inputs)
-                }
                 HStack(alignment: .firstTextBaseline) {
                     figure("Production prévue", Format.kilowattHours(balance.solarWh))
                     Spacer()
@@ -485,47 +659,23 @@ struct ProjectionsView: View {
 
     private func storageCard(_ pair: Outcome.Pair, inputs: Inputs) -> some View {
         let storage = pair.scenario.storage
-        let reference = settings.isModified ? pair.reference.storage : nil
-        var series: [ProjectionChart.Series] = []
-        if let reference {
-            series.append(.init(name: String(localized: "Actuel"), color: .secondary,
-                                points: reference.levels, filled: false))
-        }
-        series.append(.init(name: String(localized: "Niveau projeté"), color: EnergyPalette.battery,
-                            points: storage.levels, filled: true))
-        let assumed = (settings.floor == nil && inputs.current?.knownFloor == nil)
-            || (settings.ceiling == nil && inputs.current?.knownCeiling == nil)
-        return MetricCard(title: "Stockage", systemImage: "battery.75percent") {
-            VStack(alignment: .leading, spacing: 14) {
-                if assumed {
-                    Label("L'appareil n'a pas transmis sa réserve ou son plafond : valeurs supposées (réserve 10 %, plafond 100 %), à ajuster dans le scénario.",
-                          systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        let balance = pair.scenario.balance
+        let reference = settings.isModified ? pair.reference : nil
+        return MetricCard(title: "Batterie et soleil", systemImage: "battery.75percent") {
+            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 14) {
+                GridRow {
+                    fullTile(storage, inputs: inputs)
+                    reserveTile(storage)
                 }
-                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 14) {
-                    GridRow {
-                        autonomyTile(storage, reference: reference, inputs: inputs)
-                        fullTile(storage, inputs: inputs)
-                    }
-                    GridRow {
-                        reserveTile(storage)
-                        gridTile(storage, start: inputs.start)
-                    }
-                }
-                ProjectionChart(
-                    series: series, domain: inputs.start...inputs.end, unit: "%", fixedDomain: 0...100,
-                    rules: [.init(value: storage.floor, label: String(localized: "Réserve")),
-                            .init(value: storage.ceiling, label: String(localized: "Plafond"))],
-                    title: String(localized: "Niveau de batterie projeté"), hover: hover,
-                    axisHours: inputs.horizonHours > 24 ? 6 : 3)
-                    .equatable()
-                if reference != nil {
-                    HStack(spacing: 14) {
-                        legend("Scénario", color: EnergyPalette.battery)
-                        legend("Situation actuelle", color: .secondary)
-                    }
+                GridRow {
+                    gaugeTile("Solaire utilisé", value: balance.selfConsumption, tint: EnergyPalette.solar,
+                              detail: "de la production, sur place ou stockée",
+                              delta: Self.pointsDelta(balance.selfConsumption, reference?.balance.selfConsumption))
+                    summaryTile("Soleil en trop", value: Format.kilowattHours(balance.surplusWh),
+                                detail: String(localized: "injecté ou perdu"),
+                                delta: reference.flatMap {
+                                    Self.energyDelta(balance.surplusWh - $0.balance.surplusWh, lowerIsBetter: true)
+                                })
                 }
             }
         }
@@ -633,20 +783,6 @@ struct ProjectionsView: View {
         }
     }
 
-    private func gridTile(_ storage: Outcome.Storage, start: Date) -> some View {
-        let summary = storage.summary
-        return tile("Réseau prévu", systemImage: "bolt.horizontal") {
-            Text(verbatim: Format.kilowattHours(summary.gridWh))
-        } detail: {
-            if let first = summary.gridSpans.first {
-                let more = summary.gridSpans.count > 1
-                Text("de \(Self.clock(first.start, from: start)) à \(Self.clock(first.end, from: start))\(more ? " …" : "")")
-            } else {
-                Text("Aucun soutirage prévu.")
-            }
-        }
-    }
-
     private var methodNote: some View {
         Group {
             if let inputs, inputs.calibrated, let calibration = inputs.calibration {
@@ -726,7 +862,15 @@ struct ProjectionsView: View {
 /// actuelle de l'appareil.
 struct ScenarioSettings: Equatable {
     enum Sky: String, CaseIterable, Hashable {
-        case forecast, clear, overcast
+        case clear, forecast, overcast
+
+        var systemImage: String {
+            switch self {
+            case .forecast: "cloud.sun"
+            case .clear: "sun.max"
+            case .overcast: "cloud"
+            }
+        }
 
         var label: LocalizedStringKey {
             switch self {
@@ -739,6 +883,20 @@ struct ScenarioSettings: Equatable {
 
     enum Appliance: String, CaseIterable, Hashable {
         case none, washer, oven, dishwasher, car, custom
+
+        /// Les appareils proposés en icônes.
+        static let icons: [Appliance] = [.washer, .dishwasher, .oven, .car]
+
+        var systemImage: String {
+            switch self {
+            case .none: "xmark"
+            case .washer: "washer"
+            case .oven: "oven"
+            case .dishwasher: "dishwasher"
+            case .car: "car.side"
+            case .custom: "powerplug"
+            }
+        }
 
         var label: LocalizedStringKey {
             switch self {
