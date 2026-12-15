@@ -60,6 +60,10 @@ struct ProjectionsView: View {
             if !monitor.tariff.hasOffPeak { settings.gridCharging = false }
             recompute()
         }
+        // Plafond de charge perdu : même chose, l'option n'a plus d'objet.
+        .onChange(of: inputs?.current?.inputLimit) { _, limit in
+            if limit == nil { settings.gridCharging = false }
+        }
     }
 
     // MARK: - Entrées
@@ -306,18 +310,25 @@ struct ProjectionsView: View {
     @ViewBuilder
     private func gridChargingControls(_ inputs: ProjectionInputs) -> some View {
         if monitor.tariff.hasOffPeak {
-            gridChargingOptions(inputLimit: inputs.current?.inputLimit)
+            let battery = inputs.current.map { settings.battery(current: $0) }
+            gridChargingOptions(inputLimit: inputs.current?.inputLimit,
+                                floor: battery?.floor ?? 0, ceiling: battery?.ceiling ?? 100)
         }
     }
 
+    /// Le niveau visé est affiché tel que la simulation l'applique : entre la
+    /// réserve et le plafond effectifs.
     @ViewBuilder
-    private func gridChargingOptions(inputLimit: Double?) -> some View {
+    private func gridChargingOptions(inputLimit: Double?, floor: Double, ceiling: Double) -> some View {
+        let upper = max(ceiling, 20)
+        let target = min(max(settings.gridChargeTarget, floor), upper)
         Toggle("Charger depuis le réseau en heures creuses", isOn: $settings.gridCharging)
             .font(.caption)
             .disabled(inputLimit == nil)
         if let inputLimit {
-            slider("Niveau visé", value: $settings.gridChargeTarget, in: 10...100, step: 5,
-                   text: "\(Int(settings.gridChargeTarget.rounded())) %", isDefault: !settings.gridCharging)
+            slider("Niveau visé", value: Binding(get: { target }, set: { settings.gridChargeTarget = $0 }),
+                   in: 10...upper, step: 5,
+                   text: "\(Int(target.rounded())) %", isDefault: !settings.gridCharging)
                 .disabled(!settings.gridCharging)
             Text("Pendant les heures creuses, la batterie charge depuis le réseau à \(Format.watts(inputLimit)) (limite de charge de l'appareil) jusqu'au niveau visé. Simulation seulement : rien n'est envoyé à l'appareil.")
                 .font(.caption2).foregroundStyle(.tertiary)
@@ -405,7 +416,7 @@ struct ProjectionsView: View {
                 HStack(alignment: .top, spacing: 20) {
                     autonomyTile(storage, reference: reference?.storage, inputs: inputs)
                     summaryTile("Réseau", value: Format.kilowattHours(balance.gridImportWh),
-                                detail: Format.currency(scenario.gridCost),
+                                detail: Self.gridDetail(balance, cost: scenario.gridCost),
                                 delta: reference.flatMap {
                                     Self.energyDelta(balance.gridImportWh - $0.balance.gridImportWh, lowerIsBetter: true)
                                 })
@@ -471,6 +482,12 @@ struct ProjectionsView: View {
             ? String(localized: "Le réseau fournira \(Format.kilowattHours(balance.gridImportWh)) (\(Format.currency(cost))).")
             : String(localized: "Aucun recours au réseau.")
         return "\(battery) \(grid)"
+    }
+
+    /// « 2,10 € », et la part prise pour charger la batterie quand il y en a.
+    static func gridDetail(_ balance: EnergyForecast.Balance, cost: Double) -> String {
+        guard balance.gridToBatteryWh >= 50 else { return Format.currency(cost) }
+        return String(localized: "\(Format.currency(cost)) · dont \(Format.kilowattHours(balance.gridToBatteryWh)) pour charger la batterie")
     }
 
     private func swatch<Fill: View>(_ label: LocalizedStringKey, systemImage: String, tint: Color,
@@ -587,6 +604,12 @@ struct ProjectionsView: View {
                 Text("Bilan sur \(inputs.horizonHours) h").font(.caption.weight(.semibold))
                 BalanceBars(balance: balance)
                     .equatable()
+                if balance.gridToBatteryWh >= 50 {
+                    // Les barres ne montrent que ce qui alimente la maison.
+                    Text("En plus : \(Format.kilowattHours(balance.gridToBatteryWh)) du réseau vers la batterie (heures creuses).")
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -905,8 +928,13 @@ struct ScenarioSettings: Equatable {
         return neutral
     }
 
-    /// Le scénario diffère de la situation actuelle (l'horizon n'est pas une hypothèse).
-    var isModified: Bool { self != neutral }
+    /// Le scénario diffère de la situation actuelle (l'horizon n'est pas une
+    /// hypothèse, le niveau visé non plus tant que la charge réseau est coupée).
+    var isModified: Bool {
+        var compared = self
+        if !compared.gridCharging { compared.gridChargeTarget = neutral.gridChargeTarget }
+        return compared != neutral
+    }
 
     mutating func reset() { self = neutral }
 

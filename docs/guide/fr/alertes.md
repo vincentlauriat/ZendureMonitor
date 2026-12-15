@@ -38,8 +38,8 @@ Ces deux paramètres alimentent l'**Économie du jour** (section Maintenant) et 
 Section **Heures creuses**, juste en dessous : désactivée par défaut, le prix du kWh reste unique et aucun chiffre ne change. En activant **Tarif heures pleines / heures creuses** :
 
 - le champ *Prix du kWh* devient **Prix heures pleines (€/kWh)** ;
-- **Prix heures creuses (€/kWh)** — vaut au départ le prix du kWh : saisissez celui de votre contrat ;
-- **Plage 1** (22:00 → 06:00 par défaut) et, avec **Ajouter une deuxième plage**, une **Plage 2**. Une plage peut passer minuit ; l'heure de début est comprise, l'heure de fin non. Les plages se lisent à l'heure murale, y compris les jours de changement d'heure.
+- **Prix heures creuses (€/kWh)** — vaut, à la première activation, le prix du kWh du moment : saisissez celui de votre contrat ;
+- **Plage 1** (22:00 → 06:00 par défaut) et, avec **Ajouter une deuxième plage**, une **Plage 2** (proposée en soirée, 20:00 → 22:00, ou à une heure qui ne chevauche pas la première : remplacez-la par les horaires de votre contrat). Les heures se choisissent au quart d'heure. Une plage peut passer minuit ; l'heure de début est comprise, l'heure de fin non. Les plages se lisent à l'heure murale, y compris les jours de changement d'heure.
 
 Les [Projections](projections.md) comptent alors l'énergie prise au réseau au prix de son heure, et proposent la charge de la batterie depuis le réseau en heures creuses. L'Économie du jour, le cumul sur 14 jours et le widget restent calculés au **prix des heures pleines** : ce sont des totaux sans horaire, et le solaire remplace surtout de l'électricité de journée.
 

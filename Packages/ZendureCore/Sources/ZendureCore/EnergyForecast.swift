@@ -98,7 +98,8 @@ public enum EnergyForecast {
 
     /// Charge depuis le réseau pendant les heures creuses (scénario seulement).
     /// Pendant une plage creuse, la batterie charge depuis le réseau à
-    /// `watts` (plafond de charge AC de l'appareil) jusqu'au niveau visé,
+    /// `watts` (plafond de charge de l'appareil, charge solaire du pas
+    /// comprise) jusqu'au niveau visé,
     /// borné par la réserve et le plafond ; elle ne se décharge pas sous ce
     /// niveau, la maison passe alors au réseau. La plage se lit au début du pas.
     public struct GridCharging: Equatable {
@@ -244,11 +245,13 @@ public enum EnergyForecast {
                 hold = min(max(gridCharging.targetLevel, battery.floor), battery.ceiling)
             }
             var fromGrid = 0.0
+            var solarCharge = 0.0
             if sun >= output {
                 // Surplus : charge jusqu'au plafond, le reste n'est pas stocké.
                 let room = max(battery.ceiling - level, 0) * calibration.whPerPointCharging / stepHours
                 let charge = min(sun - output, room, battery.chargeLimit ?? .infinity)
                 batteryWatts = -charge
+                solarCharge = charge
                 level += charge * stepHours / calibration.whPerPointCharging
                 delivered = output
                 fromSun = output
@@ -264,7 +267,9 @@ public enum EnergyForecast {
             }
             if let hold, let gridCharging, level < hold {
                 let room = (hold - level) * calibration.whPerPointCharging / stepHours
-                fromGrid = min(gridCharging.watts, room)
+                // Le plafond de charge vaut pour la charge totale : le soleil
+                // qui charge déjà en prend sa part.
+                fromGrid = min(max(gridCharging.watts - solarCharge, 0), room)
                 batteryWatts -= fromGrid
                 level += fromGrid * stepHours / calibration.whPerPointCharging
             }

@@ -76,6 +76,12 @@
     "Le réseau fournira %@ (%@)." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The grid will supply %1$@ (%2$@)." } } }
     },
+    "%@ · dont %@ pour charger la batterie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · %2$@ of it to charge the battery" } } }
+    },
+    "En plus : %@ du réseau vers la batterie (heures creuses)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In addition: %@ from the grid to the battery (off-peak hours)." } } }
+    },
     "Les %lld prochaines heures" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Next %lld hours" } } }
     },

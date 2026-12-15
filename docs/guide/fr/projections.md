@@ -17,7 +17,7 @@ Les repères **Pleine** (la batterie atteint son plafond de charge) et **Réserv
 Au-dessus, une **phrase de verdict**, par exemple : « La batterie tient jusqu'à 21:45. Le réseau fournira 13,66 kWh (2,73 €). » Puis trois tuiles :
 
 - **Autonomie** — jusqu'à quand la batterie couvre la maison ;
-- **Réseau** — l'énergie à prendre au réseau (charge de la batterie en heures creuses comprise), en kWh et en euros : au prix du kWh des Réglages, ou, avec des [heures creuses](alertes.md#heures-creuses), au prix de l'heure de chaque quart d'heure ;
+- **Réseau** — l'énergie à prendre au réseau (charge de la batterie en heures creuses comprise), en kWh et en euros : au prix du kWh des Réglages, ou, avec des [heures creuses](alertes.md#heures-creuses), au prix de l'heure de chaque quart d'heure. Quand la batterie charge depuis le réseau, la tuile précise la part « pour charger la batterie », et une ligne sous les barres de bilan la rappelle ;
 - **Autosuffisance** — la part de la consommation couverte sans le réseau.
 
 Dès que vous changez une hypothèse, le titre devient « Votre scénario », une courbe grise en pointillés (« Sans changement ») montre la situation actuelle, et le réseau et l'autosuffisance indiquent leur écart par rapport à elle — l'autonomie aussi, quand l'une des deux projections atteint la réserve.
@@ -34,7 +34,7 @@ Dès que vous changez une hypothèse, le titre devient « Votre scénario », un
 
 Repliés par défaut : l'**horizon** (24 ou 48 h), le **pourcentage de production** solaire, le **talon** (ce que la maison consomme en continu : veilles, réfrigérateur, VMC), la puissance et la durée de l'appareil, le **niveau de départ** de la batterie, la **réserve**, le **plafond** de charge et la **limite de sortie**.
 
-**Charger depuis le réseau en heures creuses** — avec un niveau visé (80 % par défaut). Pendant les plages creuses, la simulation charge la batterie depuis le réseau à la **limite de charge** de l'appareil (`inputLimit`) jusqu'au niveau visé (borné par la réserve et le plafond), et ne la décharge pas en dessous : la maison prend alors le réseau. Cette énergie compte comme prise au réseau, au prix des heures creuses, et n'entre pas dans l'autosuffisance. L'option n'apparaît que si des heures creuses sont configurées (Réglages → Général) ; si l'appareil ne transmet pas sa limite de charge, elle est grisée et une phrase dit pourquoi. Simulation seulement : rien n'est envoyé à la batterie.
+**Charger depuis le réseau en heures creuses** — avec un niveau visé (80 % par défaut). Pendant les plages creuses, la simulation charge la batterie depuis le réseau jusqu'au niveau visé (borné par la réserve et le plafond, et affiché ainsi), dans la **limite de charge** de l'appareil (`inputLimit`), que la charge solaire du même quart d'heure entame, et ne la décharge pas en dessous : la maison prend alors le réseau. Cette énergie compte comme prise au réseau, au prix des heures creuses, et n'entre pas dans l'autosuffisance. L'option n'apparaît que si des heures creuses sont configurées (Réglages → Général) ; si l'appareil ne transmet pas sa limite de charge, elle est grisée et une phrase dit pourquoi. Simulation seulement : rien n'est envoyé à la batterie.
 
 ## Détail des flux et de la batterie
 

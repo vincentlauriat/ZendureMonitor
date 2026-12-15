@@ -97,6 +97,26 @@ final class GridChargingTests: XCTestCase {
         XCTAssertEqual(cost, 0.8 * 0.15, accuracy: 1e-9)
     }
 
+    /// Pas ensoleillé en heures creuses : la charge solaire et la charge
+    /// réseau se partagent le plafond de charge, elles ne s'additionnent pas.
+    func testSolarChargeCountsAgainstChargeLimit() {
+        let noon = Tariff(peakPrice: 0.25, offPeakPrice: 0.15, offPeakRanges: [.init(start: (12, 0), end: (14, 0))])
+        func step(sun: Double) -> EnergyForecast.Step {
+            let solar = (0..<2).map { SolarForecast.Point(date: paris(12).addingTimeInterval(Double($0) * 900), watts: sun) }
+            return EnergyForecast.simulate(
+                battery: .init(level: 20, floor: 10, ceiling: 100, outputLimit: nil),
+                calibration: .init(capacityWh: 10_000), solar: solar, load: { _ in 200 },
+                gridCharging: .init(tariff: noon, targetLevel: 80, watts: 800), calendar: paris)[0]
+        }
+        let partial = step(sun: 500)       // 300 W de surplus solaire
+        XCTAssertEqual(partial.solarToBatteryWatts, 300, accuracy: 0.001)
+        XCTAssertEqual(partial.gridToBatteryWatts, 500, accuracy: 0.001)
+        XCTAssertEqual(-partial.batteryWatts, 800, accuracy: 0.001)
+        let sunny = step(sun: 1500)        // 1300 W de surplus : le plafond est déjà dépassé
+        XCTAssertEqual(sunny.gridToBatteryWatts, 0, accuracy: 0.001)
+        XCTAssertEqual(sunny.solarToBatteryWatts, 1300, accuracy: 0.001)
+    }
+
     func testWithoutOptionBaselineUnchanged() {
         let with = simulate(level: 50, target: 80, from: 12, count: 8, load: 400)
         let without = simulate(level: 50, target: 80, from: 12, count: 8, load: 400, charging: false)

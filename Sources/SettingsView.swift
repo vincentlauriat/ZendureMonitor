@@ -102,7 +102,7 @@ private struct OffPeakSection: View {
                 }
                 if monitor.offPeakRanges.count < 2 {
                     Button("Ajouter une deuxième plage") {
-                        monitor.offPeakRanges.append(Tariff.TimeRange(start: (12, 0), end: (14, 0)))
+                        monitor.offPeakRanges.append(Self.secondRange(after: monitor.offPeakRanges[0]))
                     }
                 }
                 Text("Le prix du kWh ci-dessus devient celui des heures pleines. Les projections comptent l'énergie prise au réseau au prix de son heure ; les économies du jour restent au prix des heures pleines.")
@@ -117,10 +117,8 @@ private struct OffPeakSection: View {
         HStack {
             Text("Plage \(index + 1)")
             Spacer()
-            DatePicker("De", selection: time(index, \.startMinute), displayedComponents: .hourAndMinute)
-                .fixedSize()
-            DatePicker("à", selection: time(index, \.endMinute), displayedComponents: .hourAndMinute)
-                .fixedSize()
+            quarterPicker("De", index, \.startMinute)
+            quarterPicker("à", index, \.endMinute)
             if index > 0 {
                 Button {
                     monitor.offPeakRanges.remove(at: index)
@@ -134,21 +132,41 @@ private struct OffPeakSection: View {
         }
     }
 
-    /// Une heure de plage (minutes depuis minuit) vue comme une date d'aujourd'hui.
-    private func time(_ index: Int, _ keyPath: WritableKeyPath<Tariff.TimeRange, Int>) -> Binding<Date> {
-        let calendar = Calendar.current
-        return Binding(
+    /// Heures au quart d'heure : la granularité des projections et des
+    /// contrats heures creuses.
+    static let quarters = Array(stride(from: 0, to: 1440, by: 15))
+
+    private func quarterPicker(_ label: LocalizedStringKey, _ index: Int,
+                               _ keyPath: WritableKeyPath<Tariff.TimeRange, Int>) -> some View {
+        Picker(label, selection: Binding(
             get: {
-                guard monitor.offPeakRanges.indices.contains(index) else { return .now }
-                let minutes = monitor.offPeakRanges[index][keyPath: keyPath]
-                return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0,
-                                     of: .now) ?? .now
+                guard monitor.offPeakRanges.indices.contains(index) else { return 0 }
+                let minute = monitor.offPeakRanges[index][keyPath: keyPath]
+                return Int((Double(minute) / 15).rounded()) * 15 % 1440
             },
-            set: { date in
+            set: { minute in
                 guard monitor.offPeakRanges.indices.contains(index) else { return }
-                let parts = calendar.dateComponents([.hour, .minute], from: date)
-                monitor.offPeakRanges[index][keyPath: keyPath] = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-            })
+                monitor.offPeakRanges[index][keyPath: keyPath] = minute
+            })) {
+            ForEach(Self.quarters, id: \.self) { minute in
+                Text(verbatim: String(format: "%02d:%02d", minute / 60, minute % 60)).tag(minute)
+            }
+        }
+        .fixedSize()
+    }
+
+    /// Deuxième plage proposée : en soirée (20:00–22:00, soleil couché ou
+    /// bas), sinon tôt le matin, sinon en pleine nuit — la première qui ne
+    /// chevauche pas la plage déjà saisie. Une plage de midi chevaucherait la
+    /// production solaire : la charge réseau y serait peu utile. C'est un
+    /// point de départ, à remplacer par les horaires du contrat.
+    static func secondRange(after first: Tariff.TimeRange) -> Tariff.TimeRange {
+        let candidates = [Tariff.TimeRange(start: (20, 0), end: (22, 0)),
+                          Tariff.TimeRange(start: (6, 0), end: (8, 0)),
+                          Tariff.TimeRange(start: (2, 0), end: (4, 0))]
+        return candidates.first { candidate in
+            !quarters.contains { candidate.contains(minuteOfDay: $0) && first.contains(minuteOfDay: $0) }
+        } ?? candidates[0]
     }
 }
 
