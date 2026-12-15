@@ -33,6 +33,16 @@ In **Settings → General**, **Savings** section:
 
 These two parameters feed **Today's savings** (on the Now section) and the 14-day cumulated estimate "**≈ X € · Y kg CO₂ avoided**" (on the Now section).
 
+### Off-peak hours
+
+The **Off-peak hours** section, just below, is off by default: the kWh price stays single and no number changes. Turn on **Peak / off-peak tariff** and:
+
+- the *kWh price* field becomes **Peak-hour price (€/kWh)**;
+- **Off-peak price (€/kWh)** — initially equal to the kWh price: enter your contract's price;
+- **Range 1** (22:00 → 06:00 by default) and, with **Add a second time range**, a **Range 2**. A range may cross midnight; its start time is included, its end time is not. Ranges are read on the wall clock, daylight-saving days included.
+
+[Projections](projections.md) then cost grid energy at the price of its hour, and offer charging the battery from the grid during off-peak hours. Today's savings, the 14-day estimate and the widget stay at the **peak-hour price**: they are totals without timestamps, and solar mostly replaces daytime electricity.
+
 ---
 
 [← Battery control](control.md) | [Index](../README.md) | [Remote access →](remote-access.md)

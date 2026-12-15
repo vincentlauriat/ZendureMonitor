@@ -95,7 +95,7 @@ final class ProjectionService: ObservableObject {
         // d'un tour (et regroupé) pour lire les nouvelles valeurs.
         monitor.$state
             .map { state in
-                "\(state?.electricLevel ?? -1)|\(state?.socMin ?? -1)|\(state?.socMax ?? -1)|\(state?.outputLimit ?? -1)"
+                "\(state?.electricLevel ?? -1)|\(state?.socMin ?? -1)|\(state?.socMax ?? -1)|\(state?.outputLimit ?? -1)|\(state?.inputLimit ?? -1)"
             }
             .removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.requestRefresh() }
@@ -239,7 +239,8 @@ final class ProjectionService: ObservableObject {
         if let level = state?.electricLevel {
             current = CurrentBattery(
                 level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
-                outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil })
+                outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil },
+                inputLimit: state?.inputLimit.flatMap { $0 > 0 ? $0 : nil })
         }
         return ProjectionInputs(
             start: start, horizonHours: hours, hasSite: hasSite, hasPanelArrays: !source.arrays.isEmpty,

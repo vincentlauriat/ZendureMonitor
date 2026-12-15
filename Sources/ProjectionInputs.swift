@@ -34,6 +34,9 @@ struct CurrentBattery: Equatable {
     let knownCeiling: Double?
     /// Nil quand l'appareil ne la donne pas ou qu'elle vaut 0 (mode piloté).
     let outputLimit: Double?
+    /// Plafond de charge AC (charge depuis le réseau), nil quand l'appareil
+    /// ne le donne pas ou qu'il vaut 0.
+    var inputLimit: Double? = nil
 
     var floor: Double { knownFloor ?? Self.assumedFloor }
     var ceiling: Double { knownCeiling ?? Self.assumedCeiling }

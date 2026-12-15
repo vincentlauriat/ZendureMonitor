@@ -66,15 +66,89 @@ private struct GeneralSettingsPane: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section("Économies") {
-                TextField("Prix du kWh (€)", value: $monitor.kwhPrice, format: .number.precision(.fractionLength(0...4)))
+                if monitor.offPeakEnabled {
+                    TextField("Prix heures pleines (€/kWh)", value: $monitor.kwhPrice,
+                              format: .number.precision(.fractionLength(0...4)))
+                } else {
+                    TextField("Prix du kWh (€)", value: $monitor.kwhPrice, format: .number.precision(.fractionLength(0...4)))
+                }
                 TextField("Facteur CO₂ (g/kWh)", value: $monitor.co2Factor, format: .number)
                 Text("Servent aux estimations « € économisés » et « CO₂ évité » du tableau de bord.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            OffPeakSection()
             PermissionsSection()
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Heures creuses
+
+/// Heures pleines / heures creuses : un prix pour les heures creuses et une
+/// ou deux plages horaires. Désactivé, le prix du kWh reste unique.
+private struct OffPeakSection: View {
+    @EnvironmentObject var monitor: Monitor
+
+    var body: some View {
+        Section("Heures creuses") {
+            Toggle("Tarif heures pleines / heures creuses", isOn: $monitor.offPeakEnabled)
+            if monitor.offPeakEnabled {
+                TextField("Prix heures creuses (€/kWh)", value: $monitor.offPeakPrice,
+                          format: .number.precision(.fractionLength(0...4)))
+                ForEach(monitor.offPeakRanges.indices, id: \.self) { index in
+                    rangeRow(index)
+                }
+                if monitor.offPeakRanges.count < 2 {
+                    Button("Ajouter une deuxième plage") {
+                        monitor.offPeakRanges.append(Tariff.TimeRange(start: (12, 0), end: (14, 0)))
+                    }
+                }
+                Text("Le prix du kWh ci-dessus devient celui des heures pleines. Les projections comptent l'énergie prise au réseau au prix de son heure ; les économies du jour restent au prix des heures pleines.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func rangeRow(_ index: Int) -> some View {
+        HStack {
+            Text("Plage \(index + 1)")
+            Spacer()
+            DatePicker("De", selection: time(index, \.startMinute), displayedComponents: .hourAndMinute)
+                .fixedSize()
+            DatePicker("à", selection: time(index, \.endMinute), displayedComponents: .hourAndMinute)
+                .fixedSize()
+            if index > 0 {
+                Button {
+                    monitor.offPeakRanges.remove(at: index)
+                } label: {
+                    Image(systemName: "minus.circle")
+                }
+                .buttonStyle(.borderless)
+                .help(Text("Supprimer la plage"))
+                .accessibilityLabel(Text("Supprimer la plage"))
+            }
+        }
+    }
+
+    /// Une heure de plage (minutes depuis minuit) vue comme une date d'aujourd'hui.
+    private func time(_ index: Int, _ keyPath: WritableKeyPath<Tariff.TimeRange, Int>) -> Binding<Date> {
+        let calendar = Calendar.current
+        return Binding(
+            get: {
+                guard monitor.offPeakRanges.indices.contains(index) else { return .now }
+                let minutes = monitor.offPeakRanges[index][keyPath: keyPath]
+                return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0,
+                                     of: .now) ?? .now
+            },
+            set: { date in
+                guard monitor.offPeakRanges.indices.contains(index) else { return }
+                let parts = calendar.dateComponents([.hour, .minute], from: date)
+                monitor.offPeakRanges[index][keyPath: keyPath] = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            })
     }
 }
 

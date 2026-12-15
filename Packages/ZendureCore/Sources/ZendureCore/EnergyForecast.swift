@@ -69,15 +69,21 @@ public enum EnergyForecast {
         /// Surplus solaire qui ne trouve pas de place (batterie pleine ou
         /// plafond atteint) : injecté ou perdu.
         public var surplusWatts: Double = 0
+        /// Charge de la batterie depuis le réseau (heures creuses), comprise
+        /// dans `batteryWatts` mais pas dans `gridWatts` (soutirage de la maison).
+        public var gridToBatteryWatts: Double = 0
 
         /// Solaire stocké dans la batterie.
-        public var solarToBatteryWatts: Double { max(-batteryWatts, 0) }
+        public var solarToBatteryWatts: Double { max(max(-batteryWatts, 0) - gridToBatteryWatts, 0) }
+        /// Tout ce qui est pris au réseau : la maison et la charge de la batterie.
+        public var gridImportWatts: Double { gridWatts + gridToBatteryWatts }
         /// Batterie qui alimente la maison.
         public var batteryToHomeWatts: Double { max(batteryWatts, 0) }
 
         public init(date: Date, batteryWatts: Double, level: Double, gridWatts: Double,
                     homeWatts: Double = 0, solarWatts: Double = 0,
-                    solarToHomeWatts: Double = 0, surplusWatts: Double = 0) {
+                    solarToHomeWatts: Double = 0, surplusWatts: Double = 0,
+                    gridToBatteryWatts: Double = 0) {
             self.date = date
             self.batteryWatts = batteryWatts
             self.level = level
@@ -86,6 +92,24 @@ public enum EnergyForecast {
             self.solarWatts = solarWatts
             self.solarToHomeWatts = solarToHomeWatts
             self.surplusWatts = surplusWatts
+            self.gridToBatteryWatts = gridToBatteryWatts
+        }
+    }
+
+    /// Charge depuis le réseau pendant les heures creuses (scénario seulement).
+    /// Pendant une plage creuse, la batterie charge depuis le réseau à
+    /// `watts` (plafond de charge AC de l'appareil) jusqu'au niveau visé,
+    /// borné par la réserve et le plafond ; elle ne se décharge pas sous ce
+    /// niveau, la maison passe alors au réseau. La plage se lit au début du pas.
+    public struct GridCharging: Equatable {
+        public var tariff: Tariff
+        public var targetLevel: Double
+        public var watts: Double
+
+        public init(tariff: Tariff, targetLevel: Double, watts: Double) {
+            self.tariff = tariff
+            self.targetLevel = targetLevel
+            self.watts = watts
         }
     }
 
@@ -188,10 +212,13 @@ public enum EnergyForecast {
 
     /// Bilan pas à pas aux dates de `solar` (prévision au quart d'heure),
     /// avec la charge de la maison prévue par `load` (W). La simulation
-    /// s'arrête au premier pas sans charge connue.
+    /// s'arrête au premier pas sans charge connue. `gridCharging` ajoute la
+    /// charge depuis le réseau en heures creuses (nil = jamais).
     public static func simulate(battery: Battery, calibration: Calibration,
                                 solar: [SolarForecast.Point],
-                                load: (Date) -> Double?) -> [Step] {
+                                load: (Date) -> Double?,
+                                gridCharging: GridCharging? = nil,
+                                calendar: Calendar = .current) -> [Step] {
         guard solar.count > 1,
               calibration.whPerPointCharging > 0, calibration.whPerPointDischarging > 0 else { return [] }
         let stepHours = solar[1].date.timeIntervalSince(solar[0].date) / 3600
@@ -209,6 +236,14 @@ public enum EnergyForecast {
             var delivered: Double
             var fromSun: Double
             var surplus = 0.0
+            // Niveau visé pendant une plage creuse : la batterie y charge
+            // depuis le réseau et ne descend pas en dessous.
+            var hold: Double?
+            if let gridCharging, gridCharging.watts > 0,
+               gridCharging.tariff.isOffPeak(at: point.date, calendar: calendar) {
+                hold = min(max(gridCharging.targetLevel, battery.floor), battery.ceiling)
+            }
+            var fromGrid = 0.0
             if sun >= output {
                 // Surplus : charge jusqu'au plafond, le reste n'est pas stocké.
                 let room = max(battery.ceiling - level, 0) * calibration.whPerPointCharging / stepHours
@@ -219,17 +254,25 @@ public enum EnergyForecast {
                 fromSun = output
                 surplus = sun - output - charge
             } else {
-                let available = max(level - battery.floor, 0) * calibration.whPerPointDischarging / stepHours
+                let available = max(level - max(battery.floor, hold ?? battery.floor), 0)
+                    * calibration.whPerPointDischarging / stepHours
                 let discharge = min(output - sun, available)
                 batteryWatts = discharge
                 level -= discharge * stepHours / calibration.whPerPointDischarging
                 delivered = sun + discharge
                 fromSun = sun
             }
+            if let hold, let gridCharging, level < hold {
+                let room = (hold - level) * calibration.whPerPointCharging / stepHours
+                fromGrid = min(gridCharging.watts, room)
+                batteryWatts -= fromGrid
+                level += fromGrid * stepHours / calibration.whPerPointCharging
+            }
             steps.append(Step(date: point.date, batteryWatts: batteryWatts,
                               level: level, gridWatts: max(home - delivered, 0),
                               homeWatts: home, solarWatts: sun,
-                              solarToHomeWatts: fromSun, surplusWatts: max(surplus, 0)))
+                              solarToHomeWatts: fromSun, surplusWatts: max(surplus, 0),
+                              gridToBatteryWatts: fromGrid))
         }
         return steps
     }
@@ -381,13 +424,16 @@ extension EnergyForecast {
         /// Talon visé (W), nil = celui mesuré.
         public var baseloadWatts: Double?
         public var extraLoads: [ExtraLoad]
+        /// Charge depuis le réseau en heures creuses, nil = aucune.
+        public var gridCharging: GridCharging?
 
         public init(solarFactor: Double = 1, targetDailyWh: Double? = nil, baseloadWatts: Double? = nil,
-                    extraLoads: [ExtraLoad] = []) {
+                    extraLoads: [ExtraLoad] = [], gridCharging: GridCharging? = nil) {
             self.solarFactor = solarFactor
             self.targetDailyWh = targetDailyWh
             self.baseloadWatts = baseloadWatts
             self.extraLoads = extraLoads
+            self.gridCharging = gridCharging
         }
 
         public func solar(_ curve: [SolarForecast.Point]) -> [SolarForecast.Point] {
@@ -431,12 +477,19 @@ extension EnergyForecast {
         public var solarToHomeWh: Double
         public var solarToBatteryWh: Double
         public var batteryToHomeWh: Double
+        /// Soutirage réseau de la maison.
         public var gridWh: Double
         public var surplusWh: Double
+        /// Charge de la batterie depuis le réseau (heures creuses).
+        public var gridToBatteryWh: Double = 0
 
-        /// Part de la consommation couverte sans le réseau.
+        /// Tout ce qui est pris au réseau : maison et charge de la batterie.
+        public var gridImportWh: Double { gridWh + gridToBatteryWh }
+
+        /// Part de la consommation couverte sans le réseau. L'énergie chargée
+        /// depuis le réseau compte comme réseau, même restituée plus tard.
         public var selfSufficiency: Double? {
-            homeWh > 0 ? min(max(1 - gridWh / homeWh, 0), 1) : nil
+            homeWh > 0 ? min(max(1 - gridImportWh / homeWh, 0), 1) : nil
         }
 
         /// Part de la production solaire utilisée sur place (maison ou batterie).
@@ -451,6 +504,6 @@ extension EnergyForecast {
         return Balance(solarWh: sum(\.solarWatts), homeWh: sum(\.homeWatts),
                        solarToHomeWh: sum(\.solarToHomeWatts), solarToBatteryWh: sum(\.solarToBatteryWatts),
                        batteryToHomeWh: sum(\.batteryToHomeWatts), gridWh: sum(\.gridWatts),
-                       surplusWh: sum(\.surplusWatts))
+                       surplusWh: sum(\.surplusWatts), gridToBatteryWh: sum(\.gridToBatteryWatts))
     }
 }

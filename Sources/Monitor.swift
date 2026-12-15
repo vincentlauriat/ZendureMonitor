@@ -192,6 +192,28 @@ final class Monitor: ObservableObject {
     @Published var kwhPrice: Double {
         didSet { defaults.set(kwhPrice, forKey: "kwhPrice") }
     }
+    /// Heures creuses : désactivées par défaut, `kwhPrice` reste alors le
+    /// prix unique. Activées, `kwhPrice` devient le prix des heures pleines.
+    @Published var offPeakEnabled: Bool {
+        didSet { defaults.set(offPeakEnabled, forKey: "offPeakEnabled") }
+    }
+    @Published var offPeakPrice: Double {
+        didSet { defaults.set(offPeakPrice, forKey: "offPeakKwhPrice") }
+    }
+    /// Une ou deux plages, en minutes depuis minuit.
+    @Published var offPeakRanges: [Tariff.TimeRange] {
+        didSet {
+            defaults.set(offPeakRanges.flatMap { [$0.startMinute, $0.endMinute] }, forKey: "offPeakRanges")
+        }
+    }
+    /// Tarif en vigueur, dérivé à chaque lecture des réglages ci-dessus.
+    var tariff: Tariff {
+        offPeakEnabled
+            ? Tariff(peakPrice: kwhPrice, offPeakPrice: offPeakPrice, offPeakRanges: offPeakRanges)
+            : .single(kwhPrice)
+    }
+    /// Plage creuse proposée par défaut (la plus courante en France).
+    static let defaultOffPeakRange = Tariff.TimeRange(start: (22, 0), end: (6, 0))
     @Published var co2Factor: Double {
         didSet { defaults.set(co2Factor, forKey: "co2Factor") }
     }
@@ -337,7 +359,15 @@ final class Monitor: ObservableObject {
         // Thème : l'app suit l'apparence du système (décision O5). L'ancienne
         // clé `appearanceMode` n'est plus lue ; elle reste, inoffensive.
 
-        kwhPrice = defaults.object(forKey: "kwhPrice") as? Double ?? 0.20
+        let price = defaults.object(forKey: "kwhPrice") as? Double ?? 0.20
+        kwhPrice = price
+        offPeakEnabled = defaults.bool(forKey: "offPeakEnabled")
+        offPeakPrice = defaults.object(forKey: "offPeakKwhPrice") as? Double ?? price
+        let storedRanges = (defaults.array(forKey: "offPeakRanges") as? [Int]) ?? []
+        let pairs = stride(from: 0, to: storedRanges.count - 1, by: 2).map {
+            Tariff.TimeRange(startMinute: storedRanges[$0], endMinute: storedRanges[$0 + 1])
+        }
+        offPeakRanges = pairs.isEmpty ? [Self.defaultOffPeakRange] : Array(pairs.prefix(2))
         co2Factor = defaults.object(forKey: "co2Factor") as? Double ?? 55
         notifyFullBattery = defaults.bool(forKey: "notifyFullBattery")
         notifyGridDraw = defaults.bool(forKey: "notifyGridDraw")

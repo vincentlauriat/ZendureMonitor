@@ -199,6 +199,12 @@
     "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie. La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau sous la réserve n'est pas modélisée." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit. Typical consumption is the average of the last 7 days. Charging from the grid below the reserve is not modelled." } } }
     },
+    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (%lld Wh par point de niveau en décharge, %lld en charge). La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau n'est modélisée que par l'option heures creuses des réglages avancés." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit, calibrated on your measurements (%lld Wh per charge-level point when discharging, %lld when charging). Typical consumption is the average of the last 7 days. Charging from the grid is only modelled by the off-peak option in the advanced settings." } } }
+    },
+    "Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie. La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau n'est modélisée que par l'option heures creuses des réglages avancés." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quarter-hour estimate: the battery stores the solar surplus and covers the shortfall within the output limit. Typical consumption is the average of the last 7 days. Charging from the grid is only modelled by the off-peak option in the advanced settings." } } }
+    },
     "Flux d'énergie prévus" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected energy flows" } } }
     },
@@ -583,6 +589,18 @@
     "Limite de sortie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Output limit" } } }
     },
+    "Charger depuis le réseau en heures creuses" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Charge from the grid during off-peak hours" } } }
+    },
+    "Niveau visé" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Target level" } } }
+    },
+    "Pendant les heures creuses, la batterie charge depuis le réseau à %@ (limite de charge de l'appareil) jusqu'au niveau visé. Simulation seulement : rien n'est envoyé à l'appareil." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "During off-peak hours, the battery charges from the grid at %@ (the device's charge limit) up to the target level. Simulation only: nothing is sent to the device." } } }
+    },
+    "La limite de charge de l'appareil n'est pas connue : la charge depuis le réseau ne peut pas être simulée." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The device's charge limit is not known: charging from the grid cannot be simulated." } } }
+    },
     "Appliquer la limite de sortie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Apply output limit" } } }
     },
@@ -750,6 +768,36 @@
     },
     "Servent aux estimations « € économisés » et « CO₂ évité » du tableau de bord." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Used for the dashboard's \"€ saved\" and \"CO₂ avoided\" estimates." } } }
+    },
+    "Prix heures pleines (€/kWh)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Peak-hour price (€/kWh)" } } }
+    },
+    "Heures creuses" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off-peak hours" } } }
+    },
+    "Tarif heures pleines / heures creuses" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Peak / off-peak tariff" } } }
+    },
+    "Prix heures creuses (€/kWh)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off-peak price (€/kWh)" } } }
+    },
+    "Ajouter une deuxième plage" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add a second time range" } } }
+    },
+    "Le prix du kWh ci-dessus devient celui des heures pleines. Les projections comptent l'énergie prise au réseau au prix de son heure ; les économies du jour restent au prix des heures pleines." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The kWh price above becomes the peak-hour price. Projections cost grid energy at the price of its hour; today's savings stay at the peak-hour price." } } }
+    },
+    "Plage %lld" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Range %lld" } } }
+    },
+    "De" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "From" } } }
+    },
+    "à" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "to" } } }
+    },
+    "Supprimer la plage" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove this range" } } }
     },
     "Notifications optionnelles" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional notifications" } } }
