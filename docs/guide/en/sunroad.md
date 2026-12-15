@@ -53,4 +53,4 @@ Every layer toggles on demand (checkboxes): buildings, roads, sun arc, panels, c
 
 ---
 
-[← The History window](history.md) | [Index](../README.md) | [Widgets →](widgets.md)
+[← Projections](projections.md) | [Index](../README.md) | [Widgets →](widgets.md)

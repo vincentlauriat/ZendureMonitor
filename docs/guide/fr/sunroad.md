@@ -53,4 +53,4 @@ Chaque couche s'active à la carte (checkboxes) : bâtiments, routes, arc du sol
 
 ---
 
-[← La fenêtre Historique](historique.md) | [Index](../README.md) | [Les widgets →](widgets.md)
+[← Les Projections](projections.md) | [Index](../README.md) | [Les widgets →](widgets.md)
