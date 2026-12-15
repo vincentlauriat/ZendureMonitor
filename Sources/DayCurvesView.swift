@@ -34,13 +34,8 @@ struct DayCurvesView: View {
     @State private var loaded: LoadedDay?
     /// Jours mesurés pour la navigation, gardés d'un jour à l'autre.
     @State private var curveDays: [String] = []
-    /// Prévision du jour, calculée hors de `body` (minute, météo, mesures).
-    @State private var forecast: TodayForecast?
-    /// Jours mesurés récents : consommation type et calibration de la batterie.
-    @State private var recentDays: [DayCurves] = []
-    @StateObject private var weather = WeatherService()
-    @AppStorage("sunLatitude") private var latitude: Double = 0
-    @AppStorage("sunLongitude") private var longitude: Double = 0
+    /// Prévision du jour : calculée hors de `body` par le service de projection.
+    @EnvironmentObject private var projections: ProjectionService
     private struct LoadedDay {
         let day: String
         let curves: DayCurves?
@@ -134,31 +129,13 @@ struct DayCurvesView: View {
         }
         .task(id: "\(day)|\(monitor.energyRevision)") {
             await reload()
-            refreshForecast()
         }
-        .task(id: "\(latitude),\(longitude)") {
-            weather.refresh(latitude: latitude, longitude: longitude)
-        }
-        .task(id: today) {
-            recentDays = await monitor.loadRecentCurves(before: today, count: 7)
-            refreshForecast()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
-                guard !Task.isCancelled else { return }
-                refreshForecast()
-            }
-        }
-        .onChange(of: weather.weather) { refreshForecast() }
     }
+
+    private var forecast: TodayForecast? { projections.snapshot?.today }
 
     /// Prévision du jour visible seulement sur aujourd'hui.
     private var todayForecast: TodayForecast? { isToday ? forecast : nil }
-
-    private func refreshForecast() {
-        forecast = TodayForecast.make(monitor: monitor, recentDays: recentDays,
-                                      weather: weather.weather, weatherError: weather.lastError,
-                                      latitude: latitude, longitude: longitude)
-    }
 
     /// Charge les courbes du jour affiché, de la veille et la liste des jours
     /// mesurés — appelé à chaque changement de jour ou de données d'énergie.
@@ -834,17 +811,20 @@ struct TodayForecast {
 
     var hasSimulation: Bool { !level.isEmpty }
 
-    @MainActor
-    static func make(monitor: Monitor, recentDays: [DayCurves], weather: WeatherService.Weather?,
-                     weatherError: String?, latitude: Double, longitude: Double,
-                     now: Date = .now, calendar: Calendar = .current) -> TodayForecast {
+    /// Calcul pur, appelé par `ProjectionService` : profil et calibration
+    /// sont ceux déjà calculés pour Projections (même source, mêmes chiffres).
+    static func make(_ source: ProjectionService.Source, loadProfile profile: [Double?],
+                     calibration: EnergyForecast.Calibration?) -> TodayForecast {
+        let now = source.now, calendar = source.calendar
+        let latitude = source.latitude, longitude = source.longitude
+        let weatherError = source.weatherError
         let midnight = calendar.startOfDay(for: now)
         let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight)
             ?? midnight.addingTimeInterval(24 * 3600)
         let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 900).rounded(.down) * 900)
-        let arrays = PanelArrayStore.load()
+        let arrays = source.arrays
         let hasSite = latitude != 0 || longitude != 0
-        let cloud = weather?.hourlyCloud ?? []
+        let cloud = source.weather?.hourlyCloud ?? []
         func curve(from: Date, to: Date) -> [SolarForecast.Point] {
             guard hasSite, to > from else { return [] }
             return SolarForecast.curve(calendar: calendar, arrays: arrays, latitude: latitude, longitude: longitude,
@@ -867,10 +847,7 @@ struct TodayForecast {
 
         var steps: [EnergyForecast.Step] = []
         var startLevel: Double?
-        if let state = monitor.state, let level = state.electricLevel, !upcoming.isEmpty {
-            let profile = EnergyForecast.loadProfile(recentDays)
-            let calibration = EnergyForecast.calibrate(recentDays + [monitor.todayCurves])
-                ?? state.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
+        if let state = source.state, let level = state.electricLevel, !upcoming.isEmpty {
             if let calibration, profile.contains(where: { $0 != nil }) {
                 let current = ProjectionsView.CurrentBattery(
                     level: level, knownFloor: state.socMin, knownCeiling: state.socMax,

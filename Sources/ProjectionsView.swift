@@ -13,23 +13,18 @@ import ZendureCore
 ///   Simulation seulement : rien n'est envoyé à l'appareil.
 /// - Le détail des flux et de la batterie, replié.
 ///
-/// Les entrées lourdes (courbes solaires, profil, calibration) sont calculées
-/// une fois par minute ; un réglage du scénario ne relance que la simulation.
+/// Les entrées lourdes (courbes solaires, profil, calibration) viennent du
+/// `ProjectionService`, recalculées une fois par minute ; un réglage du
+/// scénario ne relance que la simulation.
 struct ProjectionsView: View {
     @EnvironmentObject private var monitor: Monitor
-    @StateObject private var weather = WeatherService()
-    @AppStorage("sunLatitude") private var latitude: Double = 0
-    @AppStorage("sunLongitude") private var longitude: Double = 0
-    @State private var recentDays: [DayCurves] = []
+    @EnvironmentObject private var projections: ProjectionService
     @State private var inputs: Inputs?
     @State private var settings = ScenarioSettings()
     @State private var result: Outcome.Pair?
     @State private var hover = HoverState()
     @State private var showsAdvanced = false
     @State private var showsDetails = false
-
-    /// Jours de mesure pris pour le profil de consommation et la calibration.
-    private static let recentDayCount = 7
 
     var body: some View {
         ScrollView {
@@ -53,31 +48,17 @@ struct ProjectionsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(nsColor: .windowBackgroundColor))
-        .task(id: "\(latitude),\(longitude)") {
-            weather.refresh(latitude: latitude, longitude: longitude)
+        .task {
+            // Chiffres à l'instant de l'ouverture, puis ceux du service.
+            projections.refresh()
+            applyInputs()
         }
-        .task(id: monitor.todayCurves.day) {
-            recentDays = await monitor.loadRecentCurves(before: monitor.todayCurves.day, count: Self.recentDayCount)
-            refreshInputs()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
-                guard !Task.isCancelled else { return }
-                refreshInputs()
-            }
-        }
-        .onChange(of: weather.weather) { refreshInputs() }
-        .onChange(of: settings.horizonHours) { refreshInputs() }
+        .onChange(of: projections.snapshot?.generation) { applyInputs() }
+        .onChange(of: settings.horizonHours) { applyInputs() }
         .onChange(of: settings) { recompute() }
-        // Niveau, réserve ou plafond arrivés ou changés : pas besoin d'attendre la minute.
-        .onChange(of: batteryKey) { refreshInputs() }
     }
 
     // MARK: - Entrées
-
-    private var batteryKey: String {
-        let state = monitor.state
-        return "\(state?.electricLevel ?? -1)|\(state?.socMin ?? -1)|\(state?.socMax ?? -1)|\(state?.outputLimit ?? -1)"
-    }
 
     /// Ce qui ne dépend pas du scénario, hors horizon.
     struct Inputs {
@@ -117,43 +98,10 @@ struct ProjectionsView: View {
         var ceiling: Double { knownCeiling ?? Self.assumedCeiling }
     }
 
-    private func refreshInputs() {
-        let start = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 900).rounded(.down) * 900)
+    /// Reprend les entrées de l'horizon choisi, calculées par le service.
+    private func applyInputs() {
         let hours = settings.horizonHours
-        let arrays = PanelArrayStore.load()
-        let hasSite = latitude != 0 || longitude != 0
-        var solar: [ScenarioSettings.Sky: [SolarForecast.Point]] = [:]
-        if hasSite, !arrays.isEmpty {
-            // Ciels de référence : une nébulosité constante sur tout l'horizon.
-            let firstHour = Date(timeIntervalSince1970: (start.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
-            func constant(_ percent: Double) -> [SolarForecast.CloudCover] {
-                (0...hours).map { .init(hourStart: firstHour.addingTimeInterval(Double($0) * 3600), percent: percent) }
-            }
-            for sky in ScenarioSettings.Sky.allCases {
-                let cover: [SolarForecast.CloudCover] = switch sky {
-                case .forecast: weather.weather?.hourlyCloud ?? []
-                case .clear: constant(0)
-                case .overcast: constant(100)
-                }
-                solar[sky] = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
-                                                 from: start, hours: Double(hours), cloudCover: cover)
-            }
-        }
-        let loadProfile = EnergyForecast.loadProfile(recentDays)
-        let learnt = EnergyForecast.calibrate(recentDays + [monitor.todayCurves])
-        let state = monitor.state
-        var current: CurrentBattery?
-        if let level = state?.electricLevel {
-            current = CurrentBattery(level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
-                                     outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil })
-        }
-        inputs = Inputs(
-            start: start, horizonHours: hours, hasSite: hasSite, hasPanelArrays: !arrays.isEmpty,
-            weatherError: weather.lastError, solar: solar, loadProfile: loadProfile,
-            loadShape: EnergyForecast.loadShape(loadProfile),
-            hasConsumption: loadProfile.contains { $0 != nil },
-            calibration: learnt ?? state?.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:)),
-            calibrated: learnt != nil, current: current)
+        inputs = projections.snapshot?.inputs[hours]
         if settings.applianceStartHours > Double(hours - 1) {
             settings.applianceStartHours = Double(hours - 1)
         }
