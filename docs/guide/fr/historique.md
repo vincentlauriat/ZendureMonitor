@@ -14,7 +14,7 @@ Ouvrez-la avec l'**horloge violette** dans l'en-tête du panneau.
 
 ### Jour
 
-Les flèches ‹ › passent au jour mesuré précédent ou suivant ; un clic sur la date (icône calendrier) ouvre un **calendrier** pour aller directement à un jour. Une carte par courbe, en moyenne par tranche de 5 min — uniquement ce qui a été mesuré (les prévisions sont dans **Projections**, ci-dessous) :
+Les flèches ‹ › passent au jour mesuré précédent ou suivant ; un clic sur la date (icône calendrier) ouvre un **calendrier** pour aller directement à un jour. Une carte par courbe, en moyenne par tranche de 5 min — mesurée jusqu'à maintenant. **Aujourd'hui**, chaque carte se prolonge par une **prévision en tirets** après un repère « Maintenant » : le solaire sur toute la journée (avec « Encore attendu aujourd'hui » et « Prévu demain »), les autres jusqu'à minuit à partir de la consommation type et des réglages actuels de la batterie. Les jours passés n'affichent que du mesuré :
 
 - **Production solaire** — la production mesurée du jour et son total ;
 - **Batterie** — charge au-dessus de zéro, décharge en dessous, avec les totaux *Chargé* et *Déchargé* du jour ;
@@ -34,20 +34,9 @@ Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent t
 
 Les totaux combinent ceux de l'app et ceux du collecteur : pour chaque jour, la plus grande valeur de chaque source.
 
-## Projections — les 24 prochaines heures
+## Projections
 
-*Nouveau.* La section **Projections** (⌘3) regarde devant, de maintenant à la même heure demain, en deux temps.
-
-**Production et consommation.** Le solaire prévu (productible ciel clair de vos champs de panneaux, atténué par la nébulosité horaire d'Open-Meteo) face à la **consommation type** — la moyenne, quart d'heure par quart d'heure, des 7 derniers jours mesurés. Les totaux donnent la production prévue, la consommation type et le **surplus** ou le **déficit** des 24 h.
-
-**Stockage.** Ce que ce bilan fait de la batterie, dit en heures :
-
-- **Autonomie** — jusqu'à quand la batterie couvre la maison avant d'atteindre sa réserve, puis le réseau prend le relais ;
-- **Batterie pleine** — vers quelle heure elle atteint son plafond de charge, ou « pas prévue » si le soleil ne suffit pas ;
-- **Réserve** — l'énergie stockée au-dessus de la réserve, en kWh, et combien d'heures elle dure à la consommation type sans soleil ;
-- **Réseau prévu** — les kWh à prendre au réseau et à quelles heures.
-
-Sous les repères, le niveau projeté entre la réserve et le plafond. Le calcul se fait au quart d'heure : le surplus solaire charge la batterie jusqu'au plafond, le déficit est couvert par la batterie dans la limite de sortie jusqu'à la réserve, le reste vient du réseau. Le rapport entre énergie et niveau de charge est **appris sur vos mesures** (affiché en bas de l'écran) plutôt que déduit de la capacité nominale, qui ignore les pertes. C'est une estimation : sur des journées réelles, le niveau prévu s'écarte en général de 2 à 10 points du niveau mesuré. Quand la prévision météo ou la consommation type manque au-delà d'une heure, les repères le disent (« au moins jusqu'à… ») au lieu d'annoncer 24 h. La charge depuis le réseau sous la réserve n'est pas modélisée.
+Les projections des 24 prochaines heures (autonomie, batterie pleine, réseau, scénarios « Et si… ») ont leur propre page : [Les Projections](projections.md).
 
 ## Connexion au compte Zendure
 
@@ -80,4 +69,4 @@ Cette API n'est **pas contractuelle** : les noms des champs et les unités (supp
 
 ---
 
-[← Le tableau de bord](tableau-de-bord.md) | [Index](../README.md) | [La fenêtre SunRoad →](sunroad.md)
+[← Le tableau de bord](tableau-de-bord.md) | [Index](../README.md) | [Les Projections →](projections.md)

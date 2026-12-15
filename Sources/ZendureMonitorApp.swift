@@ -7,6 +7,9 @@ struct ZendureMonitorApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var monitor = Monitor()
     @StateObject private var history = HistoryService()
+    /// Projection de la situation actuelle : vit autant que l'app, fenêtres
+    /// fermées comprises (voir ProjectionService).
+    @StateObject private var projections: ProjectionService
     /// Menu-bar extra shown (Settings → Menu Bar); the Dock and the main
     /// window keep the app reachable when it is hidden.
     @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
@@ -16,6 +19,9 @@ struct ZendureMonitorApp: App {
         // built here so it can be registered before any intent runs.
         let monitor = Monitor()
         _monitor = StateObject(wrappedValue: monitor)
+        let projections = ProjectionService(monitor: monitor)
+        projections.start()
+        _projections = StateObject(wrappedValue: projections)
         AppDependencyManager.shared.add(dependency: monitor)
         // Sparkle's own SwiftUI recipe: create the updater in the App's init,
         // which always runs at launch (unlike an adaptor's
@@ -33,6 +39,7 @@ struct ZendureMonitorApp: App {
             MainWindowView()
                 .environmentObject(monitor)
                 .environmentObject(history)
+                .environmentObject(projections)
         }
         .defaultSize(width: 1040, height: 720)
         // Its Window-menu item (added by SwiftUI) takes ⌘0.

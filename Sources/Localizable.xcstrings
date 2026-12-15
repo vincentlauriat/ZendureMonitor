@@ -19,6 +19,12 @@
     "Certains appareils ne remontent ni la réserve ni le plafond de charge en mode Cloud." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Some devices do not report the reserve or the charge ceiling in Cloud mode." } } }
     },
+    "Appareil ajouté" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Appliance" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Appareil" } }
+      }
+    },
     "Qui alimente la maison :" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "What powers the home:" } } }
     },
