@@ -10,10 +10,13 @@
     "Le cloud Zendure refuse les écritures : les limites de la batterie se consultent, mais ne se modifient pas. Repassez en mode local pour les régler." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Zendure cloud refuses writes: battery limits can be viewed but not changed. Switch to local mode to adjust them." } } }
     },
-    "Le Smart CT n'est lu que sur le réseau local : hors du réseau, le soutirage n'est pas mesuré." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Smart CT can only be read on the local network: away from it, grid draw is not measured." } } }
+    "Le Smart CT se lit uniquement sur le réseau local : hors de chez vous, les échanges avec le réseau (soutirage, injection) ne sont pas mesurés." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Smart CT can only be read on the local network: away from home, grid exchanges (draw, feed-in) are not measured." } } }
     },
-    "Certains appareils ne remontent pas la réserve ni le plafond de charge en mode Cloud." : {
+    "Le cloud Zendure refuse les écritures : les limites de la batterie se consultent, mais ne se modifient pas. Le retour en local se fera automatiquement sur le réseau domestique." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Zendure cloud refuses writes: battery limits can be viewed but not changed. The app will switch back to local mode automatically on your home network." } } }
+    },
+    "Certains appareils ne remontent ni la réserve ni le plafond de charge en mode Cloud." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Some devices do not report the reserve or the charge ceiling in Cloud mode." } } }
     },
     "Qui alimente la maison :" : {

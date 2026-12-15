@@ -29,7 +29,7 @@ struct NowContent: View {
     var body: some View {
         let status = ConnectionStatus(monitor: monitor)
         VStack(alignment: .leading, spacing: 16) {
-            if status.isCloud { CloudReadOnlyBadge() }
+            if status.isCloud { CloudReadOnlyBadge(autoSwitched: monitor.autoSwitchedToCloud) }
             banners(status)
             if let state = monitor.state {
                 Group {
@@ -183,6 +183,7 @@ private struct NowTiles: View {
                 .help(Text("Réserve, charge maximale, injection, mode AC et limites de puissance"))
             }
         }
+        .accessibilityAction(named: Text("Ajuster les limites…")) { showingLimits = true }
     }
 
     private var batteryCaption: String {

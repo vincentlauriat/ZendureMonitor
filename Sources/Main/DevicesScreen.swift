@@ -39,7 +39,7 @@ struct DevicesScreen: View {
             Text("Appareils")
                 .font(.largeTitle.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            if monitor.connectionMode == .cloud { CloudReadOnlyBadge() }
+            if monitor.connectionMode == .cloud { CloudReadOnlyBadge(autoSwitched: monitor.autoSwitchedToCloud) }
             Spacer()
             Button {
                 showingLimits = true
