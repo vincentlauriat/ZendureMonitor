@@ -13,23 +13,18 @@ import ZendureCore
 ///   Simulation seulement : rien n'est envoyé à l'appareil.
 /// - Le détail des flux et de la batterie, replié.
 ///
-/// Les entrées lourdes (courbes solaires, profil, calibration) sont calculées
-/// une fois par minute ; un réglage du scénario ne relance que la simulation.
+/// Les entrées lourdes (courbes solaires, profil, calibration) viennent du
+/// `ProjectionService`, recalculées une fois par minute ; un réglage du
+/// scénario ne relance que la simulation.
 struct ProjectionsView: View {
     @EnvironmentObject private var monitor: Monitor
-    @StateObject private var weather = WeatherService()
-    @AppStorage("sunLatitude") private var latitude: Double = 0
-    @AppStorage("sunLongitude") private var longitude: Double = 0
-    @State private var recentDays: [DayCurves] = []
-    @State private var inputs: Inputs?
+    @EnvironmentObject private var projections: ProjectionService
+    @State private var inputs: ProjectionInputs?
     @State private var settings = ScenarioSettings()
     @State private var result: Outcome.Pair?
     @State private var hover = HoverState()
     @State private var showsAdvanced = false
     @State private var showsDetails = false
-
-    /// Jours de mesure pris pour le profil de consommation et la calibration.
-    private static let recentDayCount = 7
 
     var body: some View {
         ScrollView {
@@ -53,107 +48,23 @@ struct ProjectionsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(nsColor: .windowBackgroundColor))
-        .task(id: "\(latitude),\(longitude)") {
-            weather.refresh(latitude: latitude, longitude: longitude)
-        }
-        .task(id: monitor.todayCurves.day) {
-            recentDays = await monitor.loadRecentCurves(before: monitor.todayCurves.day, count: Self.recentDayCount)
-            refreshInputs()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
-                guard !Task.isCancelled else { return }
-                refreshInputs()
-            }
-        }
-        .onChange(of: weather.weather) { refreshInputs() }
-        .onChange(of: settings.horizonHours) { refreshInputs() }
+        // Chiffres à l'instant de l'ouverture : le service recalcule, et son
+        // numéro de calcul déclenche l'unique application des entrées.
+        .task { projections.refresh() }
+        .onChange(of: projections.snapshot?.generation, initial: true) { applyInputs() }
+        .onChange(of: settings.horizonHours) { applyInputs() }
         .onChange(of: settings) { recompute() }
-        // Niveau, réserve ou plafond arrivés ou changés : pas besoin d'attendre la minute.
-        .onChange(of: batteryKey) { refreshInputs() }
     }
 
     // MARK: - Entrées
 
-    private var batteryKey: String {
-        let state = monitor.state
-        return "\(state?.electricLevel ?? -1)|\(state?.socMin ?? -1)|\(state?.socMax ?? -1)|\(state?.outputLimit ?? -1)"
-    }
-
-    /// Ce qui ne dépend pas du scénario, hors horizon.
-    struct Inputs {
-        let start: Date
-        let horizonHours: Int
-        let hasSite: Bool
-        let hasPanelArrays: Bool
-        let weatherError: String?
-        /// Courbes solaires par ciel, au quart d'heure depuis `start`.
-        let solar: [ScenarioSettings.Sky: [SolarForecast.Point]]
-        let loadProfile: [Double?]
-        /// Talon et consommation journalière mesurés, tirés du profil.
-        let loadShape: EnergyForecast.LoadShape?
-        let hasConsumption: Bool
-        let calibration: EnergyForecast.Calibration?
-        let calibrated: Bool
-        /// Valeurs actuelles de la batterie, nil si l'appareil ne les a pas encore données.
-        let current: CurrentBattery?
-
-        var end: Date { start.addingTimeInterval(TimeInterval(horizonHours) * 3600) }
-    }
-
-    /// Valeurs actuelles de la batterie. Seul le niveau est indispensable :
-    /// une réserve ou un plafond que l'appareil ne donne pas (`minSoc`,
-    /// `socSet` absents) prend une valeur supposée, signalée et réglable.
-    struct CurrentBattery: Equatable {
-        static let assumedFloor = 10.0
-        static let assumedCeiling = 100.0
-
-        let level: Double
-        let knownFloor: Double?
-        let knownCeiling: Double?
-        /// Nil quand l'appareil ne la donne pas ou qu'elle vaut 0 (mode piloté).
-        let outputLimit: Double?
-
-        var floor: Double { knownFloor ?? Self.assumedFloor }
-        var ceiling: Double { knownCeiling ?? Self.assumedCeiling }
-    }
-
-    private func refreshInputs() {
-        let start = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 900).rounded(.down) * 900)
+    /// Reprend les entrées de l'horizon choisi, calculées par le service.
+    private func applyInputs() {
         let hours = settings.horizonHours
-        let arrays = PanelArrayStore.load()
-        let hasSite = latitude != 0 || longitude != 0
-        var solar: [ScenarioSettings.Sky: [SolarForecast.Point]] = [:]
-        if hasSite, !arrays.isEmpty {
-            // Ciels de référence : une nébulosité constante sur tout l'horizon.
-            let firstHour = Date(timeIntervalSince1970: (start.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
-            func constant(_ percent: Double) -> [SolarForecast.CloudCover] {
-                (0...hours).map { .init(hourStart: firstHour.addingTimeInterval(Double($0) * 3600), percent: percent) }
-            }
-            for sky in ScenarioSettings.Sky.allCases {
-                let cover: [SolarForecast.CloudCover] = switch sky {
-                case .forecast: weather.weather?.hourlyCloud ?? []
-                case .clear: constant(0)
-                case .overcast: constant(100)
-                }
-                solar[sky] = SolarForecast.curve(arrays: arrays, latitude: latitude, longitude: longitude,
-                                                 from: start, hours: Double(hours), cloudCover: cover)
-            }
-        }
-        let loadProfile = EnergyForecast.loadProfile(recentDays)
-        let learnt = EnergyForecast.calibrate(recentDays + [monitor.todayCurves])
-        let state = monitor.state
-        var current: CurrentBattery?
-        if let level = state?.electricLevel {
-            current = CurrentBattery(level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
-                                     outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil })
-        }
-        inputs = Inputs(
-            start: start, horizonHours: hours, hasSite: hasSite, hasPanelArrays: !arrays.isEmpty,
-            weatherError: weather.lastError, solar: solar, loadProfile: loadProfile,
-            loadShape: EnergyForecast.loadShape(loadProfile),
-            hasConsumption: loadProfile.contains { $0 != nil },
-            calibration: learnt ?? state?.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:)),
-            calibrated: learnt != nil, current: current)
+        let new = projections.snapshot?.inputs[hours]
+        // Mêmes entrées (le cas le plus courant, à chaque minute) : rien à refaire.
+        guard new != inputs else { return }
+        inputs = new
         if settings.applianceStartHours > Double(hours - 1) {
             settings.applianceStartHours = Double(hours - 1)
         }
@@ -168,7 +79,7 @@ struct ProjectionsView: View {
     // MARK: - Scénario
 
     /// Trois réglages visuels — ciel, maison, appareil — et le reste replié.
-    private func scenarioCard(_ inputs: Inputs) -> some View {
+    private func scenarioCard(_ inputs: ProjectionInputs) -> some View {
         MetricCard(title: "Et si…", systemImage: "slider.horizontal.3") {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top, spacing: 32) {
@@ -234,7 +145,7 @@ struct ProjectionsView: View {
 
     /// Un seul curseur : la consommation de la journée, partie de la mesure.
     @ViewBuilder
-    private func houseControl(_ inputs: Inputs) -> some View {
+    private func houseControl(_ inputs: ProjectionInputs) -> some View {
         if let shape = inputs.loadShape {
             let measuredKWh = shape.dailyWh / 1000
             let target = settings.targetDailyKWh ?? measuredKWh
@@ -255,7 +166,7 @@ struct ProjectionsView: View {
         }
     }
 
-    private func applianceButton(_ appliance: ScenarioSettings.Appliance, inputs: Inputs) -> some View {
+    private func applianceButton(_ appliance: ScenarioSettings.Appliance, inputs: ProjectionInputs) -> some View {
         let selected = settings.appliance == appliance
         return Button {
             if selected {
@@ -283,7 +194,7 @@ struct ProjectionsView: View {
     }
 
     /// Départ (heures après le début) qui centre l'appareil sur le pic solaire prévu.
-    static func sunniestStart(inputs: Inputs, hours: Double) -> Double {
+    static func sunniestStart(inputs: ProjectionInputs, hours: Double) -> Double {
         let solar = (inputs.solar[.forecast] ?? []).prefix(96)
         guard let peak = solar.max(by: { $0.watts < $1.watts }), peak.watts > 0 else { return 2 }
         let offset = peak.date.timeIntervalSince(inputs.start) / 3600 - hours / 2
@@ -291,7 +202,7 @@ struct ProjectionsView: View {
     }
 
     /// Tout ce qui affine le scénario sans être nécessaire pour l'essayer.
-    private func advancedControls(_ inputs: Inputs) -> some View {
+    private func advancedControls(_ inputs: ProjectionInputs) -> some View {
         Grid(alignment: .topLeading, horizontalSpacing: 28, verticalSpacing: 10) {
             GridRow {
                 VStack(alignment: .leading, spacing: 10) {
@@ -357,7 +268,7 @@ struct ProjectionsView: View {
         "\(value.formatted(.number.precision(.fractionLength(1)))) kWh"
     }
 
-    private func batteryControls(_ inputs: Inputs) -> some View {
+    private func batteryControls(_ inputs: ProjectionInputs) -> some View {
         let current = inputs.current
         let level = settings.level ?? current?.level ?? 50
         let floor = settings.floor ?? current?.floor ?? 10
@@ -421,7 +332,7 @@ struct ProjectionsView: View {
 
     /// La journée en un graphique et une phrase : jusqu'où tient la batterie,
     /// ce que coûtera le réseau.
-    private func heroCard(_ pair: Outcome.Pair, inputs: Inputs) -> some View {
+    private func heroCard(_ pair: Outcome.Pair, inputs: ProjectionInputs) -> some View {
         let scenario = pair.scenario
         let storage = scenario.storage
         let summary = storage.summary
@@ -535,7 +446,7 @@ struct ProjectionsView: View {
     }
 
     /// Le détail, replié : flux au quart d'heure, bilan, repères de stockage.
-    private func detailsCard(_ pair: Outcome.Pair, inputs: Inputs) -> some View {
+    private func detailsCard(_ pair: Outcome.Pair, inputs: ProjectionInputs) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             DisclosureGroup(isExpanded: $showsDetails) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -611,7 +522,7 @@ struct ProjectionsView: View {
 
     // MARK: - Flux
 
-    private func flowsCard(_ pair: Outcome.Pair, inputs: Inputs) -> some View {
+    private func flowsCard(_ pair: Outcome.Pair, inputs: ProjectionInputs) -> some View {
         let balance = pair.scenario.balance
         let net = balance.solarWh - balance.homeWh
         return MetricCard(title: "Flux d'énergie", systemImage: "arrow.left.arrow.right") {
@@ -643,7 +554,7 @@ struct ProjectionsView: View {
         }
     }
 
-    private func weatherNotice(_ inputs: Inputs) -> some View {
+    private func weatherNotice(_ inputs: ProjectionInputs) -> some View {
         HStack(spacing: 6) {
             if inputs.weatherError == nil { ProgressView().controlSize(.small) }
             Group {
@@ -659,7 +570,7 @@ struct ProjectionsView: View {
 
     // MARK: - Stockage
 
-    private func storageCard(_ pair: Outcome.Pair, inputs: Inputs) -> some View {
+    private func storageCard(_ pair: Outcome.Pair, inputs: ProjectionInputs) -> some View {
         let storage = pair.scenario.storage
         let balance = pair.scenario.balance
         let reference = settings.isModified ? pair.reference : nil
@@ -683,7 +594,7 @@ struct ProjectionsView: View {
         }
     }
 
-    private func gapCard(_ inputs: Inputs) -> some View {
+    private func gapCard(_ inputs: ProjectionInputs) -> some View {
         MetricCard(title: "Projection", systemImage: "chart.line.uptrend.xyaxis") {
             Group {
                 if !inputs.hasSite {
@@ -706,7 +617,7 @@ struct ProjectionsView: View {
     }
 
     private func autonomyTile(_ storage: Outcome.Storage, reference: Outcome.Storage?,
-                              inputs: Inputs) -> some View {
+                              inputs: ProjectionInputs) -> some View {
         let summary = storage.summary
         let until = summary.simulatedUntil
         let start = inputs.start
@@ -746,7 +657,7 @@ struct ProjectionsView: View {
         return Delta(text: "\(seconds > 0 ? "+" : "−")\(duration(abs(seconds)))", better: seconds > 0)
     }
 
-    private func fullTile(_ storage: Outcome.Storage, inputs: Inputs) -> some View {
+    private func fullTile(_ storage: Outcome.Storage, inputs: ProjectionInputs) -> some View {
         let summary = storage.summary
         let start = inputs.start
         return tile("Batterie pleine", systemImage: "battery.100percent") {
@@ -963,7 +874,7 @@ struct ScenarioSettings: Equatable {
             ])
     }
 
-    func battery(current: ProjectionsView.CurrentBattery) -> EnergyForecast.Battery {
+    func battery(current: CurrentBattery) -> EnergyForecast.Battery {
         let limit: Double? = if let outputLimit {
             outputLimit >= Self.unlimitedOutput ? nil : outputLimit
         } else {
@@ -999,7 +910,7 @@ struct Outcome {
     let balance: EnergyForecast.Balance
     let storage: Storage
 
-    static func pair(inputs: ProjectionsView.Inputs, settings: ScenarioSettings) -> Pair? {
+    static func pair(inputs: ProjectionInputs, settings: ScenarioSettings) -> Pair? {
         guard let current = inputs.current, let calibration = inputs.calibration, inputs.hasConsumption,
               let solar = inputs.solar[settings.sky], !solar.isEmpty
         else { return nil }
@@ -1022,7 +933,7 @@ struct Outcome {
 
     private static func make(solar: [SolarForecast.Point], load: @escaping (Date) -> Double?,
                              battery: EnergyForecast.Battery, calibration: EnergyForecast.Calibration,
-                             inputs: ProjectionsView.Inputs) -> Outcome {
+                             inputs: ProjectionInputs) -> Outcome {
         let steps = EnergyForecast.simulate(battery: battery, calibration: calibration, solar: solar, load: load)
         let summary = EnergyForecast.storage(steps: steps, battery: battery, calibration: calibration,
                                              start: inputs.start, load: load)
