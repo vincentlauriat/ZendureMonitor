@@ -39,7 +39,7 @@ Si le blocage persiste après avoir désactivé puis réactivé l'interrupteur, 
 
 ## Intervalle de rafraîchissement
 
-Toujours dans le volet **Connexion**, le curseur **Rafraîchissement** règle la fréquence d'interrogation de la batterie, de **2 à 60 secondes** (5 s par défaut). Chaque interrogation ne transfère qu'environ 2 Ko de JSON : la valeur par défaut convient à la plupart des usages.
+Toujours dans le volet **Connexion**, sous **Options avancées** (section repliée par défaut), le curseur **Rafraîchissement** règle la fréquence d'interrogation de la batterie, de **2 à 60 secondes** (5 s par défaut). Chaque interrogation ne transfère qu'environ 2 Ko de JSON : la valeur par défaut convient à la plupart des usages.
 
 Une fois la connexion établie, la barre de menu affiche la production en direct (par exemple `☀️ 842 W`) et le panneau se remplit. Les options d'affichage de la barre de menu sont décrites dans [Le panneau](panneau.md#options-de-la-barre-de-menu).
 
