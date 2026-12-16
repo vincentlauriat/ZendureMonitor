@@ -450,7 +450,7 @@ private struct InstallationSettingsPane: View {
             PanelArraysSection()
             Section("Compteur Smart CT (optionnel)") {
                 SmartCTControls()
-                Text("Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local uniquement (le cloud ne relaie pas ses mesures).")
+                Text("Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local (le cloud ne relaie pas ses mesures). Le compteur ne répond qu'à un client à la fois : si Home Assistant le lit déjà, choisissez « Via Home Assistant ».")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

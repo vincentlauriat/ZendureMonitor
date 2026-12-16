@@ -88,7 +88,7 @@ struct DevicesScreen: View {
         MetricCard(title: "Smart CT", systemImage: "gauge.with.dots.needle.33percent") {
             VStack(alignment: .leading, spacing: 8) {
                 LabeledContent("Hôte") {
-                    Text(monitor.ctConfigured ? monitor.ctHost : String(localized: "non configuré"))
+                    Text(monitor.ctConfigured ? monitor.ctSourceLabel : String(localized: "non configuré"))
                         .textSelection(.enabled)
                 }
                 LabeledContent("État") {
@@ -121,7 +121,10 @@ struct DevicesScreen: View {
             }
             .foregroundStyle(.green)
         } else if monitor.ctConfigured {
-            Label("Injoignable (réseau local uniquement)", systemImage: "wifi.slash")
+            Label(monitor.ctSource == .homeAssistant
+                  ? String(localized: "Injoignable via Home Assistant")
+                  : String(localized: "Injoignable (réseau local uniquement)"),
+                  systemImage: "wifi.slash")
                 .foregroundStyle(.orange)
         } else {
             Label("Aucun compteur", systemImage: "minus.circle")

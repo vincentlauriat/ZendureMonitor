@@ -41,6 +41,17 @@ If a **Zendure SmartMeter3CT** sits in your electrical panel, the app can show w
 
 The Smart CT is queried **locally only** — the Zendure cloud does not relay its readings. Away from home (without a VPN), the arc honestly falls back to "not measured" rather than freezing a stale number.
 
+### Reading the Smart CT through Home Assistant (option)
+
+The meter serves **one client at a time**: if Home Assistant already polls it, the app and HA fight over the connection and one of them stays "unreachable". In that case pick **Source → "Via Home Assistant"** in *Settings → Installation → "Smart CT meter"*:
+
+1. **Home Assistant URL** (e.g. `http://192.168.1.10:8123`);
+2. **Smart CT entity** — the HA sensor relaying `total_power` in W, positive when the house draws from the grid (default `sensor.smart_ct_reseau`);
+3. **Long-lived access token**, created in HA (*Profile → Security → Long-lived access tokens*) then "Save": it goes to the Mac's Keychain, never to the preferences;
+4. "Test".
+
+The app then never touches the meter; per-phase readings are not available in this mode.
+
 ---
 
 ← [Remote access](remote-access.md) · [FAQ and troubleshooting](faq.md) →
