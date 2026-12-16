@@ -157,8 +157,14 @@ final class Monitor: ObservableObject {
         case .homeAssistant:
             return !homeAssistantURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && !homeAssistantCTEntity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && hasHomeAssistantToken
         }
     }
+    /// Jeton HA gardé en mémoire : le trousseau n'est lu qu'une fois (à
+    /// l'ouverture), pas à chaque rafraîchissement.
+    private var homeAssistantToken: String?
+    /// Un jeton HA est-il enregistré ? (le jeton lui-même n'est jamais publié)
+    @Published private(set) var hasHomeAssistantToken = false
     /// Source de la mesure Smart CT : le compteur en direct, ou Home Assistant
     /// quand HA l'interroge déjà (le compteur ne sert qu'un client à la fois).
     @Published var ctSource: SmartCTSource {
@@ -352,6 +358,8 @@ final class Monitor: ObservableObject {
         ctSource = defaults.string(forKey: "ctSource").flatMap(SmartCTSource.init(rawValue:)) ?? .direct
         homeAssistantURL = defaults.string(forKey: "homeAssistantURL") ?? ""
         homeAssistantCTEntity = defaults.string(forKey: "homeAssistantCTEntity") ?? HomeAssistantCT.defaultEntity
+        homeAssistantToken = credentials.read(account: KeychainHelper.homeAssistantTokenAccount)
+        hasHomeAssistantToken = homeAssistantToken != nil
         fallbackHost = defaults.string(forKey: "fallbackHost") ?? ""
         historyServer = defaults.string(forKey: "historyServer") ?? ""
         let saved = defaults.double(forKey: "pollInterval")
@@ -887,8 +895,15 @@ final class Monitor: ObservableObject {
             ctReport = nil
             return
         }
-        switch await fetchSmartCT(source: ctSource, host: ctHost,
-                                  haURL: homeAssistantURL, haEntity: homeAssistantCTEntity) {
+        let source = ctSource, host = ctHost, url = homeAssistantURL, entity = homeAssistantCTEntity
+        let result = await fetchSmartCT(source: source, host: host, haURL: url, haEntity: entity,
+                                        haToken: homeAssistantToken)
+        // Réglages changés pendant la requête : la réponse décrit l'ancienne source.
+        guard source == ctSource, host == ctHost, url == homeAssistantURL, entity == homeAssistantCTEntity else {
+            ctReport = nil
+            return
+        }
+        switch result {
         case .success(let report): ctReport = report
         case .failure: ctReport = nil
         }
@@ -896,16 +911,19 @@ final class Monitor: ObservableObject {
 
     /// Sonde one-shot des réglages (« Tester ») pour le Smart CT en direct.
     func testSmartCT(host: String) async -> Result<CTReport, Error> {
-        await fetchSmartCT(source: .direct, host: host, haURL: "", haEntity: "")
+        await fetchSmartCT(source: .direct, host: host, haURL: "", haEntity: "", haToken: nil)
     }
 
     /// Sonde one-shot des réglages pour le Smart CT lu via Home Assistant.
-    func testSmartCTViaHomeAssistant(url: String, entity: String) async -> Result<CTReport, Error> {
-        await fetchSmartCT(source: .homeAssistant, host: "", haURL: url, haEntity: entity)
+    /// `token` : jeton saisi mais pas encore enregistré ; à défaut, celui du trousseau.
+    func testSmartCTViaHomeAssistant(url: String, entity: String, token: String? = nil) async -> Result<CTReport, Error> {
+        let typed = token?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effective = (typed?.isEmpty == false) ? typed : homeAssistantToken
+        return await fetchSmartCT(source: .homeAssistant, host: "", haURL: url, haEntity: entity, haToken: effective)
     }
 
-    private func fetchSmartCT(source: SmartCTSource, host: String,
-                              haURL: String, haEntity: String) async -> Result<CTReport, Error> {
+    private func fetchSmartCT(source: SmartCTSource, host: String, haURL: String,
+                              haEntity: String, haToken: String?) async -> Result<CTReport, Error> {
         do {
             switch source {
             case .direct:
@@ -919,14 +937,19 @@ final class Monitor: ObservableObject {
                 }
                 return .success(try SmartCTParser.parse(data, at: now()))
             case .homeAssistant:
-                guard let token = loadHomeAssistantToken() else { throw ZendureError.noHomeAssistantToken }
+                guard HomeAssistantCT.normalizedBaseURL(haURL) != nil else { throw ZendureError.invalidHomeAssistantURL }
+                guard HomeAssistantCT.normalizedEntity(haEntity) != nil else { throw ZendureError.invalidHomeAssistantEntity }
+                guard let token = haToken, !token.isEmpty else { throw ZendureError.noHomeAssistantToken }
                 guard let request = HomeAssistantCT.request(baseURL: haURL, entity: haEntity, token: token) else {
-                    throw ZendureError.noHost
+                    throw ZendureError.invalidHomeAssistantURL
                 }
-                let (data, response) = try await transport.data(for: request)
+                let (data, response) = try await transport.dataWithoutRedirects(for: request)
                 if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                    throw http.statusCode == 401 ? ZendureError.homeAssistantUnauthorized
-                                                 : ZendureError.badResponse(http.statusCode)
+                    switch http.statusCode {
+                    case 401: throw ZendureError.homeAssistantUnauthorized
+                    case 300..<400: throw ZendureError.homeAssistantRedirect
+                    default: throw ZendureError.badResponse(http.statusCode)
+                    }
                 }
                 return .success(try HomeAssistantCT.parse(data, at: now()))
             }
@@ -940,13 +963,16 @@ final class Monitor: ObservableObject {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             credentials.delete(account: KeychainHelper.homeAssistantTokenAccount)
+            homeAssistantToken = nil
         } else {
             credentials.save(trimmed, account: KeychainHelper.homeAssistantTokenAccount)
+            homeAssistantToken = trimmed
         }
+        hasHomeAssistantToken = homeAssistantToken != nil
     }
 
     func loadHomeAssistantToken() -> String? {
-        credentials.read(account: KeychainHelper.homeAssistantTokenAccount)
+        homeAssistantToken
     }
 
     // MARK: - 24/7 collector

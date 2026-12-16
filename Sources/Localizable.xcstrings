@@ -1,6 +1,21 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac. L'entité doit donner la puissance au compteur en W, positive quand la maison tire du réseau." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Create the token in Home Assistant: Profile → Security → Long-lived access tokens. It is stored in the Mac's Keychain. The entity must give the meter's power in W, positive when the house draws from the grid." } } }
+    },
+    "Home Assistant ne reçoit plus de mesure récente du Smart CT." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant no longer receives recent Smart CT readings." } } }
+    },
+    "Home Assistant a répondu par une redirection — indiquez l'URL finale (le jeton n'est jamais envoyé ailleurs)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant answered with a redirect — enter the final URL (the token is never sent elsewhere)." } } }
+    },
+    "URL de Home Assistant invalide (ex. http://homeassistant.local:8123)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Invalid Home Assistant URL (e.g. http://homeassistant.local:8123)." } } }
+    },
+    "Entité invalide (ex. sensor.smart_ct_reseau)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Invalid entity (e.g. sensor.smart_ct_reseau)." } } }
+    },
     "Compteur en direct" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter directly" } } }
     },
@@ -27,9 +42,6 @@
     },
     "Effacer" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear" } } }
-    },
-    "Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Create the token in Home Assistant: Profile → Security → Long-lived access tokens. It is stored in the Mac's Keychain." } } }
     },
     "Injoignable via Home Assistant" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unreachable via Home Assistant" } } }

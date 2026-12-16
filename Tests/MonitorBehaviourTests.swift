@@ -221,6 +221,44 @@ final class MonitorBehaviourTests: XCTestCase {
         }
     }
 
+    func testHomeAssistantModeIsNotConfiguredWithoutToken() {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+        }
+        XCTAssertFalse(monitor.ctConfigured)
+        monitor.saveHomeAssistantToken("t")
+        XCTAssertTrue(monitor.ctConfigured)
+        XCTAssertTrue(monitor.hasHomeAssistantToken)
+    }
+
+    func testHomeAssistantTestUsesTypedTokenBeforeSaving() async throws {
+        let monitor = makeMonitor()
+        transport.set(haState, json: #"{"state": "7", "attributes": {"unit_of_measurement": "W"}}"#)
+        let result = await monitor.testSmartCTViaHomeAssistant(url: "http://ha.local:8123",
+                                                               entity: "sensor.smart_ct_reseau", token: " typed ")
+        XCTAssertEqual(try result.get().totalPower, 7)
+        XCTAssertEqual(transport.requests.last?.value(forHTTPHeaderField: "Authorization"), "Bearer typed")
+        XCTAssertFalse(monitor.hasHomeAssistantToken, "tester n'enregistre pas le jeton")
+    }
+
+    func testHomeAssistantRedirectIsAnError() async {
+        let monitor = makeMonitor()
+        monitor.saveHomeAssistantToken("t")
+        transport.set(haState, json: "", status: 302)
+        let result = await monitor.testSmartCTViaHomeAssistant(url: "http://ha.local:8123", entity: "sensor.smart_ct_reseau")
+        guard case .failure(ZendureError.homeAssistantRedirect) = result else {
+            return XCTFail("attendu homeAssistantRedirect, obtenu \(result)")
+        }
+    }
+
+    func testHomeAssistantTokenIsReadFromKeychainOnceAtLaunch() {
+        let monitor = makeMonitor()
+        XCTAssertNil(monitor.loadHomeAssistantToken())
+        credentials.items[KeychainHelper.homeAssistantTokenAccount] = "late"
+        XCTAssertNil(monitor.loadHomeAssistantToken(), "pas de relecture du trousseau à chaque poll")
+    }
+
     func testHomeAssistantTokenIsStoredInCredentialsNotDefaults() {
         let monitor = makeMonitor()
         monitor.saveHomeAssistantToken("tok")

@@ -15,7 +15,6 @@ struct SmartCTControls: View {
     @State private var testOK = false
     /// Saisie du jeton HA : jamais relu du trousseau vers l'écran.
     @State private var tokenDraft = ""
-    @State private var hasToken = false
 
     var body: some View {
         if showsHostField {
@@ -46,30 +45,27 @@ struct SmartCTControls: View {
                 .autocorrectionDisabled()
             HStack {
                 SecureField("Jeton Home Assistant", text: $tokenDraft,
-                            prompt: Text(hasToken ? "Enregistré (saisir pour changer)"
+                            prompt: Text(monitor.hasHomeAssistantToken ? "Enregistré (saisir pour changer)"
                                                   : "Jeton d'accès longue durée"))
                     .textFieldStyle(.roundedBorder)
                 Button("Enregistrer") {
                     monitor.saveHomeAssistantToken(tokenDraft)
                     tokenDraft = ""
-                    hasToken = monitor.loadHomeAssistantToken() != nil
                 }
                 .disabled(tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if hasToken {
+                if monitor.hasHomeAssistantToken {
                     Button("Effacer", role: .destructive) {
                         monitor.saveHomeAssistantToken("")
-                        hasToken = false
                     }
                 }
             }
-            .onAppear { hasToken = monitor.loadHomeAssistantToken() != nil }
-            Text("Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac.")
+            Text("Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac. L'entité doit donner la puissance au compteur en W, positive quand la maison tire du réseau.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         Button(testing ? "Test…" : "Tester") { runHomeAssistantTest() }
-            .disabled(testing || !monitor.ctConfigured)
+            .disabled(testing || monitor.homeAssistantURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         testResultLabel
     }
 
@@ -78,8 +74,9 @@ struct SmartCTControls: View {
         testResult = nil
         let url = monitor.homeAssistantURL
         let entity = monitor.homeAssistantCTEntity
+        let token = tokenDraft
         Task {
-            report(await monitor.testSmartCTViaHomeAssistant(url: url, entity: entity))
+            report(await monitor.testSmartCTViaHomeAssistant(url: url, entity: entity, token: token))
         }
     }
 

@@ -204,6 +204,10 @@ enum ZendureError: LocalizedError {
     case cloudReadOnly
     case noHomeAssistantToken
     case homeAssistantUnauthorized
+    case homeAssistantStale
+    case homeAssistantRedirect
+    case invalidHomeAssistantURL
+    case invalidHomeAssistantEntity
 
     var errorDescription: String? {
         switch self {
@@ -217,6 +221,10 @@ enum ZendureError: LocalizedError {
         case .cloudUnavailable(let message): return message
         case .cloudReadOnly: return String(localized: "Le contrôle n'est pas disponible en mode Cloud (lecture seule).")
         case .noHomeAssistantToken: return String(localized: "Aucun jeton Home Assistant enregistré — ouvrez les Réglages.")
+        case .homeAssistantStale: return String(localized: "Home Assistant ne reçoit plus de mesure récente du Smart CT.")
+        case .homeAssistantRedirect: return String(localized: "Home Assistant a répondu par une redirection — indiquez l'URL finale (le jeton n'est jamais envoyé ailleurs).")
+        case .invalidHomeAssistantURL: return String(localized: "URL de Home Assistant invalide (ex. http://homeassistant.local:8123).")
+        case .invalidHomeAssistantEntity: return String(localized: "Entité invalide (ex. sensor.smart_ct_reseau).")
         case .homeAssistantUnauthorized: return String(localized: "Home Assistant a refusé le jeton (HTTP 401) — créez un jeton longue durée dans votre profil HA.")
         }
     }
