@@ -151,7 +151,39 @@ final class Monitor: ObservableObject {
     /// distinguer « pas de compteur » de « compteur injoignable » — typiquement
     /// à distance en mode Cloud, le CT n'étant lisible que sur le réseau local.
     var ctConfigured: Bool {
-        !ctHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        switch ctSource {
+        case .direct:
+            return !ctHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .homeAssistant:
+            return !homeAssistantURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && !homeAssistantCTEntity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && hasHomeAssistantToken
+        }
+    }
+    /// Jeton HA gardé en mémoire : le trousseau n'est lu qu'une fois (à
+    /// l'ouverture), pas à chaque rafraîchissement.
+    private var homeAssistantToken: String?
+    /// Un jeton HA est-il enregistré ? (le jeton lui-même n'est jamais publié)
+    @Published private(set) var hasHomeAssistantToken = false
+    /// Source de la mesure Smart CT : le compteur en direct, ou Home Assistant
+    /// quand HA l'interroge déjà (le compteur ne sert qu'un client à la fois).
+    @Published var ctSource: SmartCTSource {
+        didSet { defaults.set(ctSource.rawValue, forKey: "ctSource") }
+    }
+    /// URL de Home Assistant (ex. `http://192.168.1.10:8123`).
+    @Published var homeAssistantURL: String {
+        didSet { defaults.set(homeAssistantURL, forKey: "homeAssistantURL") }
+    }
+    /// Entité HA qui relaie le `total_power` du Smart CT (W, positif en soutirage).
+    @Published var homeAssistantCTEntity: String {
+        didSet { defaults.set(homeAssistantCTEntity, forKey: "homeAssistantCTEntity") }
+    }
+    /// Libellé de la source pour l'interface (hôte du CT ou entité HA).
+    var ctSourceLabel: String {
+        switch ctSource {
+        case .direct: return ctHost
+        case .homeAssistant: return "Home Assistant · \(homeAssistantCTEntity)"
+        }
     }
     /// Optional second host tried when the primary is unreachable (e.g. a
     /// Tailscale/VPN address for remote access).
@@ -323,6 +355,11 @@ final class Monitor: ObservableObject {
         }
         deviceHosts = hosts
         ctHost = defaults.string(forKey: "ctHost") ?? ""
+        ctSource = defaults.string(forKey: "ctSource").flatMap(SmartCTSource.init(rawValue:)) ?? .direct
+        homeAssistantURL = defaults.string(forKey: "homeAssistantURL") ?? ""
+        homeAssistantCTEntity = defaults.string(forKey: "homeAssistantCTEntity") ?? HomeAssistantCT.defaultEntity
+        homeAssistantToken = credentials.read(account: KeychainHelper.homeAssistantTokenAccount)
+        hasHomeAssistantToken = homeAssistantToken != nil
         fallbackHost = defaults.string(forKey: "fallbackHost") ?? ""
         historyServer = defaults.string(forKey: "historyServer") ?? ""
         let saved = defaults.double(forKey: "pollInterval")
@@ -850,41 +887,92 @@ final class Monitor: ObservableObject {
 
     // MARK: - Smart CT
 
-    /// Interroge le Smart CT local (best effort) : succès → mesure fraîche,
-    /// échec → nil, pour que l'interface ne présente jamais une mesure
-    /// figée comme un flux réel.
+    /// Interroge le Smart CT (best effort), en direct ou via Home Assistant
+    /// selon `ctSource` : succès → mesure fraîche, échec → nil, pour que
+    /// l'interface ne présente jamais une mesure figée comme un flux réel.
     private func refreshSmartCT() async {
-        let target = ctHost.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !target.isEmpty, let url = URL(string: "http://\(target)/properties/report") else {
+        guard ctConfigured else {
             ctReport = nil
             return
         }
-        do {
-            let (data, response) = try await transport.data(from: url)
-            if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                throw ZendureError.badResponse(http.statusCode)
-            }
-            ctReport = try SmartCTParser.parse(data)
-        } catch {
+        let source = ctSource, host = ctHost, url = homeAssistantURL, entity = homeAssistantCTEntity
+        let result = await fetchSmartCT(source: source, host: host, haURL: url, haEntity: entity,
+                                        haToken: homeAssistantToken)
+        // Réglages changés pendant la requête : la réponse décrit l'ancienne source.
+        guard source == ctSource, host == ctHost, url == homeAssistantURL, entity == homeAssistantCTEntity else {
             ctReport = nil
+            return
+        }
+        switch result {
+        case .success(let report): ctReport = report
+        case .failure: ctReport = nil
         }
     }
 
-    /// Sonde one-shot des réglages (« Tester ») pour le Smart CT.
+    /// Sonde one-shot des réglages (« Tester ») pour le Smart CT en direct.
     func testSmartCT(host: String) async -> Result<CTReport, Error> {
-        let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let url = URL(string: "http://\(trimmed)/properties/report") else {
-            return .failure(ZendureError.noHost)
-        }
+        await fetchSmartCT(source: .direct, host: host, haURL: "", haEntity: "", haToken: nil)
+    }
+
+    /// Sonde one-shot des réglages pour le Smart CT lu via Home Assistant.
+    /// `token` : jeton saisi mais pas encore enregistré ; à défaut, celui du trousseau.
+    func testSmartCTViaHomeAssistant(url: String, entity: String, token: String? = nil) async -> Result<CTReport, Error> {
+        let typed = token?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effective = (typed?.isEmpty == false) ? typed : homeAssistantToken
+        return await fetchSmartCT(source: .homeAssistant, host: "", haURL: url, haEntity: entity, haToken: effective)
+    }
+
+    private func fetchSmartCT(source: SmartCTSource, host: String, haURL: String,
+                              haEntity: String, haToken: String?) async -> Result<CTReport, Error> {
         do {
-            let (data, response) = try await transport.data(from: url)
-            if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                throw ZendureError.badResponse(http.statusCode)
+            switch source {
+            case .direct:
+                let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, let url = URL(string: "http://\(trimmed)/properties/report") else {
+                    throw ZendureError.noHost
+                }
+                let (data, response) = try await transport.data(from: url)
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                    throw ZendureError.badResponse(http.statusCode)
+                }
+                return .success(try SmartCTParser.parse(data, at: now()))
+            case .homeAssistant:
+                guard HomeAssistantCT.normalizedBaseURL(haURL) != nil else { throw ZendureError.invalidHomeAssistantURL }
+                guard HomeAssistantCT.normalizedEntity(haEntity) != nil else { throw ZendureError.invalidHomeAssistantEntity }
+                guard let token = haToken, !token.isEmpty else { throw ZendureError.noHomeAssistantToken }
+                guard let request = HomeAssistantCT.request(baseURL: haURL, entity: haEntity, token: token) else {
+                    throw ZendureError.invalidHomeAssistantURL
+                }
+                let (data, response) = try await transport.dataWithoutRedirects(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                    switch http.statusCode {
+                    case 401: throw ZendureError.homeAssistantUnauthorized
+                    case 300..<400: throw ZendureError.homeAssistantRedirect
+                    default: throw ZendureError.badResponse(http.statusCode)
+                    }
+                }
+                return .success(try HomeAssistantCT.parse(data, at: now()))
             }
-            return .success(try SmartCTParser.parse(data))
         } catch {
             return .failure(error)
         }
+    }
+
+    /// Enregistre (ou efface, si vide) le jeton Home Assistant dans le trousseau.
+    func saveHomeAssistantToken(_ token: String) {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            credentials.delete(account: KeychainHelper.homeAssistantTokenAccount)
+            homeAssistantToken = nil
+        } else {
+            credentials.save(trimmed, account: KeychainHelper.homeAssistantTokenAccount)
+            homeAssistantToken = trimmed
+        }
+        hasHomeAssistantToken = homeAssistantToken != nil
+    }
+
+    func loadHomeAssistantToken() -> String? {
+        homeAssistantToken
     }
 
     // MARK: - 24/7 collector
