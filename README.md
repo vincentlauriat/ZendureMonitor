@@ -307,7 +307,7 @@ The zenSDK API only exists on your LAN, and it has **no authentication** — so 
 
 1. Run [Tailscale](https://tailscale.com) (or WireGuard) on a machine that stays home (a Mac, a NAS, a Raspberry Pi, a router) and enable **subnet routing** for your LAN (e.g. `192.168.68.0/24`), or use the Zendure's IP through the tunnel.
 2. Install Tailscale on your Mac; when away, the SolarFlow's LAN IP stays reachable through the tunnel.
-3. In Zendure Monitor → *Settings* → *Connection* → *Remote access*, set the reachable address as **fallback host**. The app polls the primary (local) address first and switches to the fallback automatically when the primary doesn't answer.
+3. In Zendure Monitor → *Settings* → *Connection* → *Advanced options* (collapsed by default), set the reachable address as **fallback host**. The app polls the primary (local) address first and switches to the fallback automatically when the primary doesn't answer.
 
 Alternative for Home Assistant users: keep HA as the single LAN client of the device (e.g. [Zendure-HA-zenSDK](https://github.com/Gielz1986/Zendure-HA-zenSDK)) and access HA remotely; this app remains the local, zero-dependency companion.
 
