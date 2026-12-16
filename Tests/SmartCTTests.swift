@@ -27,3 +27,44 @@ final class SmartCTTests: XCTestCase {
         XCTAssertThrowsError(try SmartCTParser.parse(Data("[]".utf8)))
     }
 }
+
+final class HomeAssistantCTTests: XCTestCase {
+    func testParseHomeAssistantState() throws {
+        let json = """
+        {"entity_id": "sensor.smart_ct_reseau", "state": "-286",
+         "attributes": {"unit_of_measurement": "W", "device_class": "power"}}
+        """
+        let report = try HomeAssistantCT.parse(Data(json.utf8))
+        XCTAssertEqual(report.totalPower, -286)
+        XCTAssertEqual(report.phases, [])
+    }
+
+    func testParseConvertsKilowatts() throws {
+        let json = #"{"state": "1.25", "attributes": {"unit_of_measurement": "kW"}}"#
+        XCTAssertEqual(try HomeAssistantCT.parse(Data(json.utf8)).totalPower, 1250)
+    }
+
+    func testParseRejectsUnavailableAndForeignUnits() {
+        for json in [#"{"state": "unavailable", "attributes": {}}"#,
+                     #"{"state": "unknown"}"#,
+                     #"{"state": "12", "attributes": {"unit_of_measurement": "A"}}"#,
+                     #"{"attributes": {}}"#] {
+            XCTAssertThrowsError(try HomeAssistantCT.parse(Data(json.utf8)), json)
+        }
+    }
+
+    func testRequestCarriesBearerTokenAndTrimsSlash() throws {
+        let request = try XCTUnwrap(HomeAssistantCT.request(baseURL: " http://ha.local:8123/ ",
+                                                            entity: "sensor.smart_ct_reseau",
+                                                            token: "abc"))
+        XCTAssertEqual(request.url?.absoluteString, "http://ha.local:8123/api/states/sensor.smart_ct_reseau")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer abc")
+    }
+
+    func testRequestRejectsBadInput() {
+        XCTAssertNil(HomeAssistantCT.request(baseURL: "", entity: "sensor.x", token: "t"))
+        XCTAssertNil(HomeAssistantCT.request(baseURL: "http://ha:8123", entity: "sensor.x", token: " "))
+        XCTAssertNil(HomeAssistantCT.request(baseURL: "http://ha:8123", entity: "../config", token: "t"))
+        XCTAssertNil(HomeAssistantCT.request(baseURL: "ftp://ha", entity: "sensor.x", token: "t"))
+    }
+}

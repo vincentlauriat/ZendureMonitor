@@ -164,6 +164,72 @@ final class MonitorBehaviourTests: XCTestCase {
         Monitor.dayKey(Calendar.current.date(byAdding: .day, value: offset, to: t0)!)
     }
 
+    // MARK: - Smart CT via Home Assistant
+
+    private let haState = "http://ha.local:8123/api/states/sensor.smart_ct_reseau"
+
+    func testSmartCTSourceDefaultsToDirectAndKeepsHostLabel() {
+        let monitor = makeMonitor { $0.set("192.168.68.20", forKey: "ctHost") }
+        XCTAssertEqual(monitor.ctSource, .direct)
+        XCTAssertEqual(monitor.homeAssistantCTEntity, HomeAssistantCT.defaultEntity)
+        XCTAssertTrue(monitor.ctConfigured)
+        XCTAssertEqual(monitor.ctSourceLabel, "192.168.68.20")
+    }
+
+    func testSmartCTViaHomeAssistantSendsBearerTokenAndNeverTouchesTheMeter() async throws {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+            $0.set("192.168.68.20", forKey: "ctHost")
+        }
+        monitor.saveHomeAssistantToken("  secret  ")
+        transport.set(haState, json: #"{"state": "-42", "attributes": {"unit_of_measurement": "W"}}"#)
+
+        let result = await monitor.testSmartCTViaHomeAssistant(url: monitor.homeAssistantURL,
+                                                               entity: monitor.homeAssistantCTEntity)
+        XCTAssertEqual(try result.get().totalPower, -42)
+        let request = try XCTUnwrap(transport.requests.last)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer secret")
+        XCTAssertEqual(transport.count(url("192.168.68.20")), 0, "le compteur ne doit pas être sollicité")
+        XCTAssertTrue(monitor.ctConfigured)
+    }
+
+    func testSmartCTViaHomeAssistantWithoutTokenFailsWithoutRequest() async {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+        }
+        let result = await monitor.testSmartCTViaHomeAssistant(url: monitor.homeAssistantURL,
+                                                               entity: monitor.homeAssistantCTEntity)
+        guard case .failure(ZendureError.noHomeAssistantToken) = result else {
+            return XCTFail("attendu noHomeAssistantToken, obtenu \(result)")
+        }
+        XCTAssertTrue(transport.requests.isEmpty)
+    }
+
+    func testSmartCTViaHomeAssistantMaps401ToUnauthorized() async {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+        }
+        monitor.saveHomeAssistantToken("bad")
+        transport.set(haState, json: #"{"message": "Unauthorized"}"#, status: 401)
+        let result = await monitor.testSmartCTViaHomeAssistant(url: monitor.homeAssistantURL,
+                                                               entity: monitor.homeAssistantCTEntity)
+        guard case .failure(ZendureError.homeAssistantUnauthorized) = result else {
+            return XCTFail("attendu homeAssistantUnauthorized, obtenu \(result)")
+        }
+    }
+
+    func testHomeAssistantTokenIsStoredInCredentialsNotDefaults() {
+        let monitor = makeMonitor()
+        monitor.saveHomeAssistantToken("tok")
+        XCTAssertEqual(credentials.items[KeychainHelper.homeAssistantTokenAccount], "tok")
+        XCTAssertNil(defaults.string(forKey: "homeAssistantToken"))
+        monitor.saveHomeAssistantToken("")
+        XCTAssertNil(monitor.loadHomeAssistantToken())
+    }
+
     // MARK: - Init : normalisations et migration
 
     func testPollIntervalBelow2IsNormalisedTo5WithoutRewritingStorage() {

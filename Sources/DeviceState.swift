@@ -202,6 +202,8 @@ enum ZendureError: LocalizedError {
     case cloudStale
     case cloudUnavailable(String)
     case cloudReadOnly
+    case noHomeAssistantToken
+    case homeAssistantUnauthorized
 
     var errorDescription: String? {
         switch self {
@@ -214,6 +216,8 @@ enum ZendureError: LocalizedError {
         case .cloudStale: return String(localized: "Plus de données du cloud Zendure depuis 3 minutes.")
         case .cloudUnavailable(let message): return message
         case .cloudReadOnly: return String(localized: "Le contrôle n'est pas disponible en mode Cloud (lecture seule).")
+        case .noHomeAssistantToken: return String(localized: "Aucun jeton Home Assistant enregistré — ouvrez les Réglages.")
+        case .homeAssistantUnauthorized: return String(localized: "Home Assistant a refusé le jeton (HTTP 401) — créez un jeton longue durée dans votre profil HA.")
         }
     }
 }

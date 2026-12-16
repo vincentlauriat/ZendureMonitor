@@ -13,8 +13,79 @@ struct SmartCTControls: View {
     @State private var testing = false
     @State private var testResult: String?
     @State private var testOK = false
+    /// Saisie du jeton HA : jamais relu du trousseau vers l'écran.
+    @State private var tokenDraft = ""
+    @State private var hasToken = false
 
     var body: some View {
+        if showsHostField {
+            Picker("Source", selection: $monitor.ctSource) {
+                Text("Compteur en direct").tag(SmartCTSource.direct)
+                Text("Via Home Assistant").tag(SmartCTSource.homeAssistant)
+            }
+            .onChange(of: monitor.ctSource) { testResult = nil }
+        }
+        if monitor.ctSource == .homeAssistant {
+            homeAssistantControls
+        } else {
+            directControls
+        }
+    }
+
+    // MARK: - Home Assistant
+
+    @ViewBuilder private var homeAssistantControls: some View {
+        if showsHostField {
+            TextField("URL de Home Assistant", text: $monitor.homeAssistantURL,
+                      prompt: Text(verbatim: "http://homeassistant.local:8123"))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+            TextField("Entité du Smart CT", text: $monitor.homeAssistantCTEntity,
+                      prompt: Text(verbatim: HomeAssistantCT.defaultEntity))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+            HStack {
+                SecureField("Jeton Home Assistant", text: $tokenDraft,
+                            prompt: Text(hasToken ? "Enregistré (saisir pour changer)"
+                                                  : "Jeton d'accès longue durée"))
+                    .textFieldStyle(.roundedBorder)
+                Button("Enregistrer") {
+                    monitor.saveHomeAssistantToken(tokenDraft)
+                    tokenDraft = ""
+                    hasToken = monitor.loadHomeAssistantToken() != nil
+                }
+                .disabled(tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if hasToken {
+                    Button("Effacer", role: .destructive) {
+                        monitor.saveHomeAssistantToken("")
+                        hasToken = false
+                    }
+                }
+            }
+            .onAppear { hasToken = monitor.loadHomeAssistantToken() != nil }
+            Text("Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        Button(testing ? "Test…" : "Tester") { runHomeAssistantTest() }
+            .disabled(testing || !monitor.ctConfigured)
+        testResultLabel
+    }
+
+    private func runHomeAssistantTest() {
+        testing = true
+        testResult = nil
+        let url = monitor.homeAssistantURL
+        let entity = monitor.homeAssistantCTEntity
+        Task {
+            report(await monitor.testSmartCTViaHomeAssistant(url: url, entity: entity))
+        }
+    }
+
+    // MARK: - Direct
+
+    @ViewBuilder private var directControls: some View {
         if showsHostField {
             TextField("Hôte du Smart CT", text: $monitor.ctHost,
                       prompt: Text(verbatim: "Zendure-smartMeter3CT-….local"))
@@ -46,6 +117,10 @@ struct SmartCTControls: View {
             }
         }
 
+        testResultLabel
+    }
+
+    @ViewBuilder private var testResultLabel: some View {
         if let testResult {
             Label(testResult, systemImage: testOK ? "checkmark.circle" : "xmark.circle")
                 .foregroundStyle(testOK ? .green : .red)
@@ -59,16 +134,19 @@ struct SmartCTControls: View {
         testResult = nil
         let host = monitor.ctHost
         Task {
-            let result = await monitor.testSmartCT(host: host)
-            switch result {
-            case .success(let report):
-                testOK = true
-                testResult = String(localized: "Connecté — soutirage réseau : ") + Format.watts(report.totalPower)
-            case .failure(let error):
-                testOK = false
-                testResult = error.localizedDescription
-            }
-            testing = false
+            report(await monitor.testSmartCT(host: host))
         }
+    }
+
+    private func report(_ result: Result<CTReport, Error>) {
+        switch result {
+        case .success(let report):
+            testOK = true
+            testResult = String(localized: "Connecté — soutirage réseau : ") + Format.watts(report.totalPower)
+        case .failure(let error):
+            testOK = false
+            testResult = error.localizedDescription
+        }
+        testing = false
     }
 }

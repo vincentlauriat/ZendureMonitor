@@ -43,3 +43,59 @@ enum SmartCTParser {
                         updatedAt: date)
     }
 }
+
+/// Où lire le Smart CT. Le compteur ne sert qu'UN client HTTP à la fois :
+/// quand Home Assistant l'interroge déjà, l'app le lit via l'API de HA
+/// plutôt que de se battre pour l'unique connexion.
+enum SmartCTSource: String, CaseIterable, Identifiable {
+    /// API locale zenSDK du compteur (`/properties/report`).
+    case direct
+    /// État d'une entité Home Assistant qui relaie `total_power`.
+    case homeAssistant
+
+    var id: String { rawValue }
+}
+
+/// Lecture du Smart CT via l'API REST de Home Assistant :
+/// `GET <base>/api/states/<entité>` avec un jeton d'accès longue durée.
+enum HomeAssistantCT {
+    /// Entité proposée par défaut (capteur REST `total_power`, W, positif en soutirage).
+    static let defaultEntity = "sensor.smart_ct_reseau"
+
+    /// Requête authentifiée, nil si l'URL ou l'entité sont inutilisables.
+    static func request(baseURL: String, entity: String, token: String) -> URLRequest? {
+        var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let entity = entity.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        guard !base.isEmpty, !token.isEmpty,
+              entity.range(of: #"^[a-z0-9_]+\.[a-z0-9_]+$"#, options: .regularExpression) != nil,
+              let url = URL(string: "\(base)/api/states/\(entity)"),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              url.host != nil else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    /// Décode l'état HA : `{"state": "-12", "attributes": {"unit_of_measurement": "W"}}`.
+    /// `unavailable`/`unknown` ou une valeur non numérique → erreur (jamais de 0 inventé).
+    static func parse(_ data: Data, at date: Date = .now) throws -> CTReport {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let state = root["state"] as? String,
+              let value = Double(state.trimmingCharacters(in: .whitespaces)),
+              value.isFinite else {
+            throw ZendureError.badPayload
+        }
+        let unit = ((root["attributes"] as? [String: Any])?["unit_of_measurement"] as? String)?
+            .trimmingCharacters(in: .whitespaces).lowercased()
+        let watts: Double
+        switch unit {
+        case "kw": watts = value * 1000
+        case "w", nil: watts = value
+        default: throw ZendureError.badPayload
+        }
+        return CTReport(totalPower: watts, phases: [], deviceId: nil, updatedAt: date)
+    }
+}

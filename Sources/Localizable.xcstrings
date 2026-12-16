@@ -1,6 +1,48 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Compteur en direct" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter directly" } } }
+    },
+    "Via Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Via Home Assistant" } } }
+    },
+    "URL de Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant URL" } } }
+    },
+    "Entité du Smart CT" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT entity" } } }
+    },
+    "Enregistré (saisir pour changer)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Saved (type to change)" } } }
+    },
+    "Jeton Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant token" } } }
+    },
+    "Jeton d'accès longue durée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Long-lived access token" } } }
+    },
+    "Enregistrer" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } } }
+    },
+    "Effacer" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear" } } }
+    },
+    "Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Create the token in Home Assistant: Profile → Security → Long-lived access tokens. It is stored in the Mac's Keychain." } } }
+    },
+    "Injoignable via Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unreachable via Home Assistant" } } }
+    },
+    "Aucun jeton Home Assistant enregistré — ouvrez les Réglages." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No Home Assistant token saved — open Settings." } } }
+    },
+    "Home Assistant a refusé le jeton (HTTP 401) — créez un jeton longue durée dans votre profil HA." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant rejected the token (HTTP 401) — create a long-lived token in your HA profile." } } }
+    },
+    "Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local (le cloud ne relaie pas ses mesures). Le compteur ne répond qu'à un client à la fois : si Home Assistant le lit déjà, choisissez « Via Home Assistant »." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter in the electrical panel: measures the house's real grid draw, shown in the flow diagram. Queried locally (the cloud does not relay its readings). The meter answers one client at a time: if Home Assistant already reads it, choose “Via Home Assistant”." } } }
+    },
     "Appareil ajouté" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Appliance" } },
