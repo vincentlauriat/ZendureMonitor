@@ -139,7 +139,7 @@ struct SunRoadView: View {
                              picking: picking,
                              onPickBuilding: { defineHouse($0) },
                              onPickPlace: { placePanels($0, east: $1, north: $2, height: $3) })
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: [.top, .bottom])
                 .accessibilityElement()
                 .accessibilityLabel(Text("La maison et la course du soleil en 3D"))
             // Mode « mur » : la puce s'efface (la frise reste) ; le bouton de

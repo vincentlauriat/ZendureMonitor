@@ -70,7 +70,7 @@ struct SunRoadSidebar: View {
                 } else if sun.elevation <= 0 {
                     note("Le soleil est sous l'horizon.")
                 } else {
-                    expectedRows(sun)
+                    expectedRows(moment.source == .forecast ? quarterSun : sun)
                 }
                 if moment.source != .forecast {
                     Button("Voir cette journée dans Mesures") {
@@ -85,6 +85,13 @@ struct SunRoadSidebar: View {
         }
     }
 
+    /// Le soleil au début du quart d'heure prévu : la prévision vaut pour tout
+    /// le quart d'heure, le ciel clair doit être pris au même instant.
+    private var quarterSun: SunCalc.Ephemeris {
+        let start = (date.timeIntervalSince1970 / SunTimeline.step).rounded(.down) * SunTimeline.step
+        return SunCalc.compute(at: Date(timeIntervalSince1970: start), latitude: latitude, longitude: longitude)
+    }
+
     /// Mesuré face à attendu. L'attendu tient compte des nuages quand on les
     /// connaît, du calage et de l'ombre ; le libellé dit lesquels.
     @ViewBuilder
@@ -95,11 +102,7 @@ struct SunRoadSidebar: View {
         VStack(spacing: 5) {
             LegendRow(color: EnergyPalette.solar.opacity(0.45), label: "Possible par ciel clair", value: Format.watts(clear))
             if let expected, moment.source != .forecast {
-                LegendRow(color: EnergyPalette.solar.opacity(0.7), label: "Attendu avec ces nuages", value: Format.watts(expected))
-                if let solar = moment.solar, expected > 50 {
-                    LegendRow(color: EnergyPalette.solar, label: "Mesuré / attendu",
-                              value: "\(Int((solar / expected * 100).rounded())) %")
-                }
+                LegendRow(color: EnergyPalette.solar.opacity(0.7), label: "Estimation avec ces nuages", value: Format.watts(expected))
             }
         }
     }

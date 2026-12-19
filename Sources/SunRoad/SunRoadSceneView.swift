@@ -128,16 +128,20 @@ struct SunRoadSceneView: NSViewRepresentable {
         view.defaultCameraController.target = target
 
         let camera = SCNCamera()
+        camera.zNear = 4
         camera.zFar = 900
         camera.fieldOfView = 52
         // Occlusion ambiante : assoit les volumes au sol.
         camera.screenSpaceAmbientOcclusionIntensity = 1.1
         camera.screenSpaceAmbientOcclusionRadius = 5
+        // Sans ce biais, les murs lointains se strient.
+        camera.screenSpaceAmbientOcclusionBias = 0.5
         let cameraNode = SCNNode()
         cameraNode.camera = camera
-        cameraNode.position = SCNVector3(-24 - 14 * season, 40 + 14 * season, -88 - 44 * season)
+        cameraNode.position = SCNVector3(-10 - 14 * season, 40 + 14 * season, -88 - 44 * season)
         cameraNode.look(at: target)
         scene.rootNode.addChildNode(cameraNode)
+        view.framedCamera = camera
 
         buildStaticNodes(in: scene, coordinator: context.coordinator)
         context.coordinator.view = view
@@ -161,6 +165,8 @@ struct SunRoadSceneView: NSViewRepresentable {
             coordinator.neighborhoodKey = .empty
             coordinator.originKey = ""
             coordinator.groundMaterial?.diffuse.contents = SunRoadPalette(scheme).ground
+            coordinator.cardinalMaterial?.diffuse.contents = SunRoadPalette(scheme).cardinal
+            coordinator.badgeKey = .min
         }
         let dayKey = "\(Calendar.current.startOfDay(for: date).timeIntervalSince1970)-\(latitude)-\(longitude)"
         if coordinator.arcKey != dayKey {
@@ -239,13 +245,14 @@ struct SunRoadSceneView: NSViewRepresentable {
         coordinator.scene = scene
 
         // Sol : se perd dans la brume de l'horizon, sans bord visible.
-        let ground = SCNCylinder(radius: 420, height: 0.4)
+        let ground = SCNCylinder(radius: 520, height: 0.4)
         ground.radialSegmentCount = 96
         ground.firstMaterial?.lightingModel = .lambert
         ground.firstMaterial?.diffuse.contents = SunRoadPalette(coordinator.scheme ?? .dark).ground
         coordinator.groundMaterial = ground.firstMaterial
-        scene.fogStartDistance = 150
-        scene.fogEndDistance = 330
+        // Au-delà du soleil : la brume teinterait le carré de son halo.
+        scene.fogStartDistance = 230
+        scene.fogEndDistance = 400
         scene.fogDensityExponent = 1.4
         let groundNode = SCNNode(geometry: ground)
         groundNode.position = SCNVector3(0, -0.2, 0)
@@ -264,10 +271,14 @@ struct SunRoadSceneView: NSViewRepresentable {
         compass.addChildNode(ringNode)
 
         let cardinals: [(String, Double)] = [("N", 0), ("E", 90), ("S", 180), ("O", 270)]
+        let cardinalMaterial = SCNMaterial()
+        cardinalMaterial.lightingModel = .constant
+        cardinalMaterial.diffuse.contents = SunRoadPalette(coordinator.scheme ?? .dark).cardinal
+        coordinator.cardinalMaterial = cardinalMaterial
         for (letter, azimuth) in cardinals {
             let text = SCNText(string: letter, extrusionDepth: 0.3)
             text.font = NSFont.systemFont(ofSize: Self.cardinalTextSize, weight: .bold)
-            text.firstMaterial?.diffuse.contents = NSColor.white.withAlphaComponent(0.85)
+            text.materials = [cardinalMaterial]
             let node = SCNNode(geometry: text)
             let p = SunRoadGeometry.domePoint(azimuth: azimuth, elevation: 0, radius: Self.domeRadius + 5)
             // Centrer le glyphe sur son point d'ancrage.
@@ -311,7 +322,6 @@ struct SunRoadSceneView: NSViewRepresentable {
         let halo = SCNPlane(width: 34, height: 34)
         halo.firstMaterial?.lightingModel = .constant
         halo.firstMaterial?.diffuse.contents = SunRoadPalette.halo(Self.solarColor)
-        halo.firstMaterial?.blendMode = .add
         halo.firstMaterial?.writesToDepthBuffer = false
         let haloNode = SCNNode(geometry: halo)
         haloNode.constraints = [SCNBillboardConstraint()]
@@ -608,11 +618,13 @@ struct SunRoadSceneView: NSViewRepresentable {
         container.childNodes.forEach { $0.removeFromParentNode() }
         guard let homeWatts, homeWatts > 0.5 else { return }
 
-        let text = SCNText(string: "⌂ \(Int(homeWatts)) W", extrusionDepth: 0.4)
+        let text = SCNText(string: "⌂ " + Format.watts(homeWatts), extrusionDepth: 0)
         text.font = NSFont.systemFont(ofSize: Self.badgeTextSize, weight: .bold)
         text.flatness = 0.05
-        text.firstMaterial?.diffuse.contents = NSColor.white
-        text.firstMaterial?.emission.contents = Self.homeColor
+        text.firstMaterial?.lightingModel = .constant
+        text.firstMaterial?.diffuse.contents = coordinator.scheme == .light
+            ? Self.homeColor.blended(withFraction: 0.6, of: .black)
+            : Self.homeColor.blended(withFraction: 0.4, of: .white)
         let node = SCNNode(geometry: text)
         let (minB, maxB) = text.boundingBox
         node.pivot = SCNMatrix4MakeTranslation((minB.x + maxB.x) / 2, minB.y, 0)
@@ -907,6 +919,7 @@ struct SunRoadSceneView: NSViewRepresentable {
         var skyKey = ""
         var scheme: ColorScheme?
         var groundMaterial: SCNMaterial?
+        var cardinalMaterial: SCNMaterial?
         var batteryBox: SCNNode?
         var house = House.placeholder
         var panelAnchors: [SCNVector3] = []
@@ -924,6 +937,17 @@ final class PickableSCNView: SCNView {
     var picking = SunRoadPicking.none
     var onPickBuilding: ((Int) -> Void)?
     var onPickPlace: ((UUID, Double, Double, Double) -> Void)?
+    /// Caméra dont le champ s'ouvre quand la vue se resserre (inspecteur
+    /// ouvert), pour garder le lever et le coucher dans le cadre.
+    weak var framedCamera: SCNCamera?
+
+    override func layout() {
+        super.layout()
+        guard let framedCamera, bounds.height > 0, bounds.width > 0 else { return }
+        let vertical = 2 * atan(tan(34 * .pi / 180) * bounds.height / bounds.width) * 180 / .pi
+        framedCamera.fieldOfView = min(max(vertical, 46), 72)
+    }
+
     private var clickInstalled = false
 
     func installClickRecognizer() {

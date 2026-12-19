@@ -8,6 +8,7 @@ struct SunRoadPalette {
     let building: NSColor
     let road: NSColor
     let footpath: NSColor
+    let cardinal: NSColor
     private let night, dusk, day: (top: NSColor, horizon: NSColor)
     private let overcast: NSColor
 
@@ -18,6 +19,7 @@ struct SunRoadPalette {
             building = rgb(0.96, 0.96, 0.95)
             road = rgb(0.72, 0.74, 0.75)
             footpath = rgb(0.78, 0.78, 0.75)
+            cardinal = rgb(0.42, 0.45, 0.48)
             night = (rgb(0.16, 0.20, 0.34), rgb(0.33, 0.38, 0.52))
             dusk = (rgb(0.55, 0.62, 0.78), rgb(0.97, 0.82, 0.68))
             day = (rgb(0.60, 0.77, 0.93), rgb(0.91, 0.95, 0.98))
@@ -27,6 +29,7 @@ struct SunRoadPalette {
             building = rgb(0.56, 0.59, 0.64)
             road = rgb(0.17, 0.18, 0.20)
             footpath = rgb(0.31, 0.32, 0.32)
+            cardinal = rgb(0.72, 0.75, 0.80)
             night = (rgb(0.04, 0.05, 0.09), rgb(0.09, 0.11, 0.17))
             dusk = (rgb(0.12, 0.15, 0.26), rgb(0.46, 0.30, 0.25))
             day = (rgb(0.11, 0.20, 0.34), rgb(0.29, 0.39, 0.50))
@@ -48,22 +51,18 @@ struct SunRoadPalette {
     static func gradient(top: NSColor, bottom: NSColor) -> NSImage {
         image(width: 4, height: 256) { context, size in
             let gradient = CGGradient(colorsSpace: nil, colors: [bottom.cgColor, bottom.cgColor, top.cgColor] as CFArray,
-                                      locations: [0, 0.45, 1])
+                                      locations: [0, 0.7, 1])
             if let gradient {
                 context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             }
         }
     }
 
-    /// Lueur ronde autour du soleil (mélange additif : le noir disparaît).
+    /// Lueur ronde autour du soleil, transparente au bord.
     static func halo(_ color: NSColor) -> NSImage {
         image(width: 128, height: 128) { context, size in
-            context.setFillColor(NSColor.black.cgColor)
-            context.fill(CGRect(origin: .zero, size: size))
-            let inner = color.blended(withFraction: 0.45, of: .black) ?? color
-            let middle = color.blended(withFraction: 0.88, of: .black) ?? color
             let gradient = CGGradient(colorsSpace: nil,
-                                      colors: [inner.cgColor, middle.cgColor, NSColor.black.cgColor] as CFArray,
+                                      colors: [0.55, 0.12, 0].map { color.withAlphaComponent($0).cgColor } as CFArray,
                                       locations: [0, 0.4, 1])
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             if let gradient {

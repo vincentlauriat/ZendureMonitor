@@ -20,11 +20,11 @@ struct SunStrip: View {
                 playhead(width: geometry.size.width, height: geometry.size.height - Self.labelHeight)
             }
             .contentShape(Rectangle())
+            .focusable()
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 onSelect(Self.date(at: drag.location.x, width: geometry.size.width, in: timeline.window))
             })
         }
-        .focusable()
         .onMoveCommand { direction in
             switch direction {
             case .left: step(-1)
@@ -103,7 +103,7 @@ private struct SunStripCurves: View, Equatable {
             for night in nights {
                 let x0 = x(night.lowerBound), x1 = x(night.upperBound)
                 context.fill(Path(CGRect(x: x0, y: 0, width: x1 - x0, height: height)),
-                             with: .color(.primary.opacity(0.07)))
+                             with: .color(.black.opacity(context.environment.colorScheme == .dark ? 0.28 : 0.07)))
             }
 
             for (forecast, run) in runs(\.solar) {

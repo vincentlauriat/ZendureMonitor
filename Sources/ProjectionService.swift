@@ -198,7 +198,10 @@ final class ProjectionService: ObservableObject {
 
     /// Le calage ne vaut que pour les champs avec lesquels il a été appris.
     private static func signature(_ arrays: [PanelArray]) -> String {
-        arrays.map { "\($0.peakWatts)/\($0.azimuth)/\($0.tilt)" }.joined(separator: "|")
+        arrays.map { array in
+            let place = array.placement.map { "\($0.latitude),\($0.longitude),\($0.height)" } ?? ""
+            return "\(array.peakWatts)/\(array.azimuth)/\(array.tilt)/\(place)"
+        }.joined(separator: "|")
     }
 
     private func storedGain(for arrays: [PanelArray]) -> Double? {
