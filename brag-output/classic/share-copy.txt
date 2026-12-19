@@ -1,0 +1,1 @@
+My solar panels live in my Mac's menu bar. Zendure Monitor reads a Zendure SolarFlow battery straight off the LAN (no cloud, no account) and maps every watt. New in 3.2: replay your day in 3D, sun and shadows included, then see what the forecast says comes next. Free and open source for macOS 26: github.com/vincentlauriat/ZendureMonitor

@@ -1,0 +1,138 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--bg:#050608;--text:#f4f1e8;--muted:#a8a294;--accent:#facc15}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+.scene{position:absolute;inset:0;display:none;overflow:hidden}
+.big{font-size:104px;font-weight:800;letter-spacing:.04em;line-height:1.02;text-transform:uppercase;text-align:center;
+  text-shadow:0 6px 40px rgba(0,0,0,.6)}
+.mid{font-size:76px;font-weight:800;letter-spacing:.05em;line-height:1.05;text-transform:uppercase}
+.em{color:var(--accent)}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(0,0,0,.75) 100%)}
+#sunrise{position:absolute;width:1600px;height:1600px;left:160px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,214,90,.85) 0%,rgba(250,170,21,.35) 22%,rgba(200,90,10,.12) 45%,transparent 68%)}
+#cap{position:absolute;left:960px;top:470px;display:flex;align-items:center;gap:16px;white-space:nowrap;
+  font-size:40px;font-weight:700;padding:4px 16px;border-radius:12px;height:58px;background:rgba(255,255,255,.08);
+  box-shadow:0 0 0 1px rgba(255,255,255,.15),0 0 120px rgba(250,204,21,.25);transform-origin:50% 50%}
+#cap .w{font-variant-numeric:tabular-nums}
+.full{position:absolute;left:0;top:0;transform-origin:0 0}
+.card{position:absolute;border-radius:22px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.8)}
+.card img{display:block;width:100%}
+#desk{position:absolute;inset:0;background:linear-gradient(135deg,#0e1a2c 0%,#102c3c 60%,#080f18 100%)}
+#bar{position:absolute;left:0;top:0;width:1920px;height:44px;background:rgba(20,24,36,.8);
+  display:flex;align-items:center;font-size:24px;font-weight:500;color:#eef1f8;padding:0 26px;gap:34px}
+#panelWin{position:absolute;width:500px;height:437px;overflow:hidden;border-radius:16px;left:1330px;top:54px;
+  box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08)}
+#panelWin img{width:500px;display:block}
+#wipe{position:absolute;top:-300px;width:700px;height:1680px;pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,transparent,rgba(255,236,170,.0) 10%,rgba(255,240,190,.95) 50%,rgba(255,236,170,0) 90%,transparent);
+  filter:blur(18px);transform-origin:50% 50%}
+#flare{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse 900px 60px at 50% 50%,rgba(255,230,150,.55),transparent 70%)}
+#sunGlow{position:absolute;width:200px;height:200px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,245,150,1) 0%,rgba(250,204,21,.55) 25%,rgba(250,204,21,0) 70%)}
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div id="sunrise"></div>
+  <div class="abs big" id="t1" style="left:0;width:1920px;top:380px">Every day,<br>the sun hits your roof.</div>
+</div>
+<div class="scene" id="s2">
+  <div id="cap"><span>☀️</span><span class="w" id="watts">0 W</span></div>
+  <div class="abs big" id="t2" style="left:0;width:1920px;top:780px;font-size:84px">Now you can <span class="em">watch it.</span></div>
+</div>
+<div class="scene" id="s3">
+  <canvas id="dayC" width="1920" height="1280" class="abs" style="left:0;top:0;transform-origin:50% 35%"></canvas>
+  <div class="abs" style="inset:0;background:linear-gradient(90deg,rgba(5,6,8,.85) 0%,rgba(5,6,8,.4) 40%,transparent 65%)"></div>
+  <div class="abs mid" style="left:135px;top:560px">
+    <div id="r1">Your street.</div><div id="r2">Your sun.</div><div id="r3" class="em">Replay it.</div>
+  </div>
+  <canvas id="stripC" width="1650" height="150" class="abs" style="left:135px;top:875px;border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.1)"></canvas>
+</div>
+<div class="scene" id="s4">
+  <div class="card" id="sk" style="width:1000px;left:460px;top:250px"><img src="now.png">
+    <div id="ctRing" style="position:absolute;left:198px;top:520px;width:391px;height:106px;border:4px solid var(--accent);border-radius:16px;opacity:0;box-shadow:0 0 50px rgba(250,204,21,.6)"></div></div>
+  <div class="abs" id="t4b" style="left:0;width:1920px;top:968px;text-align:center;font-size:40px;font-weight:700;letter-spacing:.22em;color:var(--accent)">MEASURED BY YOUR SMART CT</div>
+  <div class="abs big" id="t4" style="left:0;width:1920px;top:80px;font-size:92px">Every watt. <span class="em">Accounted for.</span></div>
+</div>
+<div class="scene" id="s5">
+  <div id="desk"></div>
+  <div id="bar"><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span>
+    <span class="abs" style="left:1330px;top:8px">🔋</span><span class="abs" style="left:1390px;top:8px">Wi‑Fi</span>
+    <span class="abs" style="left:1525px;top:3px;padding:3px 9px;border-radius:7px;background:rgba(255,255,255,.22)">☀️ 1.24 kW</span>
+    <span class="abs" style="right:26px;top:8px">Sat 19 Dec 11:10</span></div>
+  <div class="abs mid" style="left:130px;top:390px;font-size:88px" id="t5">All of it.<br><span class="em">In your menu bar.</span></div>
+  <div id="panelWin"><img id="panelImg" src="panel-dark.png"></div>
+</div>
+<div class="scene" id="s6">
+  <div id="sunrise2" class="abs" style="width:1800px;height:1800px;left:60px;top:-260px;border-radius:50%;
+    background:radial-gradient(circle,rgba(250,204,21,.18) 0%,rgba(250,150,21,.06) 35%,transparent 65%)"></div>
+  <img id="icon" src="icon_512.png" class="abs" style="width:200px;left:860px;top:170px">
+  <div class="abs" id="o1" style="left:0;width:1920px;top:420px;text-align:center;font-size:130px;font-weight:800;letter-spacing:.14em;text-transform:uppercase">Zendure Monitor</div>
+  <div id="flare"></div>
+  <div class="abs" id="o2" style="left:0;width:1920px;top:610px;text-align:center;font-size:36px;font-weight:600;letter-spacing:.28em;color:var(--muted)">FREE · OPEN SOURCE · MACOS 26+</div>
+  <div class="abs" id="o3" style="left:0;width:1920px;top:690px;text-align:center;font-size:32px;color:var(--accent);font-weight:500;letter-spacing:.04em">github.com/vincentlauriat/ZendureMonitor</div>
+</div>
+<div class="vig"></div>
+<div id="wipe"></div>
+<script>
+// A real day replayed by the app: 161 rendered frames of the Sun scene and its strip.
+const DAY=[...Array(161).keys()].map(k=>String(k).padStart(3,'0'));
+document.write('<div style="display:none">'+DAY.map(k=>`<img id="d${k}" src="../../assets/day/${k}.jpg"><img id="s${k}" src="../../assets/day/s${k}.jpg">`).join('')+'</div>');
+function day(p){const k=DAY[Math.round(Math.min(1,Math.max(0,p))*160)];
+  for(const [c,i] of [['dayC','d'],['stripC','s']]){const el=document.getElementById(c),im=document.getElementById(i+k);el.getContext('2d').drawImage(im,0,0,el.width,el.height);}}
+</script>
+<script>
+const kw=w=>w<1000?w+' W':(w/1000).toFixed(2)+' kW';
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const lerp=(a,b,p)=>a+(b-a)*p;
+const CUTS=[0,3.4,6.8,10.6,14.2,17.4,21];
+function slam(el,t,a,d=.35,from=1.35){const p=eo(seg(t,a,a+d));el.style.opacity=clamp(p*2.5);
+  el.style.transform=`scale(${lerp(from,1,p)})`;el.style.filter=`blur(${(1-p)*10}px)`}
+function render(t){
+  for(let i=0;i<6;i++) $('s'+(i+1)).style.display=(t>=CUTS[i]&&t<CUTS[i+1])?'block':'none';
+  // light-sweep wipe centred on each cut
+  const wp=$('wipe'); wp.style.opacity=0;
+  for(const c of CUTS.slice(1,6)){ const p=seg(t,c-.25,c+.25); if(p>0&&p<1){
+    wp.style.opacity=Math.sin(p*Math.PI); wp.style.left=lerp(-900,2120,p)+'px'; wp.style.transform='rotate(12deg)';}}
+  // S1 sunrise
+  const sp=eio(seg(t,0,3.4)); $('sunrise').style.top=lerp(1150,330,sp)+'px';
+  const p1=eo(seg(t,.35,1.1)); const t1=$('t1');
+  t1.style.opacity=p1; t1.style.transform=`scale(${lerp(.96,1.04,seg(t,.35,3.4))})`; t1.style.letterSpacing=lerp(.12,.04,p1)+'em';
+  // S2 capsule slam + count
+  const cp=eo(seg(t,3.4,3.7)); const sh=t>3.62&&t<3.9?Math.sin(t*90)*10*(1-seg(t,3.62,3.9)):0;
+  $('cap').style.transform=`translate(calc(-50% + ${sh}px),-50%) scale(${lerp(7,3.4,cp)*lerp(1,1.05,seg(t,3.7,6.8))})`;
+  $('cap').style.opacity=clamp(cp*3);
+  $('watts').textContent=kw(Math.round(1240*eo(seg(t,3.6,4.8))));
+  slam($('t2'),t,4.5);
+  // S3 sunroad push
+  const zp=eio(seg(t,6.8,10.6));
+  $('dayC').style.transform=`translateY(-40px) scale(${lerp(1,1.08,zp)})`;
+  if(t>=6.8&&t<10.6) day(seg(t,6.95,10.4));
+  slam($('r1'),t,7.0,.3,1.25); slam($('r2'),t,7.55,.3,1.25); slam($('r3'),t,8.1,.3,1.25);
+  // S4 sankey dolly
+  const kp=seg(t,10.6,14.2); $('sk').style.transform=`perspective(1800px) rotateX(${lerp(14,0,eo(kp))}deg) scale(${lerp(.92,1.04,kp)})`;
+  slam($('t4'),t,10.8);
+  const rg=eo(seg(t,11.6,12.0)); $('ctRing').style.opacity=rg; $('ctRing').style.transform=`scale(${1.1-.1*rg})`;
+  slam($('t4b'),t,11.9,.35,1.2);
+  // S5 menu bar
+  const dp=eo(seg(t,14.35,14.75)); const pw=$('panelWin');
+  pw.style.opacity=dp; pw.style.transform=`translateY(${(1-dp)*-60}px)`;
+  slam($('t5'),t,14.6);
+  // S6 title
+  slam($('icon'),t,17.5,.45,1.6);
+  const op=eo(seg(t,17.75,18.6)); const o1=$('o1');
+  o1.style.opacity=op; o1.style.letterSpacing=lerp(.3,.14,op)+'em'; o1.style.filter=`blur(${(1-op)*12}px)`;
+  const fp=seg(t,18.2,19.2); $('flare').style.opacity=Math.sin(fp*Math.PI);
+  $('flare').style.transform=`translateX(${lerp(-500,500,fp)}px) translateY(-25px)`;
+  slam($('o2'),t,18.7,.4,1.1); slam($('o3'),t,19.0,.4,1.1);
+}
+window.render=render; render(0);
+</script></body></html>
