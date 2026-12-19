@@ -66,9 +66,11 @@ public enum Shading {
         // Le bâtiment qui porte le champ (son centre est au-dessus de
         // l'emprise) ne peut pas lui faire d'ombre.
         let others = obstacles.filter { $0.height > height && !contains($0.footprint, center) }
-        return Profile(horizons: offsets.map { dx, dy in
-            horizon(from: Point(east: center.east + dx, north: center.north + dy), height: height, obstacles: others)
-        })
+        // Un coin tombé dans un bâtiment mitoyen plus haut n'existe pas en vrai
+        // (emprises et taille du champ sont approchées) : il ne compte pas.
+        let points = offsets.map { Point(east: center.east + $0.0, north: center.north + $0.1) }
+            .filter { point in !others.contains { contains($0.footprint, point) } }
+        return Profile(horizons: points.map { horizon(from: $0, height: height, obstacles: others) })
     }
 
     static func horizon(from origin: Point, height: Double, obstacles: [Obstacle]) -> [Double] {
@@ -190,12 +192,13 @@ public enum SolarGain {
     static let minSlots = 8
 
     /// Médiane pondérée (par la puissance attendue) des rapports mesuré /
-    /// modèle : quelques quarts d'heure voilés, ou bridés parce que la
-    /// batterie est pleine, ne la déplacent pas. Nil sous deux heures de ciel
+    /// modèle : quelques quarts d'heure voilés ne la déplacent pas. Ceux où la
+    /// batterie est pleine (à `fullLevel` ou plus) sont écartés : la production
+    /// y est bridée, parfois la moitié d'une belle journée. Nil sous deux heures de ciel
     /// dégagé.
     public static func estimate(days: [DayCurves], arrays: [PanelArray], latitude: Double, longitude: Double,
                                 cloudCover: [SolarForecast.CloudCover],
-                                shading: [UUID: Shading.Profile] = [:],
+                                shading: [UUID: Shading.Profile] = [:], fullLevel: Double = 97,
                                 calendar: Calendar = .current) -> Double? {
         guard !arrays.isEmpty, !cloudCover.isEmpty else { return nil }
         let cover = Dictionary(cloudCover.map { (Int($0.hourStart.timeIntervalSince1970 / 3600), $0.percent) },
@@ -206,9 +209,12 @@ public enum SolarGain {
         for day in days where day.isValid {
             guard let midnight = DayKey.date(from: day.day, in: calendar.timeZone) else { continue }
             let means = day.solar.means
+            let levels = day.soc.means
             for slot in 0..<(DayCurves.bucketCount / perSlot) {
                 let values = means[(slot * perSlot)..<((slot + 1) * perSlot)].compactMap { $0 }
                 guard values.count == perSlot else { continue }
+                let level = levels[(slot * perSlot)..<((slot + 1) * perSlot)].compactMap { $0 }.max() ?? 0
+                guard level < fullLevel else { continue }
                 // Heure murale, comme `DayCurves.ingest` range les mesures ;
                 // milieu du quart d'heure.
                 guard let start = calendar.date(bySettingHour: slot / 4, minute: slot % 4 * 15, second: 0, of: midnight)

@@ -131,13 +131,13 @@ struct SunTimeline {
         guard day.solar.indices.contains(bucket), day.solar[bucket] != nil || day.home[bucket] != nil
         else { return missing }
         return SunMoment(date: date, source: .measured, solar: day.solar[bucket],
-                         home: day.home[bucket].map { $0 + (day.grid[bucket] ?? 0) },
+                         home: day.home[bucket],
                          battery: day.battery[bucket], level: day.level[bucket], grid: day.grid[bucket])
     }
 
     /// Courbes 5 min mesurées d'un jour, pour les courbes au sol de la scène.
     func curves(on date: Date) -> (solar: [Double?], home: [Double?])? {
         guard let day = days[DayKey.string(from: date, in: calendar.timeZone)] else { return nil }
-        return (day.solar, zip(day.home, day.grid).map { home, grid in home.map { $0 + (grid ?? 0) } })
+        return (day.solar, day.home)
     }
 }

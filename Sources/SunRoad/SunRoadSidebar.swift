@@ -21,20 +21,22 @@ struct SunRoadSidebar: View {
 
     @AppStorage(PanelArrayStore.key) private var arraysJSON: String = ""
     @State private var showsSunDetails = false
+    @State private var dayCache = DayCache()
 
     private var arrays: [PanelArray] { PanelArrayStore.decode(arraysJSON) }
     private var date: Date { moment.date }
 
     var body: some View {
         let sun = SunCalc.compute(at: date, latitude: latitude, longitude: longitude)
-        let track = SunCalc.track(on: date, latitude: latitude, longitude: longitude)
+        let day = dayCache.facts(on: date, latitude: latitude, longitude: longitude,
+                                 arrays: arrays, correction: correction)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 momentCard(sun)
-                shadeCard(track: track)
+                shadeCard(day.shade)
                 sunCard(sun)
                 weatherCard
-                arraysCard(sun, track: track)
+                arraysCard(sun, day: day)
             }
             .padding(12)
         }
@@ -117,9 +119,8 @@ struct SunRoadSidebar: View {
     // MARK: - Ombre du quartier
 
     @ViewBuilder
-    private func shadeCard(track: [SunCalc.Position]) -> some View {
+    private func shadeCard(_ day: Shading.Day?) -> some View {
         if !arrays.isEmpty {
-            let day = Shading.day(arrays: arrays, track: track, correction: correction)
             MetricCard(title: "Ombre du quartier", systemImage: "building.2.fill") {
                 VStack(alignment: .leading, spacing: 10) {
                     if let day {
@@ -271,7 +272,7 @@ struct SunRoadSidebar: View {
 
     // MARK: - Champs de panneaux (curseurs branchés sur la 3D)
 
-    private func arraysCard(_ sun: SunCalc.Ephemeris, track: [SunCalc.Position]) -> some View {
+    private func arraysCard(_ sun: SunCalc.Ephemeris, day: DayCache.Facts) -> some View {
         MetricCard(title: "Panneaux", systemImage: "square.stack.3d.up",
                    collapseKey: "sunroadCollapseArrays",
                    collapsedSummary: Format.watts(arrays.reduce(0) { $0 + $1.peakWatts })) {
@@ -283,9 +284,8 @@ struct SunRoadSidebar: View {
                         if index > 0 { Divider() }
                         SunRoadArrayRow(array: binding(for: array.id), index: index, sun: sun,
                                         correction: correction,
-                                        best: SolarGeometry.bestMoment(for: array, track: track, correction: correction),
-                                        dailyWh: SolarGeometry.clearSkyEnergyWh(for: [array], track: track,
-                                                                                correction: correction))
+                                        best: day.best[array.id],
+                                        dailyWh: day.energyWh[array.id] ?? 0)
                     }
                     Divider()
                     if learntGain {
@@ -341,6 +341,42 @@ struct SunRoadSidebar: View {
         case .autumnEquinox: return "Équinoxe d'automne"
         case .winterSolstice: return "Solstice d'hiver"
         }
+    }
+}
+
+/// Ce qui ne dépend que du jour affiché : gardé tant que le jour, les champs et
+/// la correction ne changent pas (la lecture avance vingt fois par seconde).
+@MainActor
+final class DayCache {
+    struct Facts {
+        var shade: Shading.Day?
+        var best: [UUID: (date: Date, watts: Double)] = [:]
+        var energyWh: [UUID: Double] = [:]
+    }
+
+    private struct Key: Equatable {
+        var day: Date
+        var latitude, longitude: Double
+        var arrays: [PanelArray]
+        var correction: SolarCorrection
+    }
+
+    private var cached: (key: Key, facts: Facts)?
+
+    func facts(on date: Date, latitude: Double, longitude: Double,
+               arrays: [PanelArray], correction: SolarCorrection) -> Facts {
+        let key = Key(day: Calendar.current.startOfDay(for: date), latitude: latitude, longitude: longitude,
+                      arrays: arrays, correction: correction)
+        if let cached, cached.key == key { return cached.facts }
+        let track = SunCalc.track(on: date, latitude: latitude, longitude: longitude)
+        var facts = Facts(shade: Shading.day(arrays: arrays, track: track, correction: correction))
+        for array in arrays {
+            facts.best[array.id] = SolarGeometry.bestMoment(for: array, track: track, correction: correction)
+            facts.energyWh[array.id] = SolarGeometry.clearSkyEnergyWh(for: [array], track: track,
+                                                                      correction: correction)
+        }
+        cached = (key, facts)
+        return facts
     }
 }
 

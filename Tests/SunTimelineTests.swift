@@ -12,7 +12,7 @@ final class SunTimelineTests: XCTestCase {
         paris.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
     }
 
-    /// Mesures de 8 h à 18 h : solaire 1000 W, sortie 300 W, réseau 50 W, décharge 120 W.
+    /// Mesures de 8 h à 18 h : solaire 1000 W, maison 300 W dont réseau 50 W, décharge 120 W.
     private func measured(_ day: Int) -> DayCurves {
         var curves = DayCurves(day: "2026-12-\(day)")
         for bucket in (8 * 12)..<(18 * 12) {
@@ -32,7 +32,7 @@ final class SunTimelineTests: XCTestCase {
         let moment = timeline().moment(at: date(18, 13, 15))
         XCTAssertEqual(moment.source, .measured)
         XCTAssertEqual(moment.solar, 1000)
-        XCTAssertEqual(moment.home, 350)
+        XCTAssertEqual(moment.home, 300)
         XCTAssertEqual(moment.battery, 120)
         XCTAssertEqual(moment.level, 64)
         XCTAssertEqual(moment.grid, 50)

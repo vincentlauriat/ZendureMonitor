@@ -77,7 +77,7 @@ final class ProjectionServiceTests: XCTestCase {
     private func correction(_ s: ProjectionService.Source) -> SolarCorrection {
         SolarCorrection(gain: SolarGain.estimate(
             days: s.recentDays + [s.todayCurves], arrays: s.arrays, latitude: s.latitude, longitude: s.longitude,
-            cloudCover: s.weather?.hourlyCloud ?? [], calendar: paris) ?? 1)
+            cloudCover: s.weather?.hourlyCloud ?? [], fullLevel: (s.state?.socMax ?? 100) - 3, calendar: paris) ?? 1)
     }
 
     // MARK: - Oracles : l'ancien code des vues

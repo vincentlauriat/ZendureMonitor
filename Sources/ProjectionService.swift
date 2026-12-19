@@ -43,6 +43,7 @@ final class ProjectionService: ObservableObject {
             return SolarGain.estimate(days: recentDays + [todayCurves], arrays: arrays,
                                       latitude: latitude, longitude: longitude,
                                       cloudCover: weather?.hourlyCloud ?? [], shading: shading,
+                                      fullLevel: (state?.socMax ?? 100) - 3,
                                       calendar: calendar)
         }
     }

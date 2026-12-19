@@ -17,6 +17,9 @@ struct SunRoadView: View {
     @AppStorage("sunPeakWatts") private var legacyPeakWatts: Double = 0
     /// Instant choisi ; nil = maintenant, la scène suit alors l'horloge.
     @State private var selected: Date?
+    /// Instant qui a fixé la fenêtre de la frise (ouvert depuis Mesures) ; la
+    /// glisser ne la recentre pas sous le pointeur.
+    @State private var anchor: Date?
     @State private var playing = false
     @State private var timeline: SunTimeline?
     /// Jours mesurés de la fenêtre affichée, hors aujourd'hui (il change sans cesse).
@@ -40,7 +43,6 @@ struct SunRoadView: View {
 
     /// L'heure courante, rafraîchie chaque minute (le soleil bouge d'~0,25°/min).
     @State private var now = Date()
-    private let clock = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     /// Le quartier (Overpass/OSM) — cache disque d'abord, réseau sinon.
     enum NeighborhoodState: Equatable {
@@ -69,7 +71,7 @@ struct SunRoadView: View {
     /// L'instant affiché : celui de la frise, sinon l'horloge.
     private var sceneDate: Date { selected ?? now }
 
-    private var window: ClosedRange<Date> { SunTimeline.window(now: now, selected: selected) }
+    private var window: ClosedRange<Date> { SunTimeline.window(now: now, selected: anchor) }
 
     /// Ce que l'installation faisait, fait ou fera à l'instant affiché.
     private var moment: SunMoment {
@@ -109,7 +111,15 @@ struct SunRoadView: View {
             }
         }
         .frame(minWidth: 700, minHeight: 500)
-        .onReceive(clock) { now = $0 }
+        // Une tâche et non un Timer stocké : la vue est recréée à chaque relevé,
+        // ce qui relancerait un minuteur de 60 s avant qu'il ne sonne.
+        .task {
+            while !Task.isCancelled {
+                now = Date()
+                let wait = 60 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                try? await Task.sleep(for: .seconds(wait + 0.1))
+            }
+        }
         .onAppear(perform: applyPendingDate)
         .onChange(of: navigation.sunDate) { applyPendingDate() }
     }
@@ -117,6 +127,7 @@ struct SunRoadView: View {
     /// Instant demandé depuis Mesures ou Projections.
     private func applyPendingDate() {
         guard let date = navigation.sunDate else { return }
+        anchor = date
         select(date)
         navigation.sunDate = nil
     }
@@ -160,7 +171,7 @@ struct SunRoadView: View {
         .task(id: "\(effLat),\(effLon)") {
             await loadNeighborhood(force: false)
         }
-        .task(id: SunTimeline.dayKeys(in: window, now: now).joined()) { await loadPastDays() }
+        .task(id: "\(monitor.todayCurves.day)|" + SunTimeline.dayKeys(in: window, now: now).joined()) { await loadPastDays() }
         .task(id: "\(now.timeIntervalSince1970)|\(projections.snapshot?.generation ?? 0)") { await refreshToday() }
         .task(id: playing) { await play() }
         .onExitCommand { picking = .none }
@@ -502,6 +513,7 @@ struct SunRoadView: View {
             Button("Maintenant") {
                 playing = false
                 selected = nil
+                anchor = nil
             }
             .buttonStyle(.glass)
             .disabled(selected == nil)
@@ -542,13 +554,14 @@ struct SunRoadView: View {
     private func loadNeighborhood(force: Bool) async {
         guard configured else { return }
         neighborhood = .loading
+        let known = SunSite.cachedDistrict(in: .standard)
         do {
             let result = try await OverpassService.neighborhood(latitude: effLat,
                                                                 longitude: effLon,
                                                                 force: force)
             district = result
             neighborhood = .loaded
-            projections.siteChanged()
+            if result != known { projections.siteChanged() }
         } catch {
             // Fetch échoué (Overpass throttle souvent) : retomber sur le
             // cache voisin — typiquement celui des réglages quand la maison

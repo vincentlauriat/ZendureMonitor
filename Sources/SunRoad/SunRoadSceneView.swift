@@ -210,9 +210,10 @@ struct SunRoadSceneView: NSViewRepresentable {
             rebuildFlows(coordinator: coordinator, animated: !reduceMotion)
         }
         let showsCurves = visibility.energy && visibility.curves
-        let ribbonKey = "\(dayKey)-\(dayCurves?.day ?? "")-\(dayCurves?.solar.compactMap { $0 }.count ?? 0)-\(correction.gain)"
-        if showsCurves, coordinator.ribbonKey != ribbonKey {
+        let ribbonKey = "\(dayKey)-\(dayCurves?.day ?? "")-\(dayCurves?.solar.compactMap { $0 }.count ?? 0)"
+        if showsCurves, coordinator.ribbonKey != ribbonKey || coordinator.ribbonCorrection != correction {
             coordinator.ribbonKey = ribbonKey
+            coordinator.ribbonCorrection = correction
             rebuildRibbon(coordinator: coordinator)
         }
         // Le badge ne se reconstruit que par pas de 10 W — pas de rebuild de
@@ -925,6 +926,7 @@ struct SunRoadSceneView: NSViewRepresentable {
         var panelAnchors: [SCNVector3] = []
         var reduceMotionKey = false
         var ribbonKey = ""
+        var ribbonCorrection = SolarCorrection.none
     }
 }
 

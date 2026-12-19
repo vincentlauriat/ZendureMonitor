@@ -52,6 +52,15 @@ final class ShadingTests: XCTestCase {
         XCTAssertEqual(profile(height: 6, side: 2, [roof]).shadedFraction(sunElevation: 1, sunAzimuth: 180), 0)
     }
 
+    /// Champ mitoyen d'un bâtiment plus haut : le côté dégagé reste au soleil.
+    func testCornersInsideAPartyWallAreIgnored() {
+        let neighbour = Shading.Obstacle(footprint: [.init(east: 1, north: -10), .init(east: 11, north: -10),
+                                                     .init(east: 11, north: 10), .init(east: 1, north: 10)], height: 9)
+        let p = profile(height: 6, side: 3.2, [neighbour])
+        XCTAssertEqual(p.shadedFraction(sunElevation: 10, sunAzimuth: 270), 0)
+        XCTAssertEqual(p.shadedFraction(sunElevation: 10, sunAzimuth: 90), 1)
+    }
+
     func testDayReportsSpansAndLoss() throws {
         let noon = calendar.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 12))!
         let track = SunCalc.track(on: noon, latitude: lat, longitude: lon, calendar: calendar)
@@ -76,7 +85,7 @@ final class ShadingTests: XCTestCase {
     // MARK: - Calage
 
     /// Un jour mesuré qui vaut exactement `gain` fois le modèle ciel clair.
-    private func day(_ key: String, gain: Double, array: PanelArray,
+    private func day(_ key: String, gain: Double, array: PanelArray, level: (Int) -> Double = { _ in 50 },
                      override: (Int) -> Double? = { _ in nil }) -> DayCurves {
         var curves = DayCurves(day: key)
         let midnight = DayKey.date(from: key, in: calendar.timeZone)!
@@ -84,7 +93,7 @@ final class ShadingTests: XCTestCase {
             let date = midnight.addingTimeInterval(Double(bucket) * 300 + 150)
             let sun = SunCalc.compute(at: date, latitude: lat, longitude: lon, calendar: calendar)
             let model = SolarGeometry.clearSkyWatts(for: array, sunElevation: sun.elevation, sunAzimuth: sun.azimuth)
-            curves.ingest(.init(solar: override(bucket / 12) ?? model * gain, home: 0, battery: 0),
+            curves.ingest(.init(solar: override(bucket / 12) ?? model * gain, home: 0, battery: 0, soc: level(bucket / 12)),
                           at: date, minuteOfDay: bucket * 5, maxDt: 600)
         }
         return curves
@@ -113,6 +122,16 @@ final class ShadingTests: XCTestCase {
         let measured = day("2026-12-05", gain: 1.27, array: array) { (14..<16).contains($0) ? 100 : nil }
         let gain = try XCTUnwrap(estimate([measured], clouds("2026-12-05", percent: 0), array))
         XCTAssertEqual(gain, 1.27, accuracy: 0.02)
+    }
+
+    /// Batterie pleine dès 11 h : l'essentiel de la journée est bridé.
+    func testFullBatteryHoursAreIgnored() throws {
+        let array = PanelArray(peakWatts: 5400, azimuth: 155, tilt: 3)
+        let measured = ["2026-12-05", "2026-12-06"].map {
+            day($0, gain: 1.27, array: array, level: { $0 >= 11 ? 100 : 60 }) { $0 >= 11 ? 100 : nil }
+        }
+        let cover = clouds("2026-12-05", percent: 0) + clouds("2026-12-06", percent: 0)
+        XCTAssertEqual(try XCTUnwrap(estimate(measured, cover, array)), 1.27, accuracy: 0.02)
     }
 
     func testNoGainWithoutClearSky() {
