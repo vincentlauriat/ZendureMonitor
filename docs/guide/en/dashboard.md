@@ -12,7 +12,7 @@ Open it from the **blue gauge** icon in the panel header, or by double-clicking 
 
 ![The Now section of the main window](../images/now.png)
 
-*The Now section (3.0): the energy flow as a Sankey on top, then the Solar, Battery, Home and Grid tiles and today's curve.*
+*The Now section: the energy flow as a Sankey on top, then the Solar, Battery, Home and Grid tiles and today's curve.*
 
 ## The energy flow: two readings
 
@@ -36,7 +36,7 @@ Here the **ribbon width is the wattage**: the split reads at a glance (how much 
 
 ![The energy flow as a Sankey](../images/now-flow.png)
 
-*The energy flow as a Sankey (3.0): batteries full, the panels' 580 W flow through the SolarFlow to the house; ribbon width is the wattage.*
+*The energy flow as a Sankey: the panels' 1.24 kW split between the house (200 W) and the batteries (1.04 kW); ribbon width is the wattage.*
 
 Two things worth knowing when reading it:
 

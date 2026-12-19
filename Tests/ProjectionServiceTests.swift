@@ -73,6 +73,13 @@ final class ProjectionServiceTests: XCTestCase {
         return state
     }
 
+    /// Le calage solaire, ajouté depuis : appris sur les mêmes jours.
+    private func correction(_ s: ProjectionService.Source) -> SolarCorrection {
+        SolarCorrection(gain: SolarGain.estimate(
+            days: s.recentDays + [s.todayCurves], arrays: s.arrays, latitude: s.latitude, longitude: s.longitude,
+            cloudCover: s.weather?.hourlyCloud ?? [], fullLevel: (s.state?.socMax ?? 100) - 3, calendar: paris) ?? 1)
+    }
+
     // MARK: - Oracles : l'ancien code des vues
 
     /// `ProjectionsView.refreshInputs` d'avant le service.
@@ -93,7 +100,7 @@ final class ProjectionServiceTests: XCTestCase {
                 }
                 solar[sky] = SolarForecast.curve(calendar: paris, arrays: s.arrays, latitude: s.latitude,
                                                  longitude: s.longitude, from: start, hours: Double(hours),
-                                                 cloudCover: cover)
+                                                 cloudCover: cover, correction: correction(s))
             }
         }
         let loadProfile = EnergyForecast.loadProfile(s.recentDays)
@@ -125,7 +132,8 @@ final class ProjectionServiceTests: XCTestCase {
             guard hasSite, to > from else { return [] }
             return SolarForecast.curve(calendar: calendar, arrays: s.arrays, latitude: s.latitude,
                                        longitude: s.longitude, from: from,
-                                       hours: to.timeIntervalSince(from) / 3600, cloudCover: cloud)
+                                       hours: to.timeIntervalSince(from) / 3600, cloudCover: cloud,
+                                       correction: correction(s))
         }
         let past = curve(from: midnight, to: start)
         let upcoming = curve(from: start, to: nextMidnight)

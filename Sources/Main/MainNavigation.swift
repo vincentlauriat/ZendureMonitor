@@ -15,6 +15,10 @@ final class MainNavigation: ObservableObject {
         didSet { UserDefaults.standard.set(section.rawValue, forKey: MainSection.defaultsKey) }
     }
 
+    /// Instant the Sun section is asked to show (from a chart hour); the
+    /// section clears it once applied.
+    @Published var sunDate: Date?
+
     /// `openWindow` of the SwiftUI scene graph, registered by the app commands
     /// (built at launch, whatever windows are shown).
     private var openWindow: OpenWindowAction?
@@ -50,6 +54,12 @@ final class MainNavigation: ObservableObject {
     func show(_ section: MainSection) {
         self.section = section
         openMainWindow()
+    }
+
+    /// Opens the Sun section at `date`, replayed or forecast.
+    func showSun(at date: Date) {
+        sunDate = date
+        show(.sun)
     }
 
     /// Routes a `zendure-monitor://` link: the 2.x window names open the

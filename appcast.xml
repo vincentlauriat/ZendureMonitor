@@ -6,35 +6,42 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.1.0</title>
-      <pubDate>Tue, 15 Dec 2026 17:11:22 +0100</pubDate>
+      <title>v3.2.0</title>
+      <pubDate>Sat, 19 Dec 2026 08:12:14 +0100</pubDate>
       
-      <sparkle:version>38</sparkle:version>
-      <sparkle:shortVersionString>3.1.0</sparkle:shortVersionString>
+      <sparkle:version>39</sparkle:version>
+      <sparkle:shortVersionString>3.2.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.1.0</h1>
+<h1>Zendure Monitor 3.2.0</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
-<h2>New: Projections (⌘3)</h2>
+<h2>Sun: a day you can replay (⌘5)</h2>
 <ul>
-<li>A new <b>Projections</b> section in the sidebar looks ahead with one chart: the <b>projected battery level over the next 24 hours</b> (48 h as an option), drawn on background bands that say who powers the home — <b>sun</b> (yellow fill, ☀️), <b>battery</b> (no fill, 🔋) or <b>grid</b> (orange hatching, ⚡) — with <i>Full</i> and <i>Reserve</i> markers.</li>
-<li>A one-sentence verdict sits above it (for example "The battery lasts until 21:45. The grid will supply 13.66 kWh (€2.73).") with three tiles: <b>autonomy</b>, <b>grid</b> (kWh and cost) and <b>self-sufficiency</b>.</li>
-<li>A <b>What if…</b> card changes the scenario with three visual controls: the <b>sky</b> (clear, forecast, overcast), the <b>home consumption</b> (one kWh-per-day slider that starts at your measured value) and an <b>appliance</b> (washer, dishwasher, oven or electric car), auto-placed at the solar peak and moved by clicking or dragging on the chart.</li>
-<li>A collapsed <b>Advanced settings</b> section holds the horizon (24 / 48 h), production %, baseload, appliance power and duration, starting battery level, reserve, ceiling and output limit. A collapsed <b>Flow and battery details</b> section holds the stacked flow chart, the balance bars, the full/reserve tiles, the solar actually used and the surplus.</li>
-<li>It is a <b>simulation only</b>: nothing is ever sent to the battery.</li>
-<li>How it works: typical consumption is the average of the last 7 measured days per 15 minutes (the 24/7 collector curves are included); the energy per battery percentage point is <b>calibrated from your measurements</b> (charging and discharging differ because of losses); when the device does not report the reserve or the ceiling, the app assumes 10 % and 100 % and says so.</li>
+<li>A <b>strip of ±48 hours</b> now drives the whole 3D scene. Before now, it replays <b>your own measurements</b>: sun, shadows, watts, battery level. After now, it plays the <b>projection</b>, always labelled <i>forecast</i>. Press play, drag, or press <i>Now</i> to return to live. Periods without data say so: nothing is made up.</li>
+<li>Click an hour in <b>Measurements</b> or <b>Projections</b> to open Sun at that moment, and go back the same way.</li>
+<li>The scene has been redrawn in the app's colors, in light and dark, with a closer view of the house. One label replaces five, and the inspector is shorter.</li>
 </ul>
-<h2>Measurements</h2>
+<h2>Sun: neighborhood shade</h2>
 <ul>
-<li>On <b>today</b>, each card (solar, battery, level, consumption, grid) now continues the measured curve with a <b>dashed forecast</b> after a <i>Now</i> marker. Solar is forecast over the whole day, with <i>Still expected today</i> and <i>Expected tomorrow</i>; the other cards are projected to midnight from typical consumption and the current battery settings. Past days show what was measured, nothing else.</li>
-<li>Scrolling is much smoother: hovering no longer rebuilds the charts, and no computation happens while drawing.</li>
+<li>Choose <b>Place the panels…</b> in the inspector and click where they are installed. The app works out <b>when neighboring buildings shade them</b> and how much energy that costs, and takes it into account in every forecast.</li>
+<li>Building heights come from OpenStreetMap (6 m when missing). Trees and terrain are not included.</li>
 </ul>
-<h2>Keyboard shortcuts changed</h2>
-<p>Projections takes ⌘3, so the following sections move: <b>History ⌘4</b> (was ⌘3), <b>Sun ⌘5</b> (was ⌘4), <b>Devices ⌘6</b> (was ⌘5). Now (⌘1) and Measurements (⌘2) are unchanged.</p>]]></description>
+<h2>Forecasts fitted to your panels</h2>
+<ul>
+<li>The app compares your clear-sky production with its solar model and applies the difference to every forecast. Hours when the battery is full are ignored, because production is then limited.</li>
+</ul>
+<h2>Smart CT through Home Assistant</h2>
+<ul>
+<li>If Home Assistant already reads your Smart CT, the app can now read the value from Home Assistant instead of competing for the meter (<i>Settings → Connection</i>). The access token stays in your Keychain.</li>
+</ul>
+<h2>Fixed</h2>
+<ul>
+<li><b>Projections counted grid power twice</b> in your typical consumption. The projected consumption was too high and the battery autonomy too pessimistic for homes that draw from the grid. Your recorded measurements were correct and are unchanged.</li>
+</ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.1.0/ZendureMonitor-3.1.0.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.2.0/ZendureMonitor-3.2.0.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="mhWpdbfXoTDxq/zwROsK70dOCjLUAkASzi0q8ndmc9klfmttOiNzehLOWpLY6ClMLpatPhUoH1eHcNCU1ddABg==" length="8117903" />
+        sparkle:edSignature="vI5N1gswgF8hA7Qo68+iYLNYvWA/0ubRf130NUlqwa2vaD0vAkiDVlCy2PUEQrcfRmjgR6xCyHEloRctHWlFBQ==" length="8454741" />
     </item>
 
   </channel>

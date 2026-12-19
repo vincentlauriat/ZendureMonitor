@@ -4,6 +4,8 @@
 
 **Projections** answers one question: *will the battery last?* It looks ahead — the next 24 hours, 48 h as an option — and is a **simulation only**: nothing is ever sent to the battery.
 
+![The Projections section: the battery level over 24 hours](../images/projections.png)
+
 ## The main chart
 
 One curve: the **projected battery level**, from now to the same time tomorrow (the day after in 48 h). Behind it, background bands say **who powers the home** at each moment:
