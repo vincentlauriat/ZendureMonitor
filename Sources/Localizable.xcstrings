@@ -601,9 +601,6 @@
     "Au moins un appareil est sous cette réserve : il va se recharger immédiatement DEPUIS LE RÉSEAU pour l'atteindre, à pleine puissance (environ 2,4 kW par SolarFlow). Pour l'éviter, appliquez la réserve quand la batterie est au-dessus." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "At least one device is below this reserve: it will immediately charge FROM THE GRID to reach it, at full power (about 2.4 kW per SolarFlow). To avoid this, apply the reserve when the battery is above it." } } }
     },
-    "Accès distant (optionnel)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remote access (optional)" } } }
-    },
     "Adresse IP ou nom d'hôte" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "IP address or hostname" } } }
     },
@@ -1378,12 +1375,6 @@
     "Source" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Source" } } }
     },
-    "Lecture directe sur le SolarFlow via le réseau local — recommandé : plus rapide et sans dépendre d'Internet." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reads the SolarFlow directly over the local network — recommended: faster and independent of the Internet." } } }
-    },
-    "Données via les serveurs Zendure (MQTT temps réel) — utile quand l'API locale de l'appareil est inaccessible. Lecture seule." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Data through Zendure's servers (real-time MQTT) — useful when the device's local API is unreachable. Read-only." } } }
-    },
     "Authorization Cloud Key" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Authorization Cloud Key" } } }
     },
@@ -1497,12 +1488,6 @@
     },
     "Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local uniquement (le cloud ne relaie pas ses mesures)." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter in the electrical panel: measures the home's real grid draw, shown in the flow diagram. Queried locally only (the cloud does not relay its readings)." } } }
-    },
-    "Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé). ⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tried when the primary address does not answer (a VPN like Tailscale is recommended). ⚠️ Never expose the SolarFlow directly to the Internet: its local API has no authentication." } } }
-    },
-    "Hôte de secours : uniquement en mode API locale (le mode Cloud est déjà accessible partout)." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fallback host: Local API mode only (Cloud mode is already reachable from anywhere)." } } }
     },
     "Historique 24/7 (optionnel)" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "24/7 history (optional)" } } }
@@ -1779,6 +1764,30 @@
     },
     "%lld %%" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld %%" } } }
+    },
+    "Collecteur" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Collector" } } }
+    },
+    "Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tried when the main address does not answer (a VPN such as Tailscale is recommended)." } } }
+    },
+    "L'app affiche le total de l'installation et le détail par appareil. L'hôte de secours s'applique au premier." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The app shows the installation total and the per-device detail. The fallback host applies to the first one." } } }
+    },
+    "Lecture directe sur le réseau local : recommandé." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Direct reading on the local network: recommended." } } }
+    },
+    "Options avancées" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Advanced options" } } }
+    },
+    "Secours" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fallback" } } }
+    },
+    "Via les serveurs Zendure, en lecture seule." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Through the Zendure servers, read-only." } } }
+    },
+    "⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "⚠️ Never expose the SolarFlow directly on the Internet: its local API has no authentication." } } }
     },
     "Basculer automatiquement" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Switch automatically" } } }
@@ -2388,9 +2397,6 @@
     },
     "Terminé" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } } }
-    },
-    "Tous les appareils sont interrogés à chaque rafraîchissement : l'app affiche le total de l'installation et le détail par appareil. L'hôte de secours (plus bas) s'applique au premier." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Every device is polled at each refresh: the app shows the installation total and the per-device detail. The fallback host (below) applies to the first one." } } }
     },
     "Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. La section Soleil en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "One array per roof orientation. Azimuth: 0° = north, 90° = east, 180° = due south, 270° = west. Tilt: 0° flat, 30° for a typical roof, 90° on a wall. The Sun section derives the sun's incidence on each array, its clear-sky output and its best hour." } } }
