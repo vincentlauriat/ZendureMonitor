@@ -16,6 +16,8 @@ Click the icon for a compact panel (the rows you choose: solar, battery, home, g
 
 New in 3.0: a **new Mac app built around one main window** with a sidebar (*Now*, *Measurements*, *History*, *Sun*, *Devices*), a regular Dock app with a *Go* menu (⌘1–⌘5), a compact **menu-bar panel** whose sun is tinted by where the house's power comes from (green leaf, blue battery, orange bolt, red offline), the **Sankey** as the hero of *Now*, a full-bleed **Sun** section with an inspector, a Layers menu and Liquid Glass, **Adjust Limits…** with the same safety confirmations plus a dated write log and *Restore previous values*, **six-pane Settings**, a skippable **first-run welcome**, **redesigned widgets** (small ring, medium three columns, large 0–24 h curve with savings and 14-day bars), read-only **Shortcuts/Siri** actions, a new layered **app icon**, and two years of local history. See the [3.0 release notes](release/release-notes-3.0.0.md). **3.0.1** fixes home consumption while exporting to the grid ([notes](release/release-notes-3.0.1.md)). **3.0.2** shows the battery level in kWh next to the percentage ([notes](release/release-notes-3.0.2.md)).
 
+New in 3.2: the **Sun** section becomes a **replayable day** — a ±48 h strip drives the 3D scene, replaying your measurements before now and playing the projection after, with links from and to *Measurements* and *Projections*; **neighborhood shade** on your panels computed from OpenStreetMap buildings and included in every forecast; forecasts **fitted to your measured clear-sky production**; the **Smart CT through Home Assistant**; and a fix for Projections, which counted grid power twice in typical consumption. See the [3.2 release notes](release/release-notes-3.2.0.md).
+
 New in 3.1: a **Projections** section (⌘3) that answers "will the battery get me through the day?" with one chart of the projected battery level over the next 24 h (48 h optional), a one-sentence verdict, three tiles (autonomy, grid, self-sufficiency) and a visual **What if…** card (sky, home consumption, one appliance) — simulation only, nothing is sent to the battery; **Measurements** now continues today's measured curves with a dashed forecast after a *Now* marker, and scrolls smoothly. Shortcuts move: History ⌘4, Sun ⌘5, Devices ⌘6. See the [3.1 release notes](release/release-notes-3.1.0.md).
 
 New in 2.6: day curves and totals are kept **on your Mac for two years**, every view uses **one colour per energy source**, VoiceOver describes every chart and *Reduce Motion* is honoured, plus **keyboard shortcuts** (⌘1–⌘3, ⌘R, ⇧⌘E, ⌘←/⌘→) and `zendure-monitor://` links.
@@ -64,7 +66,7 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 
 ## Screenshots
 
-> Main-window and Sun captures are from 3.0; the two menu-bar panel images are still 2.x captures (same content, older layout).
+> Captures are from 3.2, with demonstration data and a fictional neighborhood.
 
 | Light | Dark |
 |:---:|:---:|
@@ -88,13 +90,13 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 
 ![The Now section: the energy flow as a Sankey, then the Solar, Battery, Home and Grid tiles](docs/dashboard.png)
 
-The flow card alone — batteries full, the panels' 580 W flow through the SolarFlow to the house; ribbon width is the wattage:
+The flow card alone — the panels' 1.24 kW split between the house (200 W) and the batteries (1.04 kW); ribbon width is the wattage:
 
 ![Energy flow as a Sankey](docs/dashboard-sankey.png)
 
-**Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene with real shadows. A ±48 h **strip** of production and consumption drives everything: before now the scene replays your measurements (gaps stay gaps), after now it plays the projection. Click where the panels are installed and the app computes **when neighbouring buildings shade them** and factors it into every forecast (OSM heights, 6 m when missing; no trees or terrain). The clear-sky model is also **fitted to your measured clear-sky hours** (`SolarGain`). The inspector holds the moment's production against what is possible, the shade, local ephemerides (NOAA algorithm, computed on the Mac), the weather (Open-Meteo) and live **azimuth and tilt sliders**.
+![Projections — the battery level over the next 24 hours](docs/projections.png)
 
-![Sun](docs/sunroad.png)
+**Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene with real shadows. A ±48 h **strip** of production and consumption drives everything: before now the scene replays your measurements (gaps stay gaps), after now it plays the projection. Click where the panels are installed and the app computes **when neighbouring buildings shade them** and factors it into every forecast (OSM heights, 6 m when missing; no trees or terrain). The clear-sky model is also **fitted to your measured clear-sky hours** (`SolarGain`). The inspector holds the moment's production against what is possible, the shade, local ephemerides (NOAA algorithm, computed on the Mac), the weather (Open-Meteo) and live **azimuth and tilt sliders**.
 
 ## Supported hardware
 
@@ -387,6 +389,7 @@ To publish a beta: `CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1`. The script 
 - [x] v2.5.0 — Measurements tab: date picker, Week / Month / Year totals (app + collector `/totals`, coverage shown)
 - [x] v2.5.1 — automatic update checks start at launch (they previously waited for a first manual check)
 - [x] v2.5.2 — battery charts charge-up / discharge-down, forecast overlaid on measured production, day charts on one time scale with a shared hover cursor, cloud connection row, VoiceOver menu bar label, 121 missing translations, history renders without disk reads
+- [x] v3.2.0 — **replayable Sun**: ±48 h strip driving the 3D scene (measurements, then projection), building shade on the panels (`Shading`), solar forecast fitted to measurements (`SolarGain`), Smart CT through Home Assistant; fix: grid draw counted once in typical consumption
 - [x] v3.1.0 — **Projections** section (⌘3): one hero chart of the projected battery level on source bands, verdict + autonomy / grid / self-sufficiency tiles, visual *What if…* scenarios (sky, consumption, appliance), measured-learned battery calibration (`EnergyForecast`); Measurements continue today's curves with a dashed forecast; smoother scrolling; History ⌘4, Sun ⌘5, Devices ⌘6
 - [x] v3.0 — **full UX overhaul** (macOS 26): one main window with sidebar (Now, Measurements, History, Sun, Devices), regular Dock app, compact menu-bar panel with a four-state supply-tinted sun, Sankey hero, full-bleed Sun with inspector/Layers/Liquid Glass, Adjust Limits with dated write log and restore, six-pane Settings, first-run welcome, redesigned widgets, read-only Shortcuts/Siri actions, layered app icon, EnergyStore (2-year local history)
 - [ ] Next — SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT
