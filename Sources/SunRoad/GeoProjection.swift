@@ -44,6 +44,13 @@ enum GeoProjection {
         return (east, north)
     }
 
+    /// Inverse de `meters` : coordonnées d'un point de la scène.
+    static func coordinate(east: Double, north: Double,
+                           originLat: Double, originLon: Double) -> (lat: Double, lon: Double) {
+        (originLat + north / Self.metersPerDegreeLatitude,
+         originLon + east / (cos(originLat * .pi / 180) * Self.metersPerDegreeLongitude))
+    }
+
     /// Centre de l'emprise (moyenne des sommets — suffisant pour trier par
     /// distance et repérer la maison).
     static func centroid(of building: SunRoadBuilding) -> SunRoadBuilding.GeoPoint {

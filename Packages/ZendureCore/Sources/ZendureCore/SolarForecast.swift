@@ -32,7 +32,7 @@ public enum SolarForecast {
     public static func curve(calendar: Calendar = .current,
                       arrays: [PanelArray], latitude: Double, longitude: Double,
                       from start: Date, hours: Double = 24, stepMinutes: Int = 15,
-                      cloudCover: [CloudCover]) -> [Point] {
+                      cloudCover: [CloudCover], correction: SolarCorrection = .none) -> [Point] {
         guard !arrays.isEmpty, !cloudCover.isEmpty, stepMinutes > 0 else { return [] }
         let step = TimeInterval(stepMinutes * 60)
         let steps = Int((hours * 3600 / step).rounded(.down))
@@ -44,7 +44,7 @@ public enum SolarForecast {
                                       calendar: calendar)
             let clearSky = sun.elevation > 0
                 ? SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
-                                              sunAzimuth: sun.azimuth)
+                                              sunAzimuth: sun.azimuth, correction: correction)
                 : 0
             points.append(Point(date: date,
                                 watts: clearSky * EnergyMath.cloudFactor(coverPercent: cover)))
@@ -59,7 +59,8 @@ public enum SolarForecast {
         return points.reduce(0) { $0 + $1.watts * stepHours }
     }
 
-    private static func cover(at date: Date, in hourly: [CloudCover]) -> Double? {
+    /// Nébulosité prévue à un instant, nil hors de la météo connue.
+    public static func cover(at date: Date, in hourly: [CloudCover]) -> Double? {
         hourly.first { date >= $0.hourStart && date < $0.hourStart.addingTimeInterval(3600) }?.percent
     }
 }

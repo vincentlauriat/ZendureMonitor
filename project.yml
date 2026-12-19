@@ -99,6 +99,8 @@ targets:
       - path: Sources/SunRoad/SunRoadGeometry.swift
       - path: Sources/SunRoad/GeoProjection.swift
       - path: Sources/SunRoad/OverpassService.swift
+      - path: Sources/SunRoad/SunSite.swift
+      - path: Sources/SunRoad/SunTimeline.swift
       - path: Sources/Monitor.swift
       - path: Sources/MonitorDependencies.swift
       - path: Sources/EnergyStore.swift
