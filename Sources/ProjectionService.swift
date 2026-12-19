@@ -255,6 +255,7 @@ final class ProjectionService: ObservableObject {
         let stored = storedLocation()
         guard stored != location else { return }
         location = stored
+        shading = nil
         weather.refresh(latitude: stored.lat, longitude: stored.lon)
         requestRefresh()
     }

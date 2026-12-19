@@ -219,6 +219,8 @@ struct SunRoadView: View {
         playing = false
         // Revenir tout près de maintenant, c'est revenir au direct.
         selected = abs(date.timeIntervalSince(now)) < 450 ? nil : date
+        // En direct, la frise suit maintenant : un vieil ancrage la ferait sauter.
+        if selected == nil { anchor = nil }
     }
 
     /// Rejoue le temps : une journée en un quart de minute environ.
