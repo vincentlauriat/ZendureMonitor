@@ -12,7 +12,7 @@ Ouvrez-la depuis l'icône **jauge bleue** de l'en-tête du panneau, ou d'un doub
 
 ![La section Maintenant de la fenêtre principale](../images/now.png)
 
-*La section Maintenant (3.0) : le flux d'énergie en Sankey en haut, puis les tuiles Solaire, Batterie, Maison et Réseau et la courbe du jour.*
+*La section Maintenant : le flux d'énergie en Sankey en haut, puis les tuiles Solaire, Batterie, Maison et Réseau et la courbe du jour.*
 
 ## Le flux d'énergie : deux représentations
 
@@ -36,7 +36,7 @@ Ici, c'est la **largeur du ruban qui vaut les watts** : la répartition se lit d
 
 ![Le flux d'énergie en Sankey](../images/now-flow.png)
 
-*Le flux d'énergie en Sankey (3.0) : batteries pleines, les 580 W des panneaux traversent le SolarFlow vers la maison ; la largeur des rubans est la puissance.*
+*Le flux d'énergie en Sankey : les 1,24 kW des panneaux se partagent entre la maison (200 W) et les batteries (1,04 kW) ; la largeur des rubans est la puissance.*
 
 Deux points de lecture importants :
 

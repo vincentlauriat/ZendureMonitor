@@ -1,6 +1,6 @@
 # La section Soleil (3D)
 
-> **Prochaine version :** la section est refaite autour de la **journée rejouable**. La capture ci-dessous montre encore l'ancienne présentation.
+> **Nouveau en 3.2 :** la section est refaite autour de la **journée rejouable**. Capture réalisée avec des données de démonstration et un quartier fictif.
 
 ![La section Soleil : le quartier OpenStreetMap en 3D, la maison et la course du soleil](../images/sunroad.png)
 

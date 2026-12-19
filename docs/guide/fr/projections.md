@@ -4,6 +4,8 @@
 
 La section **Projections** répond à une question : *la batterie va-t-elle tenir ?* Elle regarde devant — les 24 prochaines heures, 48 h en option — et ne sert qu'à **simuler** : rien n'est jamais envoyé à la batterie.
 
+![La section Projections : le niveau de batterie sur 24 heures](../images/projections.png)
+
 ## Le graphique principal
 
 Une seule courbe : le **niveau de batterie projeté**, de maintenant à la même heure demain (après-demain en 48 h). Derrière, des bandes de fond disent **qui alimente la maison** à chaque instant :

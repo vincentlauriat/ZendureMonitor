@@ -1,6 +1,6 @@
 # The Sun section (3D)
 
-> **Next version:** the section is rebuilt around the **replayable day**. The screenshot below still shows the former layout.
+> **New in 3.2:** the section is rebuilt around the **replayable day**. The screenshot uses demonstration data and a fictional neighborhood.
 
 ![The Sun section: the OpenStreetMap neighborhood in 3D, the house and the sun's path](../images/sunroad.png)
 
