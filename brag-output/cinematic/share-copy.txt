@@ -1,0 +1,1 @@
+Every day, the sun hits your roof. Now you can replay it. Zendure Monitor 3.2: your Zendure SolarFlow live in the macOS menu bar, every watt accounted for, your street in 3D under the real sun. Free and open source for macOS 26: github.com/vincentlauriat/ZendureMonitor

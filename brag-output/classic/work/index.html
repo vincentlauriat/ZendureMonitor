@@ -1,0 +1,198 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--bg:#0b0d14;--card:#151824;--text:#e9ecf5;--muted:#98a1b8;--accent:#facc15;--border:#232838}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+.scene{position:absolute;inset:0;opacity:0}
+.glow{position:absolute;inset:0;background:radial-gradient(1100px 700px at 50% 55%,rgba(250,204,21,.10),transparent 70%)}
+/* capsule */
+#cap{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;align-items:center;gap:14px;white-space:nowrap;
+  font-size:40px;font-weight:600;letter-spacing:.01em;padding:4px 14px;border-radius:10px;height:56px}
+#cap .w{font-variant-numeric:tabular-nums}
+#ring{position:absolute;border:3px solid var(--accent);border-radius:40px;opacity:0}
+.h1{font-size:96px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.h2{font-size:58px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.sub{font-size:34px;color:var(--muted);line-height:1.35}
+.em{color:var(--accent)}
+/* desktop */
+#desk{position:absolute;inset:0;background:linear-gradient(135deg,#132a4a 0%,#0f3d55 55%,#0b1c2e 100%)}
+#bar{position:absolute;left:0;top:0;width:1920px;height:44px;background:rgba(20,24,36,.72);backdrop-filter:blur(10px);
+  display:flex;align-items:center;font-size:24px;font-weight:500;color:#eef1f8;padding:0 26px;gap:34px}
+#bar .r{margin-left:auto;display:flex;gap:30px;align-items:center;color:#dfe4ee}
+#panelWin{position:absolute;width:460px;height:402px;overflow:hidden;border-radius:16px;
+  box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08)}
+#panelWin img{width:460px;display:block}
+#cursor{position:absolute;width:34px;height:34px}
+/* terminal */
+#term{position:absolute;left:460px;top:320px;width:1000px;background:#10131d;border:1px solid var(--border);border-radius:18px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55);padding:30px 40px 36px;font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:30px;line-height:1.6}
+#term .dots{display:flex;gap:10px;margin-bottom:18px}
+#term .dots i{width:15px;height:15px;border-radius:50%;background:#3a3f52;display:block}
+.k{color:#8fb4ff}.n{color:var(--accent);font-weight:600}.s{color:#9be29b}.c{color:var(--muted)}
+.jl,.jl2{opacity:0}
+/* image cards */
+.card{position:absolute;border-radius:22px;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07)}
+.card img{display:block;width:100%}
+.scrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,10,16,.92) 0%,rgba(8,10,16,.55) 30%,transparent 55%)}
+#sunGlow{position:absolute;width:160px;height:160px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,240,120,.95) 0%,rgba(250,204,21,.45) 25%,rgba(250,204,21,0) 70%)}
+</style></head>
+<body>
+
+<!-- S2 desktop (sits below capsule) -->
+<div class="scene" id="s2">
+  <div id="desk"></div>
+  <div id="bar"><span style="font-size:26px"></span><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span>
+    <span class="abs" style="left:1330px;top:8px">🔋</span><span class="abs" style="left:1390px;top:8px">Wi‑Fi</span><span class="abs" style="right:26px;top:8px">Sat 19 Dec 11:10</span></div>
+  <div class="abs" id="s2text" style="left:150px;top:380px;width:1000px">
+    <div class="h1" id="s2a">Zendure Monitor</div>
+    <div class="sub" id="s2b" style="margin-top:22px;font-size:40px;color:#c9d3e6">Your Zendure SolarFlow battery,<br>live in the macOS menu bar.</div>
+  </div>
+  <div id="panelWin"><img id="panelImg" src="panel-dark.png"></div>
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l17 10-7.5 1.6L9 21z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>
+</div>
+
+<!-- S1 hook -->
+<div class="scene" id="s1"><div class="glow"></div>
+  <div class="abs h2" id="s1t" style="left:0;width:1920px;top:690px;text-align:center;font-size:72px;font-weight:700">Your roof, <span class="em">live.</span></div>
+</div>
+
+<!-- S3 local -->
+<div class="scene" id="s3"><div class="glow"></div>
+  <div class="abs h2" id="s3t" style="left:0;width:1920px;top:150px;text-align:center">No cloud. No account. <span class="em">Just your LAN.</span></div>
+  <div class="abs sub" id="s3s" style="left:0;width:1920px;top:240px;text-align:center;font-size:32px">From the battery. And your Smart CT, even via Home Assistant.</div>
+  <div id="term"><div class="dots"><i></i><i></i><i></i></div>
+    <div><span class="c">GET</span> <span id="typed"></span></div>
+    <div class="jl">{</div>
+    <div class="jl">&nbsp;&nbsp;<span class="k">"product"</span>: <span class="s">"solarFlow2400Pro"</span>,</div>
+    <div class="jl">&nbsp;&nbsp;<span class="k">"solarInputPower"</span>: <span class="n">1245</span>,</div>
+    <div class="jl">&nbsp;&nbsp;<span class="k">"electricLevel"</span>: <span class="n">32</span>,</div>
+    <div class="jl">&nbsp;&nbsp;<span class="k">"outputHomePower"</span>: <span class="n">200</span></div>
+    <div class="jl">}</div>
+    <div class="ha" style="margin-top:14px"><span class="c">GET</span> <span id="typed2"></span></div>
+    <div class="jl2">{<span class="k">"state"</span>: <span class="s">"<span class="n">0</span>"</span>, <span class="k">"unit_of_measurement"</span>: <span class="s">"W"</span>}</div>
+  </div>
+</div>
+
+<!-- S4 sankey -->
+<div class="scene" id="s4"><div class="glow"></div>
+  <div class="abs h2" id="s4t" style="left:0;width:1920px;top:80px;text-align:center">See where <span class="em">every watt</span> goes.</div>
+  <div class="abs sub" id="s4s" style="left:0;width:1920px;top:168px;text-align:center;font-size:32px">Home use, <span class="em">measured by your Smart CT.</span></div>
+  <div class="card" id="sk" style="width:1120px;left:400px;top:240px"><img src="now.png">
+    <div id="ctRing" style="position:absolute;left:222px;top:582px;width:438px;height:119px;border:4px solid var(--accent);border-radius:18px;opacity:0;box-shadow:0 0 40px rgba(250,204,21,.5)"></div></div>
+</div>
+
+<!-- S5 sunroad -->
+<div class="scene" id="s5">
+  <canvas id="dayC" width="1920" height="1280" class="abs" style="left:0;top:0;transform-origin:50% 35%"></canvas>
+  <div class="scrim"></div>
+  <div class="abs" id="s5t" style="left:135px;top:690px;width:1650px">
+    <div class="h2" style="font-size:66px;font-weight:700">Replay your day in 3D.<br><span class="em">Then see what comes next.</span></div>
+  </div>
+  <canvas id="stripC" width="1650" height="150" class="abs" style="left:135px;top:875px;border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.1)"></canvas>
+</div>
+
+<!-- S6 outro -->
+<div class="scene" id="s6"><div class="glow"></div>
+  <img id="icon" src="icon_512.png" class="abs" style="width:250px;left:835px;top:170px">
+  <div class="abs h1" id="o1" style="left:0;width:1920px;top:450px;text-align:center">Zendure Monitor</div>
+  <div class="abs sub" id="o2" style="left:0;width:1920px;top:580px;text-align:center;font-size:38px;color:#c9d3e6">Free · open source · macOS 26+</div>
+  <div class="abs" id="o3" style="left:0;width:1920px;top:660px;text-align:center;font-size:32px;color:var(--accent);font-weight:500">github.com/vincentlauriat/ZendureMonitor</div>
+</div>
+
+<!-- capsule lives on top of all scenes (shared between S1 and S2) -->
+<div id="ring"></div>
+<div id="cap"><span>☀️</span><span class="w" id="watts">0 W</span></div>
+
+<script>
+// A real day replayed by the app: 161 rendered frames of the Sun scene and its strip.
+const DAY=[...Array(161).keys()].map(k=>String(k).padStart(3,'0'));
+document.write('<div style="display:none">'+DAY.map(k=>`<img id="d${k}" src="../../assets/day/${k}.jpg"><img id="s${k}" src="../../assets/day/s${k}.jpg">`).join('')+'</div>');
+function day(p){const k=DAY[Math.round(Math.min(1,Math.max(0,p))*160)];
+  for(const [c,i] of [['dayC','d'],['stripC','s']]){const el=document.getElementById(c),im=document.getElementById(i+k);el.getContext('2d').drawImage(im,0,0,el.width,el.height);}}
+</script>
+<script>
+const kw=w=>w<1000?w+' W':(w/1000).toFixed(2)+' kW';
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eback=x=>{const c=1.5;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const lerp=(a,b,p)=>a+(b-a)*p;
+// fade in at a, out at b (dip through bg)
+const vis=(t,a,b,fi=.3,fo=.3)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+function rise(el,t,a,d=.5,dy=30){const p=eo(seg(t,a,a+d));el.style.opacity=p;el.style.transform=`translateY(${(1-p)*dy}px)`}
+
+const CAP_BIG={x:960,y:470,s:3.4}, CAP_BAR={x:1580,y:22,s:.55};
+function render(t){
+  // ---- S1 + capsule ----
+  const s1=1-seg(t,2.8,3.3); $('s1').style.opacity=s1;
+  const w=Math.round(1240*eo(seg(t,.35,1.9))); $('watts').textContent=kw(w);
+  const capW=$('cap').offsetWidth, capH=$('cap').offsetHeight;
+  const m=eio(seg(t,2.75,3.5));
+  const cx=lerp(CAP_BIG.x,CAP_BAR.x,m), cy=lerp(CAP_BIG.y,CAP_BAR.y,m), cs=lerp(CAP_BIG.s,CAP_BAR.s,m);
+  const pop=t<.6?eback(seg(t,0,.6)):1;
+  const sc=cs*(.6+.4*pop);
+  const cap=$('cap');
+  cap.style.transform=`translate(${cx-capW*sc/2}px,${cy-capH*sc/2}px) scale(${sc})`;
+  cap.style.background=`rgba(255,255,255,${lerp(.07,0,m)})`;
+  cap.style.boxShadow=m<1?`0 0 0 ${lerp(1,0,m)}px rgba(255,255,255,.12), 0 20px 60px rgba(0,0,0,${lerp(.45,0,m)})`:'none';
+  // click highlight in menu bar
+  const hl=t>=4.0&&t<7.2?1:0; if(m>=1) cap.style.background=hl?'rgba(255,255,255,.22)':'transparent';
+  cap.style.opacity=t<6.75?1:1-seg(t,6.75,7.0);
+  if(t>=7.0) cap.style.opacity=0;
+  // poll pulse ring
+  const rp=seg(t,2.05,2.75); const ring=$('ring');
+  if(rp>0&&rp<1){const rw=capW*CAP_BIG.s*(1+.25*rp), rh=capH*CAP_BIG.s*(1+.5*rp);
+    Object.assign(ring.style,{left:(CAP_BIG.x-rw/2)+'px',top:(CAP_BIG.y-rh/2)+'px',width:rw+'px',height:rh+'px',opacity:.7*(1-rp)});}
+  else ring.style.opacity=0;
+  rise($('s1t'),t,.9,.5);
+  // ---- S2 desktop ----
+  $('s2').style.opacity=Math.min(seg(t,2.85,3.4),1-seg(t,6.75,7.0));
+  const mp=eio(seg(t,3.45,3.95)); // cursor travel
+  const curX=lerp(1150,CAP_BAR.x+5,mp), curY=lerp(560,CAP_BAR.y+4,mp);
+  const press=(t>3.98&&t<4.1)?.85:1;
+  $('cursor').style.transform=`translate(${curX}px,${curY}px) scale(${press})`;
+  $('cursor').style.opacity=t<3.35?0:(t>4.6?1-seg(t,4.6,4.9):1);
+  const dp=eo(seg(t,4.05,4.45));
+  const pw=$('panelWin'); pw.style.left=(CAP_BAR.x-230)+'px'; pw.style.top='54px';
+  pw.style.opacity=dp; pw.style.transform=`translateY(${(1-dp)*-24}px) scale(${.97+.03*dp})`; pw.style.transformOrigin='50% 0';
+  rise($('s2a'),t,4.2,.5); rise($('s2b'),t,4.45,.5);
+  // ---- S3 ----
+  $('s3').style.opacity=vis(t,7.0,10.55);
+  rise($('s3t'),t,7.1,.45); rise($('s3s'),t,7.3,.45);
+  const url='http://<device>/properties/report';
+  $('typed').textContent=url.slice(0,Math.round(url.length*seg(t,7.5,8.1)));
+  const url2='http://<ha>:8123/api/states/sensor.smart_ct';
+  $('typed2').textContent=url2.slice(0,Math.round(url2.length*seg(t,8.85,9.45)));
+  document.querySelector('.ha').style.opacity=t<8.8?0:1;
+  rise(document.querySelector('.jl2'),t,9.55,.3,12);
+  document.querySelectorAll('.jl').forEach((el,i)=>{rise(el,t,8.15+i*.08,.3,12)});
+  document.querySelectorAll('#term .n').forEach((el,i)=>{const g=seg(t,9.75+i*.12,10.0+i*.12);
+    el.style.textShadow=`0 0 ${18*g}px rgba(250,204,21,${.9*g})`});
+  // ---- S4 ----
+  $('s4').style.opacity=vis(t,10.5,14.05);
+  rise($('s4t'),t,10.65,.5); rise($('s4s'),t,11.0,.45);
+  const rg=eo(seg(t,11.5,11.9)); $('ctRing').style.opacity=rg; $('ctRing').style.transform=`scale(${1.08-.08*rg})`;
+  const kp=seg(t,10.5,14.05); const sk=$('sk');
+  const skIn=eo(seg(t,10.75,11.3));
+  sk.style.opacity=skIn; sk.style.transform=`translateY(${(1-skIn)*40}px) scale(${1+.05*kp})`;
+  // ---- S5 ----
+  $('s5').style.opacity=vis(t,14.0,17.55);
+  const zp=eio(seg(t,14.0,17.55));
+  $('dayC').style.transform=`translateY(-40px) scale(${lerp(1,1.05,zp)})`;
+  if(t>=13.9&&t<17.7) day(seg(t,14.15,17.35));
+  rise($('s5t'),t,14.35,.55);
+  // ---- S6 ----
+  $('s6').style.opacity=seg(t,17.5,17.8);
+  const ip=seg(t,17.6,18.2); $('icon').style.opacity=clamp(ip*3);
+  $('icon').style.transform=`scale(${ip>0?eback(ip):.6})`;
+  rise($('o1'),t,17.95,.5); rise($('o2'),t,18.25,.5); rise($('o3'),t,18.5,.5);
+}
+window.render=render; render(0);
+</script>
+</body></html>
