@@ -1,0 +1,1 @@
+One more thing… it's free. Zendure Monitor puts your Zendure SolarFlow battery live in the macOS menu bar, every 5 seconds, straight off your LAN. New in 3.2: replay the sun over your street, your day as measured, then the forecast. Open source, macOS 26: github.com/vincentlauriat/ZendureMonitor
