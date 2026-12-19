@@ -199,6 +199,13 @@ struct DayCurvesView: View {
             .keyboardShortcut(.rightArrow, modifiers: .command)
             .help("Jour mesuré suivant")
             .accessibilityLabel(Text("Jour mesuré suivant"))
+
+            Button {
+                let midnight = Monitor.date(fromDayKey: day) ?? .now
+                MainNavigation.shared.showSun(at: isToday ? .now : midnight.addingTimeInterval(12 * 3600))
+            } label: { Image(systemName: MainSection.sun.systemImage) }
+            .help("Voir cette journée dans Soleil")
+            .accessibilityLabel(Text("Voir cette journée dans Soleil"))
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -725,6 +732,12 @@ struct SharedHover: ViewModifier {
                     Rectangle()
                         .fill(.clear)
                         .contentShape(Rectangle())
+                        // L'heure survolée s'ouvre dans la scène Soleil.
+                        .onTapGesture {
+                            if let date = hover.date { MainNavigation.shared.showSun(at: date) }
+                        }
+                        .pointerStyle(.link)
+                        .help(Text("Cliquez pour voir ce moment dans Soleil"))
                         .onContinuousHover { phase in
                             switch phase {
                             case .active(let location):

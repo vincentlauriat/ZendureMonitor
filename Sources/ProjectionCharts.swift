@@ -449,6 +449,19 @@ struct DayStoryChart: View, Equatable {
                         .onHover { inside in
                             if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
                         }
+                } else {
+                    Rectangle()
+                        .fill(.clear)
+                        .contentShape(Rectangle())
+                        .onTapGesture { location in
+                            guard let plot = proxy.plotFrame else { return }
+                            let x = location.x - geometry[plot].origin.x
+                            if let date: Date = proxy.value(atX: x), domain.contains(date) {
+                                MainNavigation.shared.showSun(at: date)
+                            }
+                        }
+                        .pointerStyle(.link)
+                        .help(Text("Cliquez pour voir ce moment dans Soleil"))
                 }
             }
         }

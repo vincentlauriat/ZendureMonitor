@@ -1,55 +1,42 @@
 import SwiftUI
 import ZendureCore
 
-/// Contenu de l'inspecteur de la section Soleil — hérite des cartes de
-/// l'ancienne fenêtre Soleil (fusion Phase E), rangées en trois groupes :
-/// Prévision, Soleil, Champs de panneaux. Les cartes restent repliables
-/// (mêmes clés). Les sliders d'orientation écrivent `sunArrays` : les
-/// panneaux pivotent dans la scène pendant le geste.
+/// Inspecteur de Soleil : ce que vaut l'instant affiché, l'ombre du quartier,
+/// les repères du jour, puis les champs de panneaux. Les curseurs
+/// d'orientation écrivent `sunArrays` : les panneaux pivotent dans la scène
+/// pendant le geste.
 struct SunRoadSidebar: View {
-    @EnvironmentObject private var monitor: Monitor
+    @EnvironmentObject private var projections: ProjectionService
+    let moment: SunMoment
+    /// Nébulosité (%) à l'instant affiché.
+    let cloud: Double?
+    let correction: SolarCorrection
+    /// Le modèle est calé sur des mesures (et non laissé à 1).
+    let learntGain: Bool
     @ObservedObject var weather: WeatherService
-    var latitude: Double
-    var longitude: Double
-    var date: Date
+    let latitude: Double
+    let longitude: Double
+    let isLive: Bool
+    @Binding var picking: SunRoadPicking
 
     @AppStorage(PanelArrayStore.key) private var arraysJSON: String = ""
+    @State private var showsSunDetails = false
 
     private var arrays: [PanelArray] { PanelArrayStore.decode(arraysJSON) }
-    private var installedPeak: Double { arrays.reduce(0) { $0 + $1.peakWatts } }
+    private var date: Date { moment.date }
 
     var body: some View {
         let sun = SunCalc.compute(at: date, latitude: latitude, longitude: longitude)
         let track = SunCalc.track(on: date, latitude: latitude, longitude: longitude)
-        let twilight = SunCalc.twilight(on: date, latitude: latitude, longitude: longitude)
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                group("Prévision") {
-                    productionCard()
-                    yieldCard(sun, track: track)
-                    weatherCard(sun)
-                }
-                group("Soleil") {
-                    ephemeridesCard(sun)
-                    lightCard(sun, twilight: twilight)
-                }
-                group("Champs de panneaux") {
-                    orientationsCard(sun, track: track)
-                }
+            VStack(alignment: .leading, spacing: 14) {
+                momentCard(sun)
+                shadeCard(track: track)
+                sunCard(sun)
+                weatherCard
+                arraysCard(sun, track: track)
             }
             .padding(12)
-        }
-    }
-
-    /// Un groupe de cartes sous un titre de section.
-    private func group<Content: View>(_ title: LocalizedStringKey,
-                                      @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
-            content()
         }
     }
 
@@ -65,229 +52,207 @@ struct SunRoadSidebar: View {
         )
     }
 
-    // MARK: - Champs de panneaux (sliders branchés sur la 3D)
+    // MARK: - L'instant affiché
 
-    private func orientationsCard(_ sun: SunCalc.Ephemeris, track: [SunCalc.Position]) -> some View {
-        MetricCard(title: "Orientations", systemImage: "square.stack.3d.up",
-                   collapseKey: "sunroadCollapseArrays",
-                   collapsedSummary: Format.watts(SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation, sunAzimuth: sun.azimuth))) {
-            if arrays.isEmpty {
-                Text("Décrivez vos champs de panneaux dans Réglages → Installation (puissance crête, azimut, inclinaison) : ils apparaîtront dans la scène et ici, avec leurs curseurs d'orientation.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                let clearSkyTotal = SolarGeometry.clearSkyWatts(for: arrays,
-                                                                sunElevation: sun.elevation,
-                                                                sunAzimuth: sun.azimuth)
-                VStack(spacing: 10) {
-                    ForEach(Array(arrays.enumerated()), id: \.element.id) { index, array in
-                        if index > 0 { Divider() }
-                        SunRoadArrayRow(array: binding(for: array.id), index: index, sun: sun,
-                                        best: SolarGeometry.bestMoment(for: array, track: track),
-                                        dailyWh: SolarGeometry.clearSkyEnergyWh(for: [array], track: track))
-                    }
-                    Divider()
-                    VStack(spacing: 5) {
-                        LegendRow(color: .orange, label: "Total ciel clair maintenant",
-                                  value: Format.watts(clearSkyTotal))
-                        if let measured = monitor.state?.solarInputPower {
-                            LegendRow(color: .green, label: "Production mesurée", value: Format.watts(measured))
-                        }
-                        LegendRow(color: .gray, label: "Puissance crête installée",
-                                  value: Format.watts(installedPeak))
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Production (l'histogramme hérité)
-
-    private func productionCard() -> some View {
-        MetricCard(title: "Production", systemImage: "chart.bar.fill",
-                   collapseKey: "sunroadCollapseProduction",
-                   collapsedSummary: Format.kilowattHours(monitor.energyTodayWh)) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(Format.kilowattHours(monitor.energyTodayWh))
-                        .font(.title3.monospacedDigit().weight(.semibold))
-                    Text("aujourd'hui")
+    private func momentCard(_ sun: SunCalc.Ephemeris) -> some View {
+        MetricCard(title: "Production", systemImage: "sun.max.fill") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: moment.solar.map(Format.watts) ?? "—")
+                        .font(.system(.title, design: .rounded).weight(.semibold))
+                        .monospacedDigit()
+                    Text(SunRoadView.sourceLabel(moment.source))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Spacer()
-                    if monitor.peakTodayW > 0 {
-                        Text("pic \(Format.watts(monitor.peakTodayW))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                }
+                if arrays.isEmpty {
+                    note("Décrivez vos champs de panneaux dans Réglages → Installation pour comparer la production à ce que le soleil permet.")
+                } else if sun.elevation <= 0 {
+                    note("Le soleil est sous l'horizon.")
+                } else {
+                    expectedRows(sun)
+                }
+                if moment.source != .forecast {
+                    Button("Voir cette journée dans Mesures") {
+                        HistoryNavigation.shared.show(.history(day: DayKey.string(from: date)))
+                        MainNavigation.shared.show(.energy)
+                    }
+                } else {
+                    Button("Ouvrir Projections") { MainNavigation.shared.show(.projections) }
+                }
+            }
+            .controlSize(.small)
+        }
+    }
+
+    /// Mesuré face à attendu. L'attendu tient compte des nuages quand on les
+    /// connaît, du calage et de l'ombre ; le libellé dit lesquels.
+    @ViewBuilder
+    private func expectedRows(_ sun: SunCalc.Ephemeris) -> some View {
+        let clear = SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
+                                                sunAzimuth: sun.azimuth, correction: correction)
+        let expected = cloud.map { clear * EnergyMath.cloudFactor(coverPercent: $0) }
+        VStack(spacing: 5) {
+            LegendRow(color: EnergyPalette.solar.opacity(0.45), label: "Possible par ciel clair", value: Format.watts(clear))
+            if let expected, moment.source != .forecast {
+                LegendRow(color: EnergyPalette.solar.opacity(0.7), label: "Attendu avec ces nuages", value: Format.watts(expected))
+                if let solar = moment.solar, expected > 50 {
+                    LegendRow(color: EnergyPalette.solar, label: "Mesuré / attendu",
+                              value: "\(Int((solar / expected * 100).rounded())) %")
+                }
+            }
+        }
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Ombre du quartier
+
+    @ViewBuilder
+    private func shadeCard(track: [SunCalc.Position]) -> some View {
+        if !arrays.isEmpty {
+            let day = Shading.day(arrays: arrays, track: track, correction: correction)
+            MetricCard(title: "Ombre du quartier", systemImage: "building.2.fill") {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let day {
+                        if day.spans.isEmpty {
+                            Text("Aucun bâtiment ne fait d'ombre aux panneaux ce jour-là.")
+                                .font(.callout)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text(verbatim: day.spans.map { range($0.start, $0.end) }.joined(separator: "\n"))
+                                .font(.callout.weight(.medium).monospacedDigit())
+                            LegendRow(color: .gray, label: "Perdu par ciel clair",
+                                      value: Format.kilowattHours(day.lostWh) + " · "
+                                          + "\(Int((day.lostWh / max(day.clearSkyWh, 1) * 100).rounded())) %")
+                        }
+                        note("Calculé avec les hauteurs d'OpenStreetMap, 6 m quand elles manquent. Arbres et relief non compris.")
+                    } else if arrays.contains(where: { $0.placement != nil }) {
+                        note("Le quartier n'est pas encore chargé : l'ombre sera calculée ensuite.")
+                    } else {
+                        note("Indiquez où sont posés vos panneaux : l'app calculera quand les bâtiments voisins leur font de l'ombre, et en tiendra compte dans les prévisions.")
+                    }
+                    ForEach(Array(arrays.enumerated()), id: \.element.id) { index, array in
+                        placementRow(array, index: index)
                     }
                 }
-                DailyBarChart(days: monitor.dailyEnergy, color: .yellow)
-                    .frame(height: 64)
-                if monitor.historyFromServer {
-                    Text("Historique complet via le collecteur 24/7.")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                .controlSize(.small)
+            }
+        }
+    }
+
+    private func placementRow(_ array: PanelArray, index: Int) -> some View {
+        HStack(spacing: 8) {
+            if arrays.count > 1 {
+                Text(verbatim: SunRoadArrayRow.name(array, index: index))
+                    .font(.caption)
+                    .lineLimit(1)
+                Spacer()
+            }
+            if picking == .panels(array.id) {
+                Button("Annuler") { picking = .none }
+            } else if array.placement == nil {
+                Button("Placer les panneaux…") { picking = .panels(array.id) }
+            } else {
+                Button("Déplacer…") { picking = .panels(array.id) }
+                Button("Retirer l'emplacement") {
+                    var cleared = array
+                    cleared.placement = nil
+                    binding(for: array.id).wrappedValue = cleared
+                    projections.siteChanged()
                 }
             }
         }
     }
 
-    // MARK: - Éphémérides
+    // MARK: - Soleil
 
-    private func ephemeridesCard(_ sun: SunCalc.Ephemeris) -> some View {
-        let yesterday = SunCalc.compute(at: date.addingTimeInterval(-86400),
-                                        latitude: latitude, longitude: longitude)
-        return MetricCard(title: "Éphémérides", systemImage: "sun.horizon.fill",
-                          collapseKey: "sunroadCollapseEphemeris",
-                          collapsedSummary: time(sun.sunset)) {
-            VStack(spacing: 5) {
-                LegendRow(color: .orange, label: "Lever", value: time(sun.sunrise))
-                LegendRow(color: .yellow, label: "Midi solaire",
-                          value: time(sun.solarNoon) + " · " + relative(to: sun.solarNoon, from: date))
-                LegendRow(color: .indigo, label: "Coucher", value: time(sun.sunset))
-                LegendRow(color: .teal, label: "Durée du jour",
-                          value: Format.duration(minutes: sun.daylight / 60))
-                LegendRow(color: .mint, label: "Depuis hier",
-                          value: signedSeconds(sun.daylight - yesterday.daylight))
-                LegendRow(color: .gray, label: "Élévation actuelle",
-                          value: String(format: "%.1f° (max %.1f°)", sun.elevation, sun.maxElevation))
-                if let event = SunCalc.nextSolarEvent(after: date) {
-                    LegendRow(color: .purple, label: label(for: event.kind),
-                              value: event.date.formatted(date: .abbreviated, time: .omitted)
-                                  + " · " + relative(to: event.date, from: date))
-                }
-            }
-        }
-    }
-
-    // MARK: - Lumière et crépuscules
-
-    private func lightCard(_ sun: SunCalc.Ephemeris, twilight: SunCalc.Twilight) -> some View {
-        MetricCard(title: "Lumière et crépuscules", systemImage: "sparkles",
-                   collapseKey: "sunroadCollapseLight",
-                   collapsedSummary: range(sun.sunrise, sun.sunset)) {
+    private func sunCard(_ sun: SunCalc.Ephemeris) -> some View {
+        MetricCard(title: "Soleil", systemImage: "sun.horizon.fill",
+                   collapseKey: "sunroadCollapseEphemeris", collapsedSummary: range(sun.sunrise, sun.sunset)) {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(spacing: 5) {
-                    LegendRow(color: .indigo.opacity(0.6), label: "Aube astronomique",
-                              value: time(twilight.astronomicalDawn))
-                    LegendRow(color: .blue.opacity(0.7), label: "Aube nautique",
-                              value: time(twilight.nauticalDawn))
-                    LegendRow(color: .cyan, label: "Aube civile", value: time(twilight.civilDawn))
-                    LegendRow(color: .yellow, label: "Heure dorée du matin",
-                              value: range(sun.sunrise, twilight.goldenHourMorningEnd))
-                    LegendRow(color: .orange, label: "Heure dorée du soir",
-                              value: range(twilight.goldenHourEveningStart, sun.sunset))
-                    LegendRow(color: .cyan.opacity(0.8), label: "Crépuscule civil",
-                              value: time(twilight.civilDusk))
-                    LegendRow(color: .blue.opacity(0.7), label: "Crépuscule nautique",
-                              value: time(twilight.nauticalDusk))
-                    LegendRow(color: .indigo.opacity(0.6), label: "Crépuscule astronomique",
-                              value: time(twilight.astronomicalDusk))
+                    plainRow("Lever – coucher", range(sun.sunrise, sun.sunset))
+                    plainRow("Midi solaire", time(sun.solarNoon))
+                    plainRow("Hauteur", String(format: "%.0f° (max %.0f°)", sun.elevation, sun.maxElevation))
+                    plainRow("Direction", "\(Int(sun.azimuth.rounded()))° · " + Cardinal.label(azimuth: sun.azimuth))
+                    plainRow("Durée du jour", Format.duration(minutes: sun.daylight / 60))
                 }
-                Text("Heure dorée : soleil sous 6° d'élévation.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .help(Text("Heure dorée : soleil sous 6° d'élévation. Aube civile −6°, nautique −12°, astronomique −18°."))
-            }
-        }
-    }
-
-    // MARK: - Productible théorique
-
-    @ViewBuilder
-    private func yieldCard(_ sun: SunCalc.Ephemeris, track: [SunCalc.Position]) -> some View {
-        MetricCard(title: "Productible théorique", systemImage: "gauge.with.needle",
-                   collapseKey: "sunroadCollapseYield") {
-            if arrays.isEmpty {
-                Text("Renseignez au moins un champ de panneaux dans Réglages → Installation pour estimer le productible et le rendement.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                let clearSky = SolarGeometry.clearSkyWatts(for: arrays,
-                                                           sunElevation: sun.elevation,
-                                                           sunAzimuth: sun.azimuth)
-                let dailyWh = SolarGeometry.clearSkyEnergyWh(for: arrays, track: track)
-                VStack(alignment: .leading, spacing: 8) {
-                    VStack(spacing: 5) {
-                        LegendRow(color: .yellow, label: "Ciel clair maintenant", value: Format.watts(clearSky))
-                        if let measured = monitor.state?.solarInputPower {
-                            LegendRow(color: .green, label: "Production mesurée", value: Format.watts(measured))
-                            if clearSky > 10 {
-                                LegendRow(color: .teal, label: "Rendement estimé",
-                                          value: "\(Int((measured / clearSky * 100).rounded())) %")
-                            }
-                        }
-                        LegendRow(color: .orange, label: "Énergie ciel clair du jour",
-                                  value: Format.kilowattHours(dailyWh))
-                        LegendRow(color: .green, label: "Énergie mesurée du jour",
-                                  value: Format.kilowattHours(monitor.energyTodayWh))
-                        if dailyWh > 100 {
-                            LegendRow(color: .teal, label: "Part du potentiel du jour",
-                                      value: "\(Int((monitor.energyTodayWh / dailyWh * 100).rounded())) %")
-                        }
-                        if let airMass = SolarGeometry.airMass(sunElevation: sun.elevation) {
-                            LegendRow(color: .gray, label: "Masse d'air",
-                                      value: String(format: "%.2f", airMass))
-                        }
-                        if let shadow = SolarGeometry.shadowRatio(sunElevation: sun.elevation) {
-                            LegendRow(color: .gray, label: "Longueur d'ombre",
-                                      value: String(format: String(localized: "%.1f × la hauteur"), shadow))
-                        }
-                    }
-                    Text("Ciel clair : direct pondéré par l'incidence et l'atmosphère, plus le diffus. Sans météo ni ombrage.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .help(Text("Modèle ciel clair : 85 % de direct, pondéré par l'incidence sur chaque champ et par la traversée d'atmosphère, 15 % de diffus selon la part de ciel vue, moins 10 % de pertes onduleur et câblage. Sans météo ni ombrage."))
+                DisclosureGroup(isExpanded: $showsSunDetails) {
+                    sunDetails(sun).padding(.top, 6)
+                } label: {
+                    Text("Crépuscules et saison").font(.caption)
                 }
             }
         }
     }
 
-    // MARK: - Météo locale
+    private func sunDetails(_ sun: SunCalc.Ephemeris) -> some View {
+        let twilight = SunCalc.twilight(on: date, latitude: latitude, longitude: longitude)
+        let yesterday = SunCalc.compute(at: date.addingTimeInterval(-86400), latitude: latitude, longitude: longitude)
+        return VStack(spacing: 5) {
+            plainRow("Aube astronomique", time(twilight.astronomicalDawn))
+            plainRow("Aube nautique", time(twilight.nauticalDawn))
+            plainRow("Aube civile", time(twilight.civilDawn))
+            plainRow("Heure dorée du matin", range(sun.sunrise, twilight.goldenHourMorningEnd))
+            plainRow("Heure dorée du soir", range(twilight.goldenHourEveningStart, sun.sunset))
+            plainRow("Crépuscule civil", time(twilight.civilDusk))
+            plainRow("Crépuscule nautique", time(twilight.nauticalDusk))
+            plainRow("Crépuscule astronomique", time(twilight.astronomicalDusk))
+            plainRow("Durée du jour depuis la veille", signedSeconds(sun.daylight - yesterday.daylight))
+            if let airMass = SolarGeometry.airMass(sunElevation: sun.elevation) {
+                plainRow("Masse d'air", airMass.formatted(.number.precision(.fractionLength(2))))
+            }
+            if let shadow = SolarGeometry.shadowRatio(sunElevation: sun.elevation) {
+                plainRow("Longueur d'ombre", String(format: String(localized: "%.1f × la hauteur"), shadow))
+            }
+            if let event = SunCalc.nextSolarEvent(after: date) {
+                plainRow(label(for: event.kind), event.date.formatted(date: .abbreviated, time: .omitted)
+                    + " · " + relative(to: event.date, from: date))
+            }
+        }
+    }
 
-    @ViewBuilder
-    private func weatherCard(_ sun: SunCalc.Ephemeris) -> some View {
+    /// Ligne sans pastille : ici la couleur ne dirait rien.
+    private func plainRow(_ label: LocalizedStringKey, _ value: String) -> some View {
+        HStack(spacing: 6) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            Text(verbatim: value).font(.caption.monospacedDigit())
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - Météo
+
+    private var weatherCard: some View {
         MetricCard(title: "Météo locale", systemImage: "cloud.sun.fill",
                    collapseKey: "sunroadCollapseWeather",
-                   collapsedSummary: weather.weather.map { "\(Int($0.temperature.rounded())) °C" }) {
+                   collapsedSummary: cloud.map { "\(Int($0.rounded())) %" }) {
             if let current = weather.weather {
                 VStack(alignment: .leading, spacing: 8) {
-                    let wmo = WMOCode.describe(current.weatherCode)
-                    HStack(spacing: 8) {
-                        Image(systemName: wmo.symbol)
-                            .font(.title3)
-                            .foregroundStyle(.yellow, .secondary)
-                        Text(wmo.label)
-                        Spacer()
-                        Text("\(Int(current.temperature.rounded())) °C")
-                            .font(.title3.monospacedDigit())
+                    if isLive {
+                        let wmo = WMOCode.describe(current.weatherCode)
+                        HStack(spacing: 8) {
+                            Image(systemName: wmo.symbol).foregroundStyle(EnergyPalette.solar, .secondary)
+                            Text(wmo.label)
+                            Spacer()
+                            Text("\(Int(current.temperature.rounded())) °C").monospacedDigit()
+                        }
+                        .font(.callout)
                     }
-                    VStack(spacing: 5) {
-                        LegendRow(color: .gray, label: "Couverture nuageuse",
-                                  value: "\(Int(current.cloudCover)) %")
-                        LegendRow(color: .teal, label: "Facteur nuages",
-                                  value: "× \(String(format: "%.2f", EnergyMath.cloudFactor(coverPercent: current.cloudCover)))")
-                        if let sunshine = current.sunshineForecastSec {
-                            LegendRow(color: .yellow, label: "Ensoleillement prévu",
-                                      value: Format.duration(minutes: sunshine / 60))
-                        }
-                        if arrays.isEmpty == false, sun.elevation > 0 {
-                            let clearSky = SolarGeometry.clearSkyWatts(for: arrays,
-                                                                       sunElevation: sun.elevation,
-                                                                       sunAzimuth: sun.azimuth)
-                            LegendRow(color: .orange, label: "Productible ajusté nuages",
-                                      value: Format.watts(clearSky * EnergyMath.cloudFactor(coverPercent: current.cloudCover)))
-                        }
+                    plainRow("Couverture nuageuse", cloud.map { "\(Int($0.rounded())) %" } ?? "—")
+                    if isLive, let sunshine = current.sunshineForecastSec {
+                        plainRow("Ensoleillement prévu aujourd'hui", Format.duration(minutes: sunshine / 60))
                     }
                     Text("Source : Open-Meteo, rafraîchie toutes les 30 min.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .help(Text("Source : Open-Meteo, rafraîchie toutes les 30 min. Atténuation nuageuse de Kasten–Czeplak."))
                 }
             } else if let error = weather.lastError {
                 Text("Météo indisponible : \(error)")
@@ -301,7 +266,38 @@ struct SunRoadSidebar: View {
         }
     }
 
-    // MARK: - Helpers (portés de SunView)
+    // MARK: - Champs de panneaux (curseurs branchés sur la 3D)
+
+    private func arraysCard(_ sun: SunCalc.Ephemeris, track: [SunCalc.Position]) -> some View {
+        MetricCard(title: "Panneaux", systemImage: "square.stack.3d.up",
+                   collapseKey: "sunroadCollapseArrays",
+                   collapsedSummary: Format.watts(arrays.reduce(0) { $0 + $1.peakWatts })) {
+            if arrays.isEmpty {
+                note("Décrivez vos champs de panneaux dans Réglages → Installation (puissance crête, azimut, inclinaison) : ils apparaîtront dans la scène et ici, avec leurs curseurs d'orientation.")
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(arrays.enumerated()), id: \.element.id) { index, array in
+                        if index > 0 { Divider() }
+                        SunRoadArrayRow(array: binding(for: array.id), index: index, sun: sun,
+                                        correction: correction,
+                                        best: SolarGeometry.bestMoment(for: array, track: track, correction: correction),
+                                        dailyWh: SolarGeometry.clearSkyEnergyWh(for: [array], track: track,
+                                                                                correction: correction))
+                    }
+                    Divider()
+                    if learntGain {
+                        plainRow("Calage sur vos mesures",
+                                 "× " + correction.gain.formatted(.number.precision(.fractionLength(2))))
+                        note("Rapport entre votre production réelle par ciel dégagé et le modèle, appris sur les derniers jours. Toutes les prévisions en tiennent compte.")
+                    } else {
+                        note("Pas encore assez de ciel dégagé mesuré pour caler le modèle sur votre production.")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Textes
 
     private func time(_ date: Date?) -> String {
         date?.formatted(date: .omitted, time: .shortened) ?? "—"
@@ -352,8 +348,13 @@ private struct SunRoadArrayRow: View {
     @Binding var array: PanelArray
     var index: Int
     var sun: SunCalc.Ephemeris
+    var correction: SolarCorrection
     var best: (date: Date, watts: Double)?
     var dailyWh: Double
+
+    static func name(_ array: PanelArray, index: Int) -> String {
+        array.name.isEmpty ? String(localized: "Champ \(index + 1)") : array.name
+    }
 
     private var color: Color { ArrayPalette.color(index) }
 
@@ -374,7 +375,7 @@ private struct SunRoadArrayRow: View {
                 PanelGlyph(color: color)
                     .frame(width: 18, height: 14)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(array.name.isEmpty ? String(localized: "Champ \(index + 1)") : array.name)
+                    Text(verbatim: Self.name(array, index: index))
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                     Text(verbatim: Cardinal.label(azimuth: array.azimuth) + " · "
@@ -387,7 +388,8 @@ private struct SunRoadArrayRow: View {
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(Format.watts(SolarGeometry.clearSkyWatts(for: array,
                                                                   sunElevation: sun.elevation,
-                                                                  sunAzimuth: sun.azimuth)))
+                                                                  sunAzimuth: sun.azimuth,
+                                                                  correction: correction)))
                         .font(.callout.monospacedDigit())
                     Text(sun.elevation > 0
                          ? String(localized: "incidence \(Int(incidence.rounded()))°")

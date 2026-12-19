@@ -10,6 +10,8 @@ struct SunRoadVisibility: Equatable {
     var panels = true
     var compass = true
     var energy = true
+    /// Courbes de la journée posées au sol — la frise les montre déjà, à plat.
+    var curves = false
 }
 
 /// Flux d'énergie quantifiés en « nombre de billes » (0–4) — la cadence des
@@ -38,21 +40,29 @@ struct SunRoadFlows: Equatable {
         self.batteryDischarge = batteryDischarge
     }
 
-    init(state: DeviceState?) {
-        guard let state else { self.init(); return }
+    init(moment: SunMoment) {
         self.init(
-            solar: Self.bucket(state.solarInputPower),
-            grid: Self.bucket(state.gridInputPower),
-            batteryCharge: Self.bucket(max(state.batteryFlow, 0)),
-            batteryDischarge: Self.bucket(max(-state.batteryFlow, 0))
+            solar: Self.bucket(moment.solar ?? 0),
+            grid: Self.bucket(moment.grid ?? 0),
+            batteryCharge: Self.bucket(max(-(moment.battery ?? 0), 0)),
+            batteryDischarge: Self.bucket(max(moment.battery ?? 0, 0))
         )
     }
 }
 
-/// La scène 3D « SunRoad » : sol, boussole, maison, champs de panneaux, arc du
-/// soleil du jour et soleil-lumière directionnelle (ombres portées réelles).
-/// Phase A du plan v2.0 — le quartier OSM et les flux d'énergie arrivent en
-/// phases B/C.
+/// Ce que le prochain clic dans la scène désigne.
+enum SunRoadPicking: Equatable {
+    case none
+    /// Un bâtiment devient la maison, centre exact de la scène.
+    case house
+    /// L'endroit cliqué (toit ou sol) devient celui du champ de panneaux.
+    case panels(UUID)
+}
+
+/// La scène 3D « SunRoad » : le quartier, la maison, les panneaux, la course
+/// du soleil et sa lumière (ombres portées réelles). Vue du nord vers le sud :
+/// le soleil passe derrière la maison, de l'est à gauche vers l'ouest à
+/// droite, dans le même sens que la frise.
 struct SunRoadSceneView: NSViewRepresentable {
     var latitude: Double
     var longitude: Double
@@ -62,31 +72,34 @@ struct SunRoadSceneView: NSViewRepresentable {
     /// chargé : la maison placeholder assure l'intérim.
     var neighborhood: SunRoadNeighborhood
     var visibility: SunRoadVisibility
-    /// Flux en direct (billes animées) — .init() quand pas de données.
+    /// Flux du moment affiché (billes animées).
     var flows: SunRoadFlows = SunRoadFlows()
-    /// Courbe de production du jour (max 5 min, W) pour le ruban sur l'arc,
-    /// et son pic pour l'échelle. Vide ou `showRibbon == false` → pas de ruban.
-    var todayCurve: [Double] = []
-    var curvePeak: Double = 0
-    /// Courbe de consommation maison du jour (même granularité) — tracée en
-    /// courbe continue sur le cercle horaire complet (à la Helios).
-    var homeCurve: [Double] = []
-    var homePeak: Double = 0
-    /// Consommation maison instantanée (W) — badge au-dessus de la maison.
-    var homeWatts: Double = 0
-    var showRibbon: Bool = true
-    /// Couverture nuageuse 0…1 — assombrit lumière et ciel (Phase D).
+    /// Courbes 5 min du jour affiché (nil = tranche non mesurée), pour le
+    /// calque « Courbes au sol ».
+    var dayCurves: DayGroundCurves?
+    /// Production et consommation du moment affiché ; nil = inconnues.
+    var solarWatts: Double?
+    var homeWatts: Double?
+    /// Calage et ombrage appliqués à la production attendue.
+    var correction: SolarCorrection = .none
+    /// Couverture nuageuse 0…1 — assombrit lumière et ciel.
     var cloudCover: Double = 0
-    /// Mode « Définir ma maison » : le prochain clic sur un bâtiment le
-    /// désigne comme centre exact (Phase E) au lieu d'orbiter.
-    var pickingHouse: Bool = false
+    var picking: SunRoadPicking = .none
     var onPickBuilding: ((Int) -> Void)? = nil
+    /// Point cliqué, en mètres (est, nord, hauteur) depuis la maison.
+    var onPickPlace: ((UUID, Double, Double, Double) -> Void)? = nil
 
-    private static let domeRadius = 140.0
+    struct DayGroundCurves: Equatable {
+        var day: String
+        var solar: [Double?]
+        var home: [Double?]
+    }
+
+    private static let domeRadius = 96.0
     /// Tailles (en unités de scène) des textes 3D : lettres cardinales et
     /// badge de consommation — des géométries, pas des styles de texte.
-    private static let cardinalTextSize: CGFloat = 10
-    private static let badgeTextSize: CGFloat = 4.2
+    private static let cardinalTextSize: CGFloat = 6
+    private static let badgeTextSize: CGFloat = 3.2
 
     /// Teintes des rôles énergétiques (palette commune), figées pour SceneKit.
     private static let solarColor = EnergyPalette.sceneColor(EnergyPalette.solarName)
@@ -104,19 +117,26 @@ struct SunRoadSceneView: NSViewRepresentable {
         view.antialiasingMode = .multisampling4X
         view.autoenablesDefaultLighting = false
 
-        // Caméra orbitale native (drag pour tourner, molette pour zoomer).
-        // L'orbite est centrée à mi-hauteur : on embrasse d'emblée la maison
-        // ET le chemin du soleil, qui culmine vers 120 m sur le dôme.
+        // Caméra orbitale native (glisser pour tourner, molette pour zoomer),
+        // au nord de la maison. Elle recule quand le soleil monte haut, pour
+        // garder la maison ET sa course dans le cadre, hiver comme été.
+        let highest = SunCalc.compute(at: date, latitude: latitude, longitude: longitude).maxElevation
+        let season = min(max((highest - 25) / 45, 0), 1)
+        let target = SCNVector3(0, 12 + 14 * season, 0)
         view.allowsCameraControl = true
         view.defaultCameraController.interactionMode = .orbitTurntable
-        view.defaultCameraController.target = SCNVector3(0, 30, 0)
+        view.defaultCameraController.target = target
 
         let camera = SCNCamera()
         camera.zFar = 900
+        camera.fieldOfView = 52
+        // Occlusion ambiante : assoit les volumes au sol.
+        camera.screenSpaceAmbientOcclusionIntensity = 1.1
+        camera.screenSpaceAmbientOcclusionRadius = 5
         let cameraNode = SCNNode()
         cameraNode.camera = camera
-        cameraNode.position = SCNVector3(115, 95, 190)   // sud-est, haut et reculé
-        cameraNode.look(at: SCNVector3(0, 35, 0))
+        cameraNode.position = SCNVector3(-24 - 14 * season, 40 + 14 * season, -88 - 44 * season)
+        cameraNode.look(at: target)
         scene.rootNode.addChildNode(cameraNode)
 
         buildStaticNodes(in: scene, coordinator: context.coordinator)
@@ -128,12 +148,20 @@ struct SunRoadSceneView: NSViewRepresentable {
     func updateNSView(_ view: SCNView, context: Context) {
         let coordinator = context.coordinator
         if let pickable = view as? PickableSCNView {
-            pickable.pickingEnabled = pickingHouse
+            pickable.picking = picking
             pickable.onPickBuilding = onPickBuilding
+            pickable.onPickPlace = onPickPlace
         }
 
         // L'arc du jour ne dépend que du jour et du lieu — reconstruit
         // uniquement quand l'un des deux change.
+        let scheme = context.environment.colorScheme
+        if coordinator.scheme != scheme {
+            coordinator.scheme = scheme
+            coordinator.neighborhoodKey = .empty
+            coordinator.originKey = ""
+            coordinator.groundMaterial?.diffuse.contents = SunRoadPalette(scheme).ground
+        }
         let dayKey = "\(Calendar.current.startOfDay(for: date).timeIntervalSince1970)-\(latitude)-\(longitude)"
         if coordinator.arcKey != dayKey {
             coordinator.arcKey = dayKey
@@ -141,7 +169,7 @@ struct SunRoadSceneView: NSViewRepresentable {
         }
         if coordinator.arraysKey != arrays {
             coordinator.arraysKey = arrays
-            rebuildPanels(coordinator: coordinator)
+            coordinator.panelsKey = ""
             // La courbe de production prévue dépend de l'orientation des
             // champs : la refaire quand un slider bouge.
             coordinator.ribbonKey = ""
@@ -155,6 +183,17 @@ struct SunRoadSceneView: NSViewRepresentable {
             coordinator.originKey = originKey
             rebuildBuildings(coordinator: coordinator)
             rebuildRoads(coordinator: coordinator)
+            coordinator.panelsKey = ""
+            coordinator.flowsKey = nil
+            coordinator.badgeKey = .min
+        }
+        // Les panneaux luisent avec la production (par dixièmes du pic).
+        let peak = arrays.reduce(0) { $0 + $1.peakWatts }
+        let glow = peak > 0 ? Int((min((solarWatts ?? 0) / peak * 2, 1) * 10).rounded()) : 0
+        if coordinator.panelsKey != "\(glow)" {
+            coordinator.panelsKey = "\(glow)"
+            rebuildPanels(coordinator: coordinator, glow: Double(glow) / 10)
+            coordinator.flowsKey = nil
         }
         // Réduire les animations : billes immobiles. Le réglage fait partie
         // de la clé, sinon basculer l'option ne reconstruirait pas les billes.
@@ -164,16 +203,15 @@ struct SunRoadSceneView: NSViewRepresentable {
             coordinator.reduceMotionKey = reduceMotion
             rebuildFlows(coordinator: coordinator, animated: !reduceMotion)
         }
-        // dayKey inclus : la prévision se recalcule quand la timeline change
-        // de jour (elle se trace aussi hors du jour courant, sans le réel).
-        let ribbonKey = "\(dayKey)-\(todayCurve.count)-\(showRibbon)-\(Int(curvePeak))-\(homeCurve.count)-\(Int(homePeak))"
-        if coordinator.ribbonKey != ribbonKey {
+        let showsCurves = visibility.energy && visibility.curves
+        let ribbonKey = "\(dayKey)-\(dayCurves?.day ?? "")-\(dayCurves?.solar.compactMap { $0 }.count ?? 0)-\(correction.gain)"
+        if showsCurves, coordinator.ribbonKey != ribbonKey {
             coordinator.ribbonKey = ribbonKey
             rebuildRibbon(coordinator: coordinator)
         }
         // Le badge ne se reconstruit que par pas de 10 W — pas de rebuild de
-        // texte à chaque poll.
-        let badgeKey = Int(homeWatts / 10)
+        // texte à chaque relevé.
+        let badgeKey = homeWatts.map { Int($0 / 10) } ?? -1
         if coordinator.badgeKey != badgeKey {
             coordinator.badgeKey = badgeKey
             rebuildBadge(coordinator: coordinator)
@@ -188,8 +226,8 @@ struct SunRoadSceneView: NSViewRepresentable {
         coordinator.compassNode?.isHidden = !visibility.compass
         coordinator.flowsNode?.isHidden = !visibility.energy
         coordinator.energyPropsNode?.isHidden = !visibility.energy
-        coordinator.ribbonNode?.isHidden = !visibility.energy
-        coordinator.consumptionNode?.isHidden = !visibility.energy
+        coordinator.ribbonNode?.isHidden = !showsCurves
+        coordinator.consumptionNode?.isHidden = !showsCurves
         coordinator.badgeNode?.isHidden = !visibility.energy
         updateSun(coordinator: coordinator)
     }
@@ -200,11 +238,18 @@ struct SunRoadSceneView: NSViewRepresentable {
         let root = scene.rootNode
         coordinator.scene = scene
 
-        // Sol : large galette verte, réceptrice d'ombres.
-        let ground = SCNCylinder(radius: 150, height: 0.4)
-        ground.firstMaterial?.diffuse.contents = NSColor(calibratedRed: 0.36, green: 0.48, blue: 0.32, alpha: 1)
+        // Sol : se perd dans la brume de l'horizon, sans bord visible.
+        let ground = SCNCylinder(radius: 420, height: 0.4)
+        ground.radialSegmentCount = 96
+        ground.firstMaterial?.lightingModel = .lambert
+        ground.firstMaterial?.diffuse.contents = SunRoadPalette(coordinator.scheme ?? .dark).ground
+        coordinator.groundMaterial = ground.firstMaterial
+        scene.fogStartDistance = 150
+        scene.fogEndDistance = 330
+        scene.fogDensityExponent = 1.4
         let groundNode = SCNNode(geometry: ground)
         groundNode.position = SCNVector3(0, -0.2, 0)
+        groundNode.name = "ground"
         root.addChildNode(groundNode)
 
         // Anneau de boussole au bord de la voûte + lettres cardinales,
@@ -212,7 +257,7 @@ struct SunRoadSceneView: NSViewRepresentable {
         let compass = SCNNode()
         root.addChildNode(compass)
         coordinator.compassNode = compass
-        let ring = SCNTorus(ringRadius: Self.domeRadius, pipeRadius: 0.4)
+        let ring = SCNTorus(ringRadius: Self.domeRadius, pipeRadius: 0.18)
         ring.firstMaterial?.diffuse.contents = NSColor.white.withAlphaComponent(0.35)
         let ringNode = SCNNode(geometry: ring)
         ringNode.position = SCNVector3(0, 0.1, 0)
@@ -224,12 +269,12 @@ struct SunRoadSceneView: NSViewRepresentable {
             text.font = NSFont.systemFont(ofSize: Self.cardinalTextSize, weight: .bold)
             text.firstMaterial?.diffuse.contents = NSColor.white.withAlphaComponent(0.85)
             let node = SCNNode(geometry: text)
-            let p = SunRoadGeometry.domePoint(azimuth: azimuth, elevation: 0, radius: Self.domeRadius + 8)
+            let p = SunRoadGeometry.domePoint(azimuth: azimuth, elevation: 0, radius: Self.domeRadius + 5)
             // Centrer le glyphe sur son point d'ancrage.
             let (minB, maxB) = text.boundingBox
             node.pivot = SCNMatrix4MakeTranslation((minB.x + maxB.x) / 2, minB.y, 0)
-            node.position = SCNVector3(p.x, 0.3, p.z)
-            node.eulerAngles.y = CGFloat(-azimuth * .pi / 180)
+            node.position = SCNVector3(p.x, 1, p.z)
+            node.constraints = [SCNBillboardConstraint()]
             compass.addChildNode(node)
         }
 
@@ -261,10 +306,19 @@ struct SunRoadSceneView: NSViewRepresentable {
 
         // Le soleil : sphère émissive + lumière directionnelle qui la suit.
         let sunSphere = SCNSphere(radius: 3.5)
-        sunSphere.firstMaterial?.diffuse.contents = NSColor.yellow
-        sunSphere.firstMaterial?.emission.contents = NSColor(calibratedRed: 1, green: 0.85, blue: 0.3, alpha: 1)
+        sunSphere.firstMaterial?.lightingModel = .constant
+        sunSphere.firstMaterial?.diffuse.contents = Self.solarColor.blended(withFraction: 0.35, of: .white)
+        let halo = SCNPlane(width: 34, height: 34)
+        halo.firstMaterial?.lightingModel = .constant
+        halo.firstMaterial?.diffuse.contents = SunRoadPalette.halo(Self.solarColor)
+        halo.firstMaterial?.blendMode = .add
+        halo.firstMaterial?.writesToDepthBuffer = false
+        let haloNode = SCNNode(geometry: halo)
+        haloNode.constraints = [SCNBillboardConstraint()]
+        haloNode.castsShadow = false
         let sunNode = SCNNode(geometry: sunSphere)
         sunNode.castsShadow = false
+        sunNode.addChildNode(haloNode)
         root.addChildNode(sunNode)
         coordinator.sunNode = sunNode
 
@@ -318,7 +372,7 @@ struct SunRoadSceneView: NSViewRepresentable {
         let batteryGeometry = SCNBox(width: 2.6, height: 1.6, length: 1.6, chamferRadius: 0.15)
         batteryGeometry.firstMaterial?.diffuse.contents = NSColor(calibratedRed: 0.10, green: 0.35, blue: 0.35, alpha: 1)
         let battery = SCNNode(geometry: batteryGeometry)
-        battery.position = SCNVector3(Self.batteryAnchor.x, 0.8, Self.batteryAnchor.z)
+        coordinator.batteryBox = battery
         battery.castsShadow = true
         props.addChildNode(battery)
 
@@ -339,7 +393,6 @@ struct SunRoadSceneView: NSViewRepresentable {
     // MARK: - Flux d'énergie (billes animées, à la Helios)
 
     private static let pylonAnchor = SCNVector3(28, 0, -22)
-    private static let batteryAnchor = SCNVector3(8.5, 0, 4)
     /// Rayons des cercles horaires au sol : production (réel + prévu) côté
     /// arc, consommation en retrait — deux anneaux voisins qui ne se
     /// mélangent pas.
@@ -353,19 +406,31 @@ struct SunRoadSceneView: NSViewRepresentable {
         guard let container = coordinator.flowsNode else { return }
         container.childNodes.forEach { $0.removeFromParentNode() }
 
-        // Panneaux → maison (production solaire).
-        addBeads(to: container, count: flows.solar, color: Self.solarColor, animated: animated,
-                 path: [SCNVector3(0, 1.2, 12), SCNVector3(0, 4.5, 7), SCNVector3(0, 2.2, 3.8)])
-        // Pylône → maison (soutirage réseau / charge secteur).
+        let house = coordinator.house
+        let roof = SCNVector3(house.x, house.height + 0.8, house.z)
+        // Batterie contre le mur ouest : à droite de la maison, vue du nord.
+        let battery = SCNVector3(house.x - house.halfWidth - 2.2, 0, house.z)
+        coordinator.batteryBox?.position = SCNVector3(battery.x, 0.8, battery.z)
+        let wall = SCNVector3(house.x - house.halfWidth * 0.6, house.height * 0.5, house.z)
+
+        // Panneaux → maison (production solaire). Panneaux sur le toit même :
+        // le trajet s'élève pour rester visible.
+        for panel in coordinator.panelAnchors.prefix(3) {
+            let top = SCNVector3((panel.x + roof.x) / 2, max(panel.y, roof.y) + 5, (panel.z + roof.z) / 2)
+            addBeads(to: container, count: flows.solar, color: Self.solarColor, animated: animated,
+                     path: [SCNVector3(panel.x, panel.y + 0.6, panel.z), top, SCNVector3(roof.x - 2, roof.y, roof.z - 2)])
+        }
+        // Pylône → maison (soutirage réseau).
         addBeads(to: container, count: flows.grid, color: Self.gridColor, animated: animated,
                  path: [SCNVector3(Self.pylonAnchor.x, 7.5, Self.pylonAnchor.z),
-                        SCNVector3(14, 8.5, -10), SCNVector3(4.8, 2.5, 0)])
+                        SCNVector3((Self.pylonAnchor.x + roof.x) / 2, 9.5, (Self.pylonAnchor.z + roof.z) / 2), roof])
         // Maison ↔ batterie (charge / décharge) : même teinte, le sens est
         // donné par le trajet des billes, pas par la couleur.
+        let box = SCNVector3(battery.x, 1.9, battery.z - 1)
         addBeads(to: container, count: flows.batteryCharge, color: Self.batteryColor, animated: animated,
-                 path: [SCNVector3(4.8, 1.6, 2), SCNVector3(Self.batteryAnchor.x, 1.4, Self.batteryAnchor.z)])
+                 path: [wall, SCNVector3((wall.x + box.x) / 2, house.height + 2, box.z), box])
         addBeads(to: container, count: flows.batteryDischarge, color: Self.batteryColor, animated: animated,
-                 path: [SCNVector3(Self.batteryAnchor.x, 1.4, Self.batteryAnchor.z), SCNVector3(4.8, 1.6, 2)])
+                 path: [box, SCNVector3((wall.x + box.x) / 2, house.height + 2, box.z), wall])
     }
 
     /// `count` billes émissives qui parcourent `path` en boucle, décalées
@@ -386,7 +451,7 @@ struct SunRoadSceneView: NSViewRepresentable {
         let tripDuration = 2.4
 
         for index in 0..<count {
-            let sphere = SCNSphere(radius: 0.45)
+            let sphere = SCNSphere(radius: 0.5)
             sphere.firstMaterial?.diffuse.contents = color
             sphere.firstMaterial?.emission.contents = color
             let bead = SCNNode(geometry: sphere)
@@ -448,12 +513,13 @@ struct SunRoadSceneView: NSViewRepresentable {
             let sun = SunCalc.compute(at: instant, latitude: latitude, longitude: longitude)
             guard sun.elevation > 0 else { continue }
             let watts = SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
-                                                    sunAzimuth: sun.azimuth)
+                                                    sunAzimuth: sun.azimuth, correction: correction)
             forecast.append((SunRoadGeometry.domePoint(azimuth: sun.azimuth, elevation: 0,
                                                        radius: Self.productionRadius), watts))
         }
         let forecastPeak = forecast.map(\.watts).max() ?? 0
-        let scale = max(curvePeak, forecastPeak, 1)
+        let measured = dayCurves?.solar ?? []
+        let scale = max(measured.compactMap { $0 }.max() ?? 0, forecastPeak, 1)
 
         if forecastPeak > 1 {
             let expected = SCNMaterial()
@@ -471,15 +537,14 @@ struct SunRoadSceneView: NSViewRepresentable {
             }
         }
 
-        guard showRibbon, curvePeak > 0, !todayCurve.isEmpty else { return }
+        guard !measured.isEmpty else { return }
         let material = SCNMaterial()
         // Réel : teinte solaire pleine.
         material.diffuse.contents = Self.solarColor
         material.emission.contents = (Self.solarColor.blended(withFraction: 0.6, of: .black) ?? Self.solarColor)
 
-        for index in stride(from: 0, to: todayCurve.count, by: 3) {  // pas de 15 min
-            let watts = todayCurve[index]
-            guard watts > 1 else { continue }
+        for index in stride(from: 0, to: measured.count, by: 3) {  // pas de 15 min
+            guard let watts = measured[index], watts > 1 else { continue }
             let instant = startOfDay.addingTimeInterval(Double(index) * 300)
             let sun = SunCalc.compute(at: instant, latitude: latitude, longitude: longitude)
             guard sun.elevation > 0 else { continue }
@@ -504,7 +569,9 @@ struct SunRoadSceneView: NSViewRepresentable {
     private func rebuildConsumptionCurve(coordinator: Coordinator) {
         guard let container = coordinator.consumptionNode else { return }
         container.childNodes.forEach { $0.removeFromParentNode() }
-        guard showRibbon, homePeak > 1, homeCurve.count > 1 else { return }
+        let homeCurve = dayCurves?.home ?? []
+        let homePeak = homeCurve.compactMap { $0 }.max() ?? 0
+        guard homePeak > 1 else { return }
 
         let lineMaterial = SCNMaterial()
         lineMaterial.diffuse.contents = Self.homeColor
@@ -513,7 +580,8 @@ struct SunRoadSceneView: NSViewRepresentable {
         postMaterial.diffuse.contents = Self.homeColor.withAlphaComponent(0.35)
 
         let startOfDay = Calendar.current.startOfDay(for: date)
-        let points: [SunRoadGeometry.Point3] = homeCurve.enumerated().map { index, watts in
+        let points: [SunRoadGeometry.Point3?] = homeCurve.enumerated().map { index, watts in
+            guard let watts else { return nil }
             let instant = startOfDay.addingTimeInterval(Double(index) * 300)
             let sun = SunCalc.compute(at: instant, latitude: latitude, longitude: longitude)
             let ground = SunRoadGeometry.domePoint(azimuth: sun.azimuth, elevation: 0,
@@ -522,11 +590,12 @@ struct SunRoadSceneView: NSViewRepresentable {
                                           y: 0.5 + Self.curveMaxHeight * max(watts, 0) / homePeak,
                                           z: ground.z)
         }
-        for (a, b) in zip(points, points.dropFirst()) {
+        // Une tranche non mesurée coupe la courbe.
+        for case let (a?, b?) in zip(points, points.dropFirst()) {
             container.addChildNode(Self.segment(from: a, to: b, radius: 0.28, material: lineMaterial))
         }
-        for index in stride(from: 0, to: points.count, by: 3) where points[index].y > 0.8 {
-            let top = points[index]
+        for index in stride(from: 0, to: points.count, by: 3) {
+            guard let top = points[index], top.y > 0.8 else { continue }
             container.addChildNode(Self.segment(
                 from: SunRoadGeometry.Point3(x: top.x, y: 0.1, z: top.z),
                 to: top, radius: 0.09, material: postMaterial))
@@ -537,7 +606,7 @@ struct SunRoadSceneView: NSViewRepresentable {
     private func rebuildBadge(coordinator: Coordinator) {
         guard let container = coordinator.badgeNode else { return }
         container.childNodes.forEach { $0.removeFromParentNode() }
-        guard homeWatts > 0.5 else { return }
+        guard let homeWatts, homeWatts > 0.5 else { return }
 
         let text = SCNText(string: "⌂ \(Int(homeWatts)) W", extrusionDepth: 0.4)
         text.font = NSFont.systemFont(ofSize: Self.badgeTextSize, weight: .bold)
@@ -547,7 +616,7 @@ struct SunRoadSceneView: NSViewRepresentable {
         let node = SCNNode(geometry: text)
         let (minB, maxB) = text.boundingBox
         node.pivot = SCNMatrix4MakeTranslation((minB.x + maxB.x) / 2, minB.y, 0)
-        node.position = SCNVector3(0, 13.5, 0)
+        node.position = SCNVector3(coordinator.house.x, coordinator.house.height + 6.5, coordinator.house.z)
         node.constraints = [SCNBillboardConstraint()]
         node.castsShadow = false
         container.addChildNode(node)
@@ -558,8 +627,10 @@ struct SunRoadSceneView: NSViewRepresentable {
     private func rebuildBuildings(coordinator: Coordinator) {
         guard let container = coordinator.buildingsNode else { return }
         container.childNodes.forEach { $0.removeFromParentNode() }
+        coordinator.house = .placeholder
         let buildings = neighborhood.buildings
         guard !buildings.isEmpty else { return }
+        let palette = SunRoadPalette(coordinator.scheme ?? .dark)
 
         // La maison = le bâtiment dont le centre est le plus proche de la
         // position configurée (dans un rayon plausible).
@@ -572,10 +643,13 @@ struct SunRoadSceneView: NSViewRepresentable {
         }
 
         let neighborMaterial = SCNMaterial()
-        neighborMaterial.diffuse.contents = NSColor(calibratedWhite: 0.82, alpha: 1)
+        neighborMaterial.lightingModel = .lambert
+        neighborMaterial.diffuse.contents = palette.building
         let houseMaterial = SCNMaterial()
-        houseMaterial.diffuse.contents = NSColor(calibratedRed: 0.98, green: 0.80, blue: 0.35, alpha: 1)
-        houseMaterial.emission.contents = NSColor(calibratedRed: 0.25, green: 0.18, blue: 0.03, alpha: 1)
+        // La maison porte la teinte « Maison » de toute l'app.
+        houseMaterial.lightingModel = .lambert
+        houseMaterial.diffuse.contents = Self.homeColor
+        houseMaterial.emission.contents = Self.homeColor.blended(withFraction: 0.82, of: .black)
 
         for (index, building) in buildings.enumerated() {
             let path = NSBezierPath()
@@ -587,6 +661,10 @@ struct SunRoadSceneView: NSViewRepresentable {
                 i == 0 ? path.move(to: p) : path.line(to: p)
             }
             path.close()
+            if index == houseIndex {
+                let box = path.bounds
+                coordinator.house = .init(x: box.midX, z: -box.midY, halfWidth: box.width / 2, height: building.height)
+            }
 
             let shape = SCNShape(path: path, extrusionDepth: CGFloat(building.height))
             shape.materials = [index == houseIndex ? houseMaterial : neighborMaterial]
@@ -609,9 +687,11 @@ struct SunRoadSceneView: NSViewRepresentable {
         guard !neighborhood.roads.isEmpty else { return }
 
         let asphalt = SCNMaterial()
-        asphalt.diffuse.contents = NSColor(calibratedWhite: 0.32, alpha: 1)
+        asphalt.lightingModel = .lambert
+        asphalt.diffuse.contents = SunRoadPalette(coordinator.scheme ?? .dark).road
         let footpath = SCNMaterial()
-        footpath.diffuse.contents = NSColor(calibratedRed: 0.62, green: 0.58, blue: 0.50, alpha: 1)
+        footpath.lightingModel = .lambert
+        footpath.diffuse.contents = SunRoadPalette(coordinator.scheme ?? .dark).footpath
 
         for road in neighborhood.roads {
             let material = road.footpath ? footpath : asphalt
@@ -656,8 +736,8 @@ struct SunRoadSceneView: NSViewRepresentable {
         guard track.count > 1 else { return }
 
         let material = SCNMaterial()
-        material.diffuse.contents = NSColor(calibratedRed: 1, green: 0.75, blue: 0.2, alpha: 1)
-        material.emission.contents = NSColor(calibratedRed: 0.9, green: 0.6, blue: 0.1, alpha: 1)
+        material.lightingModel = .constant
+        material.diffuse.contents = Self.solarColor.withAlphaComponent(0.55)
 
         // Polyline en segments cylindriques (les primitives .line font 1 px).
         var previous = SunRoadGeometry.domePoint(azimuth: track[0].azimuth,
@@ -667,15 +747,16 @@ struct SunRoadSceneView: NSViewRepresentable {
             let current = SunRoadGeometry.domePoint(azimuth: position.azimuth,
                                                    elevation: position.elevation,
                                                    radius: Self.domeRadius)
-            arc.addChildNode(Self.segment(from: previous, to: current, radius: 0.5, material: material))
+            arc.addChildNode(Self.segment(from: previous, to: current, radius: 0.22, material: material))
             previous = current
         }
 
         // Un repère par heure pleine, pour lire l'échelle du temps.
         let calendar = Calendar.current
         for position in track where calendar.component(.minute, from: position.date) < 10 {
-            let dot = SCNSphere(radius: 1.1)
-            dot.firstMaterial?.emission.contents = NSColor.white
+            let dot = SCNSphere(radius: 0.6)
+            dot.firstMaterial?.lightingModel = .constant
+            dot.firstMaterial?.diffuse.contents = Self.solarColor
             let node = SCNNode(geometry: dot)
             let p = SunRoadGeometry.domePoint(azimuth: position.azimuth,
                                              elevation: position.elevation,
@@ -714,35 +795,47 @@ struct SunRoadSceneView: NSViewRepresentable {
 
     // MARK: - Champs de panneaux
 
-    private func rebuildPanels(coordinator: Coordinator) {
+    /// Les champs, à l'endroit désigné ; sinon supposés sur le toit de la maison.
+    private func rebuildPanels(coordinator: Coordinator, glow: Double) {
         guard let container = coordinator.panelsNode else { return }
         container.childNodes.forEach { $0.removeFromParentNode() }
+        coordinator.panelAnchors = []
 
-        // Une rangée au sud de la maison, espacée d'après la taille des champs.
-        var offsetX = -Double(arrays.count - 1)
-        for array in arrays {
+        let house = coordinator.house
+        let sizes = arrays.map { array -> (width: Double, depth: Double) in
             let area = SunRoadGeometry.panelArea(peakWatts: array.peakWatts)
             let width = (area * 1.7).squareRoot()
-            let depth = area / width
+            return (width, area / width)
+        }
+        let unplaced = zip(arrays, sizes).filter { $0.0.placement == nil }.map(\.1.width)
+        var offsetX = -(unplaced.reduce(0, +) + 1.5 * Double(max(unplaced.count - 1, 0))) / 2
+        for (array, size) in zip(arrays, sizes) {
+            let base: SCNVector3
+            if let place = array.placement {
+                let m = GeoProjection.meters(lat: place.latitude, lon: place.longitude,
+                                             originLat: latitude, originLon: longitude)
+                base = SCNVector3(m.east, place.height, -m.north)
+            } else {
+                base = SCNVector3(Double(house.x) + offsetX + size.width / 2, Double(house.height), Double(house.z))
+                offsetX += size.width + 1.5
+            }
 
-            let panel = SCNBox(width: CGFloat(width), height: 0.12, length: CGFloat(depth), chamferRadius: 0.02)
-            panel.firstMaterial?.diffuse.contents = NSColor(calibratedRed: 0.10, green: 0.16, blue: 0.32, alpha: 1)
+            let panel = SCNBox(width: CGFloat(size.width), height: 0.14, length: CGFloat(size.depth), chamferRadius: 0.03)
+            panel.firstMaterial?.diffuse.contents = NSColor(srgbRed: 0.08, green: 0.12, blue: 0.24, alpha: 1)
             panel.firstMaterial?.specular.contents = NSColor.white
+            panel.firstMaterial?.emission.contents = NSColor.black.blended(withFraction: 0.65 * glow, of: Self.solarColor)
             let node = SCNNode(geometry: panel)
-
-            // Orientation réelle : posé à plat, penché de `tilt` vers son
-            // azimut. Pivot en pied de panneau pour qu'il repose au sol.
+            // Orientation réelle : le bord bas du champ regarde son azimut.
+            // Relevé de sa demi-hauteur pour reposer sur son support.
             let holder = SCNNode()
             holder.eulerAngles.y = CGFloat(-(array.azimuth - 180) * .pi / 180)
-            node.eulerAngles.x = CGFloat(-array.tilt * .pi / 180)
-            node.pivot = SCNMatrix4MakeTranslation(0, 0, CGFloat(-depth / 2))
-            node.position = SCNVector3(0, 0.4, 0)
+            node.eulerAngles.x = CGFloat(array.tilt * .pi / 180)
+            node.position = SCNVector3(0, 0.25 + size.depth / 2 * sin(array.tilt * .pi / 180), 0)
             node.castsShadow = true
             holder.addChildNode(node)
-            holder.position = SCNVector3(offsetX, 0, 10 + depth / 2)
+            holder.position = base
             container.addChildNode(holder)
-
-            offsetX += width + 1.5
+            coordinator.panelAnchors.append(base)
         }
     }
 
@@ -762,37 +855,29 @@ struct SunRoadSceneView: NSViewRepresentable {
         // Les nuages voilent la lumière directe (ombres plus douces via
         // l'intensité) et grisent légèrement l'ambiance.
         let cloud = min(max(cloudCover, 0), 1)
-        coordinator.sunLight?.intensity = elevation > 0 ? (400 + 700 * factor) * (1 - 0.55 * cloud) : 0
-        coordinator.ambientLight?.intensity = (120 + 280 * factor) * (1 - 0.20 * cloud)
+        coordinator.sunLight?.intensity = elevation > 0 ? (450 + 650 * factor) * (1 - 0.55 * cloud) : 0
+        coordinator.ambientLight?.intensity = (190 + 330 * factor) * (1 - 0.15 * cloud)
 
-        // Ciel : nuit → aube/crépuscule → plein jour, interpolation simple.
-        let night = (r: 0.05, g: 0.07, b: 0.15)
-        let dusk = (r: 0.85, g: 0.55, b: 0.35)
-        let day = (r: 0.42, g: 0.65, b: 0.90)
-        let sky: (r: Double, g: Double, b: Double)
-        if factor < 0.5 {
-            let t = factor * 2
-            sky = (night.r + (dusk.r - night.r) * t,
-                   night.g + (dusk.g - night.g) * t,
-                   night.b + (dusk.b - night.b) * t)
-        } else {
-            let t = (factor - 0.5) * 2
-            sky = (dusk.r + (day.r - dusk.r) * t,
-                   dusk.g + (day.g - dusk.g) * t,
-                   dusk.b + (day.b - dusk.b) * t)
-        }
-        // Voile gris proportionnel à la couverture nuageuse.
-        let gray = (r: 0.55, g: 0.58, b: 0.62)
-        let veil = 0.45 * cloud * factor  // la nuit reste la nuit
-        coordinator.scene?.background.contents = NSColor(
-            calibratedRed: sky.r + (gray.r - sky.r) * veil,
-            green: sky.g + (gray.g - sky.g) * veil,
-            blue: sky.b + (gray.b - sky.b) * veil,
-            alpha: 1
-        )
+        // Ciel en dégradé ; la brume prend la couleur de l'horizon.
+        let palette = SunRoadPalette(coordinator.scheme ?? .dark)
+        let sky = palette.sky(daylight: factor, cloud: cloud)
+        let skyKey = "\(coordinator.scheme == .light)-\(Int(factor * 60))-\(Int(cloud * 20))"
+        guard coordinator.skyKey != skyKey else { return }
+        coordinator.skyKey = skyKey
+        coordinator.scene?.background.contents = SunRoadPalette.gradient(top: sky.top, bottom: sky.horizon)
+        coordinator.scene?.fogColor = sky.horizon
     }
 
     // MARK: - Coordinator
+
+    /// La maison dans la scène : centre, demi-largeur est-ouest, hauteur.
+    struct House {
+        var x: CGFloat
+        var z: CGFloat
+        var halfWidth: CGFloat
+        var height: CGFloat
+        static let placeholder = House(x: 0, z: 0, halfWidth: 4.5, height: 5)
+    }
 
     final class Coordinator {
         weak var view: SCNView?
@@ -817,7 +902,14 @@ struct SunRoadSceneView: NSViewRepresentable {
         var originKey = ""
         var arraysKey: [PanelArray] = []
         var neighborhoodKey = SunRoadNeighborhood.empty
-        var flowsKey = SunRoadFlows()
+        var flowsKey: SunRoadFlows?
+        var panelsKey = ""
+        var skyKey = ""
+        var scheme: ColorScheme?
+        var groundMaterial: SCNMaterial?
+        var batteryBox: SCNNode?
+        var house = House.placeholder
+        var panelAnchors: [SCNVector3] = []
         var reduceMotionKey = false
         var ribbonKey = ""
     }
@@ -829,8 +921,9 @@ struct SunRoadSceneView: NSViewRepresentable {
 /// NSClickGestureRecognizer, qui coexiste avec l'orbite (elle utilise le
 /// drag, pas le clic).
 final class PickableSCNView: SCNView {
-    var pickingEnabled = false
+    var picking = SunRoadPicking.none
     var onPickBuilding: ((Int) -> Void)?
+    var onPickPlace: ((UUID, Double, Double, Double) -> Void)?
     private var clickInstalled = false
 
     func installClickRecognizer() {
@@ -840,12 +933,25 @@ final class PickableSCNView: SCNView {
     }
 
     @objc private func handleClick(_ recognizer: NSClickGestureRecognizer) {
-        guard pickingEnabled else { return }
         let point = recognizer.location(in: self)
-        guard let node = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first?.node,
-              let name = buildingName(of: node),
-              let index = Int(name.dropFirst("building-".count)) else { return }
-        onPickBuilding?(index)
+        switch picking {
+        case .none:
+            return
+        case .house:
+            guard let node = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first?.node,
+                  let name = buildingName(of: node),
+                  let index = Int(name.dropFirst("building-".count)) else { return }
+            onPickBuilding?(index)
+        case .panels(let id):
+            // Le sol ou un bâtiment ; panneaux, billes et arc ne comptent pas.
+            let hits = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue])
+            guard let hit = hits.first(where: { buildingName(of: $0.node) != nil || $0.node.name == "ground" })
+            else { return }
+            let p = hit.worldCoordinates
+            // Un clic sur un mur désigne le toit au-dessus.
+            let height = buildingName(of: hit.node) == nil ? 0 : Double(hit.node.worldPosition.y) * 2
+            onPickPlace?(id, Double(p.x), Double(-p.z), height)
+        }
     }
 
     /// Remonte la hiérarchie jusqu'au nœud nommé `building-<i>`.
