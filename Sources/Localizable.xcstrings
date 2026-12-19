@@ -1,6 +1,135 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Aucun bâtiment ne fait d'ombre aux panneaux ce jour-là." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No building shades the panels that day." } } }
+    },
+    "Aucune mesure enregistrée à cet instant." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No measurement recorded at this time." } } }
+    },
+    "Calage sur vos mesures" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fitted to your measurements" } } }
+    },
+    "Calculé avec les hauteurs d'OpenStreetMap, 6 m quand elles manquent. Arbres et relief non compris." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Calculated with OpenStreetMap heights, or 6 m when missing. Trees and terrain not included." } } }
+    },
+    "Cliquez là où sont posés les panneaux, sur un toit ou au sol." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click where the panels are installed, on a roof or on the ground." } } }
+    },
+    "Cliquez pour voir ce moment dans Soleil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click to see this moment in Sun" } } }
+    },
+    "Cliquez sur votre maison : elle devient le centre exact de la scène." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click your house: it becomes the exact center of the scene." } } }
+    },
+    "Courbes au sol" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ground Curves" } } }
+    },
+    "Crépuscules et saison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Twilight and season" } } }
+    },
+    "Demain" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tomorrow" } } }
+    },
+    "Direction" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Direction" } } }
+    },
+    "Durée du jour depuis la veille" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Day length since the day before" } } }
+    },
+    "Décrivez vos champs de panneaux dans Réglages → Installation pour comparer la production à ce que le soleil permet." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Describe your panel arrays in Settings → Installation to compare production with what the sun allows." } } }
+    },
+    "Déplacer…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Move…" } } }
+    },
+    "Ensoleillement prévu aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunshine forecast today" } } }
+    },
+    "Estimation avec ces nuages" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimate with these clouds" } } }
+    },
+    "Glissez pour déplacer le temps ; flèches gauche et droite pour avancer par quart d'heure." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Drag to move through time; use the left and right arrows to step by a quarter hour." } } }
+    },
+    "Hauteur" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Height" } } }
+    },
+    "Hier" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Yesterday" } } }
+    },
+    "Indiquez où sont posés vos panneaux : l'app calculera quand les bâtiments voisins leur font de l'ombre, et en tiendra compte dans les prévisions." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show where your panels are installed: the app will work out when nearby buildings shade them, and factor it into the forecasts." } } }
+    },
+    "La maison et la course du soleil en 3D" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The house and the sun's path in 3D" } } }
+    },
+    "Le quartier n'est pas encore chargé : l'ombre sera calculée ensuite." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The neighborhood is not loaded yet: shade will be calculated afterwards." } } }
+    },
+    "Le soleil est sous l'horizon." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The sun is below the horizon." } } }
+    },
+    "Lever – coucher" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunrise – sunset" } } }
+    },
+    "Mettre en pause" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Pause" } } }
+    },
+    "Ombre du quartier" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Neighborhood Shade" } } }
+    },
+    "Ouvrir Projections" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Projections" } } }
+    },
+    "Où se trouve votre maison ?" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Where is your house?" } } }
+    },
+    "Pas encore assez de ciel dégagé mesuré pour caler le modèle sur votre production." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough clear sky measured yet to fit the model to your production." } } }
+    },
+    "Perdu par ciel clair" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Lost under clear sky" } } }
+    },
+    "Placer les panneaux…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Place Panels…" } } }
+    },
+    "Possible par ciel clair" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Possible under clear sky" } } }
+    },
+    "Rapport entre votre production réelle par ciel dégagé et le modèle, appris sur les derniers jours. Toutes les prévisions en tiennent compte." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ratio between your actual clear-sky production and the model, learned over the last few days. Every forecast takes it into account." } } }
+    },
+    "Rejouer la journée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Replay the day" } } }
+    },
+    "Renseignez la latitude et la longitude dans Réglages → Installation — la scène utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the latitude and longitude in Settings → Installation — the scene uses this location and the panel arrays described there. You can then click your house in the scene to refine the exact center." } } }
+    },
+    "Retirer l'emplacement" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove Location" } } }
+    },
+    "Soutirage du réseau" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid draw" } } }
+    },
+    "Voir cette journée dans Mesures" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "See This Day in Measurements" } } }
+    },
+    "Voir cette journée dans Soleil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "See this day in Sun" } } }
+    },
+    "en direct" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "live" } } }
+    },
+    "mesuré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "measured" } } }
+    },
+    "pas de mesure" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "no measurement" } } }
+    },
+    "prévu" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "forecast" } } }
+    },
     "Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac. L'entité doit donner la puissance au compteur en W, positive quand la maison tire du réseau." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Create the token in Home Assistant: Profile → Security → Long-lived access tokens. It is stored in the Mac's Keychain. The entity must give the meter's power in W, positive when the house draws from the grid." } } }
     },
@@ -511,9 +640,6 @@
     "Azimut du champ : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Array azimuth: 0° = north, 90° = east, 180° = due south, 270° = west." } } }
     },
-    "Ciel clair : direct pondéré par l'incidence et l'atmosphère, plus le diffus. Sans météo ni ombrage." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear sky: direct weighted by incidence and atmosphere, plus diffuse. No weather or shading." } } }
-    },
     "Écart de mesure" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measurement gap" } } }
     },
@@ -525,9 +651,6 @@
     },
     "Hauteur = élévation, largeur = azimut. Trait plein : la course du jour. Pointillés : les solstices. Zone jaune : production mesurée. Losanges : la direction visée par chaque champ." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Height = elevation, width = azimuth. Solid line: today's path. Dotted: the solstices. Yellow area: measured production. Diamonds: the direction each array faces." } } }
-    },
-    "Heure dorée : soleil sous 6° d'élévation." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Golden hour: sun below 6° of elevation." } } }
     },
     "Inclinaison du champ : 0° à plat, 30° pour une toiture courante, 90° en façade." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Array tilt: 0° flat, 30° for a typical roof, 90° for a wall." } } }
@@ -841,14 +964,8 @@
     "Zendure Monitor — Soleil" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor — Sun" } } }
     },
-    "Productible théorique" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Theoretical output" } } }
-    },
     "Production mesurée" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured production" } } }
-    },
-    "Rendement estimé" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimated efficiency" } } }
     },
     "Position introuvable — autorisez Zendure Monitor dans Réglages → Confidentialité et sécurité → Service de localisation, ou saisissez les coordonnées manuellement." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Position unavailable — allow Zendure Monitor in System Settings → Privacy & Security → Location Services, or enter the coordinates manually." } } }
@@ -1045,9 +1162,6 @@
     "Champs de panneaux" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Panel arrays" } } }
     },
-    "Ciel clair maintenant" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear sky now" } } }
-    },
     "Compas solaire" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar compass" } } }
     },
@@ -1075,12 +1189,6 @@
     "Est" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "East" } } }
     },
-    "Facteur nuages" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud factor" } } }
-    },
-    "Heure dorée : soleil sous 6° d'élévation. Aube civile −6°, nautique −12°, astronomique −18°." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Golden hour: sun below 6° of elevation. Civil dawn −6°, nautical −12°, astronomical −18°." } } }
-    },
     "Heure dorée du matin" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Morning golden hour" } } }
     },
@@ -1098,9 +1206,6 @@
     },
     "Longueur d'ombre" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Shadow length" } } }
-    },
-    "Lumière et crépuscules" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Light and twilights" } } }
     },
     "Masse d'air" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Air mass" } } }
@@ -1135,9 +1240,6 @@
     "Ouest" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "West" } } }
     },
-    "Part du potentiel du jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Share of today's potential" } } }
-    },
     "Puissance crête installée" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Installed peak power" } } }
     },
@@ -1159,9 +1261,6 @@
     "Solstice d'été" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Summer solstice" } } }
     },
-    "Source : Open-Meteo, rafraîchie toutes les 30 min. Atténuation nuageuse de Kasten–Czeplak." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Source: Open-Meteo, refreshed every 30 min. Kasten–Czeplak cloud attenuation." } } }
-    },
     "Sud" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "South" } } }
     },
@@ -1176,9 +1275,6 @@
     },
     "Total : %@ crête" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Total: %@ peak" } } }
-    },
-    "Total ciel clair maintenant" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear-sky total now" } } }
     },
     "Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. La fenêtre Soleil en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "One array per roof orientation. Azimuth: 0° = north, 90° = east, 180° = due south, 270° = west. Tilt: 0° flat, 30° for a typical roof, 90° for a wall. The Sun window derives the sun's incidence on each array, its clear-sky output and its best hour." } } }
@@ -1212,12 +1308,6 @@
     },
     "Élévation actuelle" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Current elevation" } } }
-    },
-    "Énergie ciel clair du jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear-sky energy today" } } }
-    },
-    "Énergie mesurée du jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured energy today" } } }
     },
     "Équinoxe d'automne" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Autumn equinox" } } }
@@ -1269,9 +1359,6 @@
     },
     "Pluie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rain" } } }
-    },
-    "Productible ajusté nuages" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud-adjusted output" } } }
     },
     "Production" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Production" } } }
@@ -1846,9 +1933,6 @@
     "Réafficher le bandeau d'informations" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show the information bar again" } } }
     },
-    "Cliquez sur votre maison dans la scène — son emprise devient le centre exact." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click your house in the scene — its footprint becomes the exact centre." } } }
-    },
     "Centre : la maison désignée dans la scène" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Centre: the house selected in the scene" } } }
     },
@@ -1882,9 +1966,6 @@
     "Lever et coucher" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunrise and sunset" } } }
     },
-    "%lld bâtiment(s) · %lld route(s)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld building(s) · %lld road(s)" } } }
-    },
     "Recharger le quartier depuis OpenStreetMap" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reload the neighbourhood from OpenStreetMap" } } }
     },
@@ -1902,9 +1983,6 @@
     },
     "Production solaire en direct" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Live solar production" } } }
-    },
-    "Couverture nuageuse (voile la lumière de la scène)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud cover (dims the scene's light)" } } }
     },
     "Ouvrir les Réglages" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Settings" } } }
@@ -1993,9 +2071,6 @@
     "%@ kWh" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ kWh" } } }
     },
-    "Glisser pour orbiter · molette pour zoomer" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Drag to orbit · scroll to zoom" } } }
-    },
     "%@ – %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ – %@" } } }
     },
@@ -2004,15 +2079,6 @@
     },
     "Quartier indisponible : %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Neighbourhood unavailable: %@" } } }
-    },
-    "-48 h" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "-48 h" } } }
-    },
-    "+48 h" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "+48 h" } } }
-    },
-    "SunRoad a besoin de la position de la maison" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "SunRoad needs the house's location" } } }
     },
     "Renseignez la latitude et la longitude dans Réglages → Soleil — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the latitude and longitude in Settings → Sun — SunRoad uses this location and the panel arrays described there. You can then click your house in the scene to refine the exact centre." } } }

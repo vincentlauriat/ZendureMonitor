@@ -2,21 +2,29 @@ import Combine
 import SwiftUI
 import ZendureCore
 
-/// Section « Soleil » : la maison, les panneaux et la course du soleil en
-/// vraie 3D (SunRoad), pleine page ; les cartes (prévision, soleil, champs de
-/// panneaux) vivent dans l'inspecteur système. Reprend la localisation et les
-/// champs de panneaux configurés dans les Réglages.
+/// Section « Soleil » : la maison, les panneaux et la course du soleil en 3D.
+/// La frise du bas est la journée elle-même : avant maintenant, la scène
+/// rejoue les mesures ; après, elle joue la projection. Tout ce qui est
+/// affiché — billes, puce, inspecteur — parle du même instant.
 struct SunRoadView: View {
     @EnvironmentObject private var monitor: Monitor
+    @EnvironmentObject private var projections: ProjectionService
     @Environment(\.openSettings) private var openSettings
+    @ObservedObject private var navigation = MainNavigation.shared
     @AppStorage("sunLatitude") private var latitude: Double = 0
     @AppStorage("sunLongitude") private var longitude: Double = 0
     @AppStorage(PanelArrayStore.key) private var arraysJSON: String = ""
     @AppStorage("sunPeakWatts") private var legacyPeakWatts: Double = 0
-    /// Météo locale (Open-Meteo) : les nuages voilent la scène.
-    @StateObject private var weather = WeatherService()
-    /// Timeline ±48 h : 0 = maintenant (la scène suit alors l'horloge).
-    @State private var scrubHours: Double = 0
+    /// Instant choisi ; nil = maintenant, la scène suit alors l'horloge.
+    @State private var selected: Date?
+    /// Instant qui a fixé la fenêtre de la frise (ouvert depuis Mesures) ; la
+    /// glisser ne la recentre pas sous le pointeur.
+    @State private var anchor: Date?
+    @State private var playing = false
+    @State private var timeline: SunTimeline?
+    /// Jours mesurés de la fenêtre affichée, hors aujourd'hui (il change sans cesse).
+    @State private var pastDays: [DayCurves] = []
+    @State private var todayCurves: DayCurves?
     /// Mode « mur » : les puces s'effacent, seule la scène reste.
     @State private var hudHidden = false
     /// Inspecteur (cartes héritées de la fenêtre Soleil), masquable ; la clé
@@ -26,7 +34,7 @@ struct SunRoadView: View {
     /// position des réglages quand défini (Phase E).
     @AppStorage("sunroadHouseLat") private var houseLat: Double = 0
     @AppStorage("sunroadHouseLon") private var houseLon: Double = 0
-    @State private var pickingHouse = false
+    @State private var picking = SunRoadPicking.none
 
     private var houseDefined: Bool { houseLat != 0 || houseLon != 0 }
     /// Coordonnées effectives : la maison désignée, sinon les réglages.
@@ -35,12 +43,11 @@ struct SunRoadView: View {
 
     /// L'heure courante, rafraîchie chaque minute (le soleil bouge d'~0,25°/min).
     @State private var now = Date()
-    private let clock = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     /// Le quartier (Overpass/OSM) — cache disque d'abord, réseau sinon.
     enum NeighborhoodState: Equatable {
         case idle, loading
-        case loaded(buildings: Int, roads: Int)
+        case loaded
         case failed(String)
     }
     @State private var district: SunRoadNeighborhood = .empty
@@ -53,30 +60,47 @@ struct SunRoadView: View {
     @AppStorage("sunroadShowPanels") private var showPanels = true
     @AppStorage("sunroadShowCompass") private var showCompass = true
     @AppStorage("sunroadShowEnergy") private var showEnergy = true
+    @AppStorage("sunroadShowGroundCurves") private var showCurves = false
 
     private var visibility: SunRoadVisibility {
         SunRoadVisibility(buildings: showBuildings, roads: showRoads,
                           arc: showArc, panels: showPanels, compass: showCompass,
-                          energy: showEnergy)
+                          energy: showEnergy, curves: showCurves)
     }
 
-    /// L'instant affiché par la scène — l'horloge, décalée par la timeline.
-    private var sceneDate: Date {
-        scrubHours == 0 ? now : now.addingTimeInterval(scrubHours * 3600)
+    /// L'instant affiché : celui de la frise, sinon l'horloge.
+    private var sceneDate: Date { selected ?? now }
+
+    private var window: ClosedRange<Date> { SunTimeline.window(now: now, selected: anchor) }
+
+    /// Ce que l'installation faisait, fait ou fera à l'instant affiché.
+    private var moment: SunMoment {
+        guard selected != nil else { return liveMoment }
+        return timeline?.moment(at: sceneDate) ?? SunMoment(date: sceneDate, source: .missing)
     }
+
+    private var liveMoment: SunMoment {
+        guard let state = monitor.state else { return SunMoment(date: now, source: .missing) }
+        let ct = monitor.ctReport?.totalPower
+        return SunMoment(
+            date: now, source: .live, solar: state.solarInputPower,
+            home: ct.map { EnergyMath.homeTotal(ctTotal: $0, gridIn: state.gridInputPower,
+                                                outputHome: state.outputHomePower) } ?? state.outputHomePower,
+            battery: -state.batteryFlow, level: state.electricLevel,
+            grid: ct.map { EnergyMath.gridToHome(ctTotal: $0, gridIn: state.gridInputPower) + state.gridInputPower }
+                ?? state.gridInputPower)
+    }
+
+    /// Nébulosité (%) à l'instant affiché ; nil quand la météo ne la connaît pas.
+    private var cloudPercent: Double? {
+        guard let weather = projections.weather.weather else { return nil }
+        return selected == nil ? weather.cloudCover : SolarForecast.cover(at: sceneDate, in: weather.hourlyCloud)
+    }
+
+    private var correction: SolarCorrection { projections.snapshot?.correction ?? .none }
 
     private var configured: Bool { latitude != 0 || longitude != 0 }
     private var arrays: [PanelArray] { PanelArrayStore.decode(arraysJSON) }
-
-    /// Conso maison instantanée pour le badge de la scène : sortie SolarFlow
-    /// + bilan CT quand le compteur répond, sortie seule sinon (même
-    /// convention que le schéma de flux et la courbe du jour).
-    private var homeWatts: Double {
-        guard let state = monitor.state else { return 0 }
-        guard let ct = monitor.ctReport else { return state.outputHomePower }
-        return EnergyMath.homeTotal(ctTotal: ct.totalPower, gridIn: state.gridInputPower,
-                                    outputHome: state.outputHomePower)
-    }
 
     var body: some View {
         Group {
@@ -87,50 +111,155 @@ struct SunRoadView: View {
             }
         }
         .frame(minWidth: 700, minHeight: 500)
-        .onReceive(clock) { now = $0 }
+        // Une tâche et non un Timer stocké : la vue est recréée à chaque relevé,
+        // ce qui relancerait un minuteur de 60 s avant qu'il ne sonne.
+        .task {
+            while !Task.isCancelled {
+                now = Date()
+                let wait = 60 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                try? await Task.sleep(for: .seconds(wait + 0.1))
+            }
+        }
+        .onAppear(perform: applyPendingDate)
+        .onChange(of: navigation.sunDate) { applyPendingDate() }
     }
 
-    /// La scène pleine page (elle passe sous la barre d'outils), les puces
-    /// et la timeline en verre par-dessus, les cartes dans l'inspecteur.
-    /// Le verre reste dans la couche des commandes : la scène n'en a pas.
+    /// Instant demandé depuis Mesures ou Projections.
+    private func applyPendingDate() {
+        guard let date = navigation.sunDate else { return }
+        anchor = date
+        select(date)
+        navigation.sunDate = nil
+    }
+
+    /// La scène pleine page (elle passe sous la barre d'outils), la puce et la
+    /// frise en verre par-dessus, le détail dans l'inspecteur. Le verre reste
+    /// dans la couche des commandes : la scène n'en a pas.
     private var scene: some View {
-        ZStack(alignment: .topLeading) {
+        let moment = self.moment
+        let cloud = cloudPercent
+        return ZStack(alignment: .topLeading) {
             SunRoadSceneView(latitude: effLat, longitude: effLon,
                              date: sceneDate, arrays: arrays, neighborhood: district,
                              visibility: visibility,
-                             flows: SunRoadFlows(state: monitor.state),
-                             todayCurve: monitor.todayCurve,
-                             curvePeak: max(monitor.peakTodayW, 1),
-                             homeCurve: monitor.todayHomeCurve,
-                             homePeak: monitor.homePeakTodayW,
-                             homeWatts: homeWatts,
-                             showRibbon: Calendar.current.isDate(sceneDate, inSameDayAs: now),
-                             cloudCover: (weather.weather?.cloudCover ?? 0) / 100,
-                             pickingHouse: pickingHouse,
-                             onPickBuilding: { defineHouse($0) })
-                .ignoresSafeArea()
-            // Mode « mur » : les puces s'effacent (la timeline reste) ; le
-            // bouton de la barre d'outils les rappelle.
+                             flows: SunRoadFlows(moment: moment),
+                             dayCurves: showCurves ? groundCurves : nil,
+                             solarWatts: moment.solar, homeWatts: moment.home,
+                             correction: correction,
+                             cloudCover: (cloud ?? 0) / 100,
+                             picking: picking,
+                             onPickBuilding: { defineHouse($0) },
+                             onPickPlace: { placePanels($0, east: $1, north: $2, height: $3) })
+                .ignoresSafeArea(edges: [.top, .bottom])
+                .accessibilityElement()
+                .accessibilityLabel(Text("La maison et la course du soleil en 3D"))
+            // Mode « mur » : la puce s'efface (la frise reste) ; le bouton de
+            // la barre d'outils la rappelle.
             if !hudHidden {
-                hud
+                hud(moment, cloud: cloud)
             }
         }
-        .overlay(alignment: .bottom) {
-            timelineBar
-        }
+        .overlay(alignment: .bottom) { stripBar }
         .toolbar { sceneToolbar }
         .inspector(isPresented: $showSidebar) {
-            SunRoadSidebar(weather: weather, latitude: effLat,
-                           longitude: effLon, date: sceneDate)
-                .inspectorColumnWidth(min: 280, ideal: 332, max: 440)
+            SunRoadSidebar(moment: moment, cloud: cloud, correction: correction,
+                           learntGain: projections.snapshot?.learntGain != nil || correction.gain != 1,
+                           weather: projections.weather, latitude: effLat, longitude: effLon,
+                           isLive: selected == nil, picking: $picking)
+                .inspectorColumnWidth(min: 280, ideal: 320, max: 440)
         }
         .task(id: "\(effLat),\(effLon)") {
-            weather.refresh(latitude: effLat, longitude: effLon)
             await loadNeighborhood(force: false)
         }
+        .task(id: "\(monitor.todayCurves.day)|" + SunTimeline.dayKeys(in: window, now: now).joined()) { await loadPastDays() }
+        .task(id: "\(now.timeIntervalSince1970)|\(projections.snapshot?.generation ?? 0)") { await refreshToday() }
+        .task(id: playing) { await play() }
+        .onExitCommand { picking = .none }
         // Ici et non dans l'inspecteur : la scène doit montrer les panneaux
         // même quand l'inspecteur est fermé.
         .onAppear { materializeLegacyArray() }
+    }
+
+    private var groundCurves: SunRoadSceneView.DayGroundCurves? {
+        timeline?.curves(on: sceneDate).map {
+            .init(day: DayKey.string(from: sceneDate), solar: $0.solar, home: $0.home)
+        }
+    }
+
+    // MARK: - Temps
+
+    private func loadPastDays() async {
+        let today = monitor.todayCurves.day
+        var days: [DayCurves] = []
+        for key in SunTimeline.dayKeys(in: window, now: now) where key != today {
+            await monitor.loadServerCurves(day: key)
+            if let curves = await monitor.loadDayCurves(for: key) { days.append(curves) }
+        }
+        guard !Task.isCancelled else { return }
+        pastDays = days
+        rebuildTimeline()
+    }
+
+    private func refreshToday() async {
+        let curves = await monitor.loadDayCurves(for: monitor.todayCurves.day)
+        guard !Task.isCancelled else { return }
+        todayCurves = curves
+        rebuildTimeline()
+    }
+
+    /// Hors de `body` : une fois par minute, par projection ou par changement de fenêtre.
+    private func rebuildTimeline() {
+        let inputs = projections.snapshot?.inputs[48]
+        let steps = inputs.flatMap { Outcome.pair(inputs: $0, settings: ScenarioSettings())?.reference.steps } ?? []
+        timeline = SunTimeline(now: now, window: window, days: pastDays + (todayCurves.map { [$0] } ?? []),
+                               steps: steps, solarForecast: inputs?.solar[.forecast] ?? [])
+    }
+
+    private func select(_ date: Date) {
+        playing = false
+        // Revenir tout près de maintenant, c'est revenir au direct.
+        selected = abs(date.timeIntervalSince(now)) < 450 ? nil : date
+        // En direct, la frise suit maintenant : un vieil ancrage la ferait sauter.
+        if selected == nil { anchor = nil }
+    }
+
+    /// Rejoue le temps : une journée en un quart de minute environ.
+    private func play() async {
+        guard playing else { return }
+        let end = window.upperBound
+        if selected == nil {
+            // Depuis le direct : la journée en cours, depuis son lever.
+            selected = SunCalc.compute(at: now, latitude: effLat, longitude: effLon).sunrise
+                ?? Calendar.current.startOfDay(for: now)
+        }
+        while !Task.isCancelled, let current = selected {
+            let next = current.addingTimeInterval(300)
+            guard next < end else { break }
+            selected = next
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if !Task.isCancelled { playing = false }
+    }
+
+    /// Nuits de la fenêtre, du coucher au lever suivant.
+    private var nights: [ClosedRange<Date>] {
+        let window = self.window
+        let calendar = Calendar.current
+        var result: [ClosedRange<Date>] = []
+        var day = calendar.startOfDay(for: window.lowerBound)
+        var dusk = window.lowerBound
+        while day < window.upperBound {
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            let sun = SunCalc.compute(at: day.addingTimeInterval(12 * 3600), latitude: effLat, longitude: effLon)
+            if let sunrise = sun.sunrise, let sunset = sun.sunset {
+                let dawn = min(sunrise, window.upperBound)
+                if dawn > dusk { result.append(dusk...dawn) }
+                dusk = max(sunset, window.lowerBound)
+            }
+            day = next
+        }
+        if dusk < window.upperBound, dusk > window.lowerBound { result.append(dusk...window.upperBound) }
+        return result
     }
 
     /// L'ancien réglage « puissance crête » seul devient un champ plein sud
@@ -183,6 +312,8 @@ struct SunRoadView: View {
             Toggle("Panneaux", isOn: $showPanels)
             Toggle("Boussole", isOn: $showCompass)
             Toggle("Énergie", isOn: $showEnergy)
+            Toggle("Courbes au sol", isOn: $showCurves)
+                .disabled(!showEnergy)
             Divider()
             Button("Recharger le quartier depuis OpenStreetMap") {
                 Task { await loadNeighborhood(force: true) }
@@ -198,15 +329,16 @@ struct SunRoadView: View {
     /// position des réglages.
     private var houseMenu: some View {
         Menu {
-            if pickingHouse {
-                Button("Annuler la désignation") { pickingHouse = false }
+            if picking == .house {
+                Button("Annuler la désignation") { picking = .none }
             } else {
-                Button("Définir ma maison (clic sur un bâtiment)") { pickingHouse = true }
+                Button("Définir ma maison (clic sur un bâtiment)") { picking = .house }
             }
             if houseDefined {
                 Button("Revenir à la position des réglages") {
                     houseLat = 0
                     houseLon = 0
+                    projections.siteChanged()
                 }
             }
         } label: {
@@ -220,56 +352,99 @@ struct SunRoadView: View {
                            : Text("Définir ma maison — le centre exact de la scène"))
     }
 
-    // MARK: - Puces en verre sur la scène
+    // MARK: - Verre sur la scène
 
-    /// Verre système des commandes flottantes. `.regular` plutôt que `.clear` :
-    /// la scène (ciel, soleil) est claire et changeante, le texte doit rester
-    /// lisible sans voile ajouté.
+    /// `.regular` plutôt que `.clear` : la scène (ciel, soleil) change sans
+    /// cesse, le texte doit rester lisible sans voile ajouté.
     private var hudGlass: Glass { .regular }
 
-    private var hud: some View {
-        let sun = SunCalc.compute(at: sceneDate, latitude: effLat, longitude: effLon)
-        return GlassEffectContainer(spacing: 8) {
+    /// Une seule puce : quand, et ce qui se passe. Les états du quartier et les
+    /// consignes de désignation n'apparaissent que le temps utile.
+    private func hud(_ moment: SunMoment, cloud: Double?) -> some View {
+        GlassEffectContainer(spacing: 8) {
             VStack(alignment: .leading, spacing: 8) {
-                chip {
-                    Text(sceneDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
-                        .font(.headline)
-                }
-                if pickingHouse {
-                    chip {
-                        Label("Cliquez sur votre maison dans la scène — son emprise devient le centre exact.",
-                              systemImage: "scope")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.orange)
-                    }
-                }
-                chip {
-                    HStack(spacing: 14) {
-                        Label(String(format: "%.1f°", sun.elevation), systemImage: "arrow.up.to.line")
-                            .help("Élévation du soleil")
-                        Label(String(format: "%.0f°", sun.azimuth), systemImage: "safari")
-                            .help("Azimut (0° = nord)")
-                        if let sunrise = sun.sunrise, let sunset = sun.sunset {
-                            Label {
-                                Text("\(sunrise, format: .dateTime.hour().minute()) – \(sunset, format: .dateTime.hour().minute())")
-                            } icon: {
-                                Image(systemName: "sunrise")
-                            }
-                            .help("Lever et coucher")
-                        }
-                    }
-                    .font(.callout.monospacedDigit())
-                }
-                energyChip
+                momentChip(moment, cloud: cloud)
+                if picking != .none { pickingChip }
                 neighborhoodChip
-                chip {
-                    Text("Glisser pour orbiter · molette pour zoomer")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
             }
         }
         .padding(16)
+    }
+
+    private func momentChip(_ moment: SunMoment, cloud: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Text(sceneDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
+                    .font(.headline)
+                    .monospacedDigit()
+                Text(Self.sourceLabel(moment.source))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            if moment.source == .missing {
+                Text("Aucune mesure enregistrée à cet instant.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 14) {
+                    value(moment.solar, "sun.max.fill", EnergyPalette.solar, "Production solaire")
+                    value(moment.home, "house.fill", EnergyPalette.home, "Maison")
+                    if let level = moment.level {
+                        reading("\(Int(level.rounded())) %", "battery.75percent", EnergyPalette.battery, "Batterie")
+                    }
+                    if let grid = moment.grid, grid >= 20 {
+                        value(grid, "bolt.horizontal.fill", EnergyPalette.grid, "Soutirage du réseau")
+                    }
+                    if let cloud {
+                        reading("\(Int(cloud.rounded())) %", "cloud.fill", .secondary, "Couverture nuageuse")
+                    }
+                }
+                .font(.callout.monospacedDigit())
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glassEffect(hudGlass, in: .rect(cornerRadius: 16))
+    }
+
+    static func sourceLabel(_ source: SunMoment.Source) -> LocalizedStringKey {
+        switch source {
+        case .live: "en direct"
+        case .measured: "mesuré"
+        case .forecast: "prévu"
+        case .missing: "pas de mesure"
+        }
+    }
+
+    @ViewBuilder
+    private func value(_ watts: Double?, _ symbol: String, _ tint: Color, _ name: LocalizedStringKey) -> some View {
+        if let watts { reading(Format.watts(watts), symbol, tint, name) }
+    }
+
+    private func reading(_ text: String, _ symbol: String, _ tint: Color, _ name: LocalizedStringKey) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true)
+            Text(verbatim: text)
+        }
+        .help(Text(name))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(name))
+        .accessibilityValue(Text(verbatim: text))
+    }
+
+    private var pickingChip: some View {
+        chip {
+            HStack(spacing: 10) {
+                if picking == .house {
+                    Label("Cliquez sur votre maison : elle devient le centre exact de la scène.", systemImage: "scope")
+                } else {
+                    Label("Cliquez là où sont posés les panneaux, sur un toit ou au sol.", systemImage: "scope")
+                }
+                Button("Annuler") { picking = .none }
+                    .controlSize(.small)
+            }
+            .font(.callout)
+        }
     }
 
     private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -295,12 +470,8 @@ struct SunRoadView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-        case .loaded(let buildings, let roads):
-            chip {
-                Label("\(buildings) bâtiment(s) · \(roads) route(s)", systemImage: "building.2")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        case .loaded:
+            EmptyView()
         case .failed(let message):
             chip {
                 HStack(spacing: 8) {
@@ -320,61 +491,42 @@ struct SunRoadView: View {
         }
     }
 
-    /// Les watts en direct qui animent les billes — et la météo qui voile la
-    /// scène. Absent tant que le SolarFlow n'a pas répondu.
-    @ViewBuilder
-    private var energyChip: some View {
-        if let state = monitor.state {
-            chip {
-                HStack(spacing: 14) {
-                    Label(Format.watts(state.solarInputPower), systemImage: "sun.max.fill")
-                        .help("Production solaire en direct")
-                    Label(Format.watts(state.outputHomePower), systemImage: "house")
-                        .help("Vers la maison")
-                    if let soc = state.electricLevel {
-                        Label("\(Int(soc)) %", systemImage: "battery.100percent")
-                            .help("Batterie")
-                    }
-                    if let w = weather.weather {
-                        Label("\(Int(w.cloudCover)) %", systemImage: "cloud")
-                            .help("Couverture nuageuse (voile la lumière de la scène)")
-                    }
-                }
-                .font(.caption.monospacedDigit())
+    /// La frise et ses commandes : rejouer, revenir à maintenant.
+    private var stripBar: some View {
+        HStack(spacing: 12) {
+            Button {
+                playing.toggle()
+            } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .frame(width: 16, height: 16)
             }
-        }
-    }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .help(playing ? Text("Mettre en pause") : Text("Rejouer la journée"))
+            .accessibilityLabel(playing ? Text("Mettre en pause") : Text("Rejouer la journée"))
 
-    /// Timeline ±48 h : le soleil, les ombres et le ciel suivent le curseur.
-    private var timelineBar: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 10) {
-                Image(systemName: "clock")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Text(sceneDate, format: .dateTime.weekday(.abbreviated).day().hour().minute())
-                    .font(.caption.monospacedDigit().weight(scrubHours == 0 ? .regular : .semibold))
-                if scrubHours != 0 {
-                    Button("Maintenant") { scrubHours = 0 }
-                        .controlSize(.small)
-                        .keyboardShortcut("0", modifiers: [.command, .option])
-                        .help(Text("Revenir à l'heure actuelle"))
-                }
+            if let timeline {
+                SunStrip(timeline: timeline, nights: nights, date: sceneDate, onSelect: select)
+                    .frame(height: 68)
+            } else {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 68)
             }
-            Slider(value: $scrubHours, in: -48...48, step: 0.25) {
-                EmptyView()
-            } minimumValueLabel: {
-                Text("-48 h").font(.caption2).foregroundStyle(.secondary)
-            } maximumValueLabel: {
-                Text("+48 h").font(.caption2).foregroundStyle(.secondary)
+
+            Button("Maintenant") {
+                playing = false
+                selected = nil
+                anchor = nil
             }
-            .frame(maxWidth: 520)
-            .accessibilityLabel(Text("Moment affiché dans la scène"))
-            .accessibilityValue(Text(sceneDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute()))
+            .buttonStyle(.glass)
+            .disabled(selected == nil)
+            .keyboardShortcut("0", modifiers: [.command, .option])
+            .help(Text("Revenir à l'heure actuelle"))
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .glassEffect(hudGlass, in: .rect(cornerRadius: 16))
+        .padding(.vertical, 10)
+        .glassEffect(hudGlass, in: .rect(cornerRadius: 20))
+        .frame(maxWidth: 1000)
+        .padding(.horizontal, 16)
         .padding(.bottom, 14)
     }
 
@@ -386,18 +538,32 @@ struct SunRoadView: View {
         let centroid = GeoProjection.centroid(of: district.buildings[index])
         houseLat = centroid.lat
         houseLon = centroid.lon
-        pickingHouse = false
+        picking = .none
+        projections.siteChanged()
+    }
+
+    /// Emplacement désigné pour un champ : l'ombre des voisins devient calculable.
+    private func placePanels(_ id: UUID, east: Double, north: Double, height: Double) {
+        var list = arrays
+        guard let index = list.firstIndex(where: { $0.id == id }) else { return }
+        let place = GeoProjection.coordinate(east: east, north: north, originLat: effLat, originLon: effLon)
+        list[index].placement = .init(latitude: place.lat, longitude: place.lon, height: height)
+        arraysJSON = PanelArrayStore.encode(list)
+        picking = .none
+        projections.siteChanged()
     }
 
     private func loadNeighborhood(force: Bool) async {
         guard configured else { return }
         neighborhood = .loading
+        let known = SunSite.cachedDistrict(in: .standard)
         do {
             let result = try await OverpassService.neighborhood(latitude: effLat,
                                                                 longitude: effLon,
                                                                 force: force)
             district = result
-            neighborhood = .loaded(buildings: result.buildings.count, roads: result.roads.count)
+            neighborhood = .loaded
+            if result != known { projections.siteChanged() }
         } catch {
             // Fetch échoué (Overpass throttle souvent) : retomber sur le
             // cache voisin — typiquement celui des réglages quand la maison
@@ -406,7 +572,7 @@ struct SunRoadView: View {
             if let fallback = SunRoadCache.load(latitude: latitude, longitude: longitude)
                 ?? SunRoadCache.load(latitude: effLat, longitude: effLon) {
                 district = fallback
-                neighborhood = .loaded(buildings: fallback.buildings.count, roads: fallback.roads.count)
+                neighborhood = .loaded
             } else {
                 neighborhood = .failed(error.localizedDescription)
             }
@@ -419,9 +585,9 @@ struct SunRoadView: View {
                 .font(.largeTitle)
                 .imageScale(.large)
                 .foregroundStyle(.secondary)
-            Text("SunRoad a besoin de la position de la maison")
+            Text("Où se trouve votre maison ?")
                 .font(.headline)
-            Text("Renseignez la latitude et la longitude dans Réglages → Installation — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact.")
+            Text("Renseignez la latitude et la longitude dans Réglages → Installation — la scène utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -28,8 +28,9 @@ final class EnergyForecastTests: XCTestCase {
         XCTAssertNil(profile[50], "une seule journée ne fait pas un profil")
     }
 
-    func testLoadProfileAddsGrid() {
-        let a = day { _ in .init(solar: 0, home: 200, battery: 0, gridToHome: 50) }
+    /// `home` comprend déjà le soutirage : le réseau n'est pas compté deux fois.
+    func testLoadProfileDoesNotCountGridTwice() {
+        let a = day { _ in .init(solar: 0, home: 250, battery: 0, gridToHome: 50) }
         let b = day { _ in .init(solar: 0, home: 200, battery: 0) }
         XCTAssertEqual(EnergyForecast.loadProfile([a, b])[3]!, 225, accuracy: 0.001)
     }

@@ -199,6 +199,13 @@ struct DayCurvesView: View {
             .keyboardShortcut(.rightArrow, modifiers: .command)
             .help("Jour mesuré suivant")
             .accessibilityLabel(Text("Jour mesuré suivant"))
+
+            Button {
+                let midnight = Monitor.date(fromDayKey: day) ?? .now
+                MainNavigation.shared.showSun(at: isToday ? .now : midnight.addingTimeInterval(12 * 3600))
+            } label: { Image(systemName: MainSection.sun.systemImage) }
+            .help("Voir cette journée dans Soleil")
+            .accessibilityLabel(Text("Voir cette journée dans Soleil"))
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -725,6 +732,12 @@ struct SharedHover: ViewModifier {
                     Rectangle()
                         .fill(.clear)
                         .contentShape(Rectangle())
+                        // L'heure survolée s'ouvre dans la scène Soleil.
+                        .onTapGesture {
+                            if let date = hover.date { MainNavigation.shared.showSun(at: date) }
+                        }
+                        .pointerStyle(.link)
+                        .help(Text("Cliquez pour voir ce moment dans Soleil"))
                         .onContinuousHover { phase in
                             switch phase {
                             case .active(let location):
@@ -818,7 +831,8 @@ struct TodayForecast {
     /// Calcul pur, appelé par `ProjectionService` : profil et calibration
     /// sont ceux déjà calculés pour Projections (même source, mêmes chiffres).
     static func make(_ source: ProjectionService.Source, loadProfile profile: [Double?],
-                     calibration: EnergyForecast.Calibration?) -> TodayForecast {
+                     calibration: EnergyForecast.Calibration?,
+                     correction: SolarCorrection = .none) -> TodayForecast {
         let now = source.now, calendar = source.calendar
         let latitude = source.latitude, longitude = source.longitude
         let weatherError = source.weatherError
@@ -832,7 +846,8 @@ struct TodayForecast {
         func curve(from: Date, to: Date) -> [SolarForecast.Point] {
             guard hasSite, to > from else { return [] }
             return SolarForecast.curve(calendar: calendar, arrays: arrays, latitude: latitude, longitude: longitude,
-                                       from: from, hours: to.timeIntervalSince(from) / 3600, cloudCover: cloud)
+                                       from: from, hours: to.timeIntervalSince(from) / 3600, cloudCover: cloud,
+                                       correction: correction)
         }
         // Passé et avenir calculés séparément : une météo sans les heures
         // passées n'efface pas la prévision à venir.

@@ -11,8 +11,8 @@ final class WeatherService: ObservableObject {
         var cloudCover: Double         // % actuel
         var weatherCode: Int           // code WMO
         var sunshineForecastSec: Double?   // s d'ensoleillement prévu aujourd'hui
-        /// Nébulosité prévue heure par heure (aujourd'hui et demain) — alimente
-        /// la prévision solaire 24 h de la vue « Jour ».
+        /// Nébulosité heure par heure, des 7 derniers jours à après-demain :
+        /// prévision solaire, scène Soleil et calage sur les jours mesurés.
         var hourlyCloud: [SolarForecast.CloudCover] = []
         var fetchedAt: Date
     }
@@ -43,6 +43,10 @@ final class WeatherService: ObservableObject {
         }
     }
 
+    /// Jours passés demandés avec la prévision : ceux du calage solaire
+    /// (`ProjectionService.recentDayCount`) et des 48 h rejouées dans Soleil.
+    private static let pastDays = 7
+
     private static func fetch(latitude: Double, longitude: Double) async throws -> Weather {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         components.queryItems = [
@@ -54,9 +58,7 @@ final class WeatherService: ObservableObject {
             // Horodatage Unix : pas d'ambiguïté de fuseau sur les heures.
             .init(name: "timeformat", value: "unixtime"),
             .init(name: "forecast_days", value: "3"),
-            // La veille aussi : la prévision du graphe « Mesures » couvre les
-            // 12 dernières heures, superposée à la production réelle.
-            .init(name: "past_days", value: "1"),
+            .init(name: "past_days", value: String(pastDays)),
             .init(name: "timezone", value: "auto"),
         ]
         struct Response: Decodable {
@@ -83,8 +85,8 @@ final class WeatherService: ObservableObject {
             temperature: decoded.current.temperature_2m,
             cloudCover: decoded.current.cloud_cover,
             weatherCode: decoded.current.weather_code,
-            // Avec past_days=1, l'indice 0 est la veille : aujourd'hui est le 1.
-            sunshineForecastSec: decoded.daily?.sunshine_duration.dropFirst().first ?? nil,
+            // Les jours passés viennent d'abord : aujourd'hui est à l'indice `pastDays`.
+            sunshineForecastSec: decoded.daily?.sunshine_duration.dropFirst(pastDays).first ?? nil,
             hourlyCloud: decoded.hourly.map { hourly in
                 zip(hourly.time, hourly.cloud_cover).compactMap { time, cover in
                     cover.map { SolarForecast.CloudCover(hourStart: Date(timeIntervalSince1970: time),

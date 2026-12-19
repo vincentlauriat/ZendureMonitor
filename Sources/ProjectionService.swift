@@ -31,6 +31,21 @@ final class ProjectionService: ObservableObject {
         var recentDays: [DayCurves]
         var todayCurves: DayCurves
         var state: DeviceState?
+        /// Ombre des bâtiments sur chaque champ placé dans la scène Soleil.
+        var shading: [UUID: Shading.Profile] = [:]
+        /// Dernier calage appris avec ces mêmes champs, pour les semaines
+        /// sans ciel dégagé.
+        var previousGain: Double?
+
+        /// Calage appris sur les mesures ; nil sans assez de ciel dégagé.
+        var learntGain: Double? {
+            guard latitude != 0 || longitude != 0 else { return nil }
+            return SolarGain.estimate(days: recentDays + [todayCurves], arrays: arrays,
+                                      latitude: latitude, longitude: longitude,
+                                      cloudCover: weather?.hourlyCloud ?? [], shading: shading,
+                                      fullLevel: (state?.socMax ?? 100) - 3,
+                                      calendar: calendar)
+        }
     }
 
     /// Résultat d'un calcul.
@@ -42,6 +57,10 @@ final class ProjectionService: ObservableObject {
         let inputs: [Int: ProjectionInputs]
         /// Prévision d'aujourd'hui pour les cartes de Mesures.
         let today: TodayForecast
+        /// Calage et ombrage appliqués à toute la prévision solaire.
+        let correction: SolarCorrection
+        /// Calage appris à ce calcul ; nil quand `correction` reprend l'ancien ou 1.
+        let learntGain: Double?
     }
 
     /// Horizons calculés, en heures.
@@ -56,7 +75,8 @@ final class ProjectionService: ObservableObject {
     private let energyThrottle: TimeInterval
     private let tick: Duration
     private let recentDaysInterval: TimeInterval
-    private let weather = WeatherService()
+    /// Météo de l'installation, partagée avec la section Soleil.
+    let weather = WeatherService()
     private var recentDays: [DayCurves] = []
     /// Faux tant que le premier chargement des jours récents n'est pas fini :
     /// un calcul sans eux ferait croire à l'absence de consommation mesurée.
@@ -73,6 +93,14 @@ final class ProjectionService: ObservableObject {
     private var pendingRefresh: Task<Void, Never>?
     private var recentDaysTask: Task<Void, Never>?
     private var location: (lat: Double, lon: Double) = (0, 0)
+    /// Profils d'ombrage, recalculés seulement quand un champ ou le quartier change.
+    private var shading: (arrays: [PanelArray], profiles: [UUID: Shading.Profile])?
+
+    private static let gainKey = "solarGain"
+    private struct StoredGain: Codable {
+        var gain: Double
+        var signature: String
+    }
 
     /// `energyThrottle` : délai minimal entre deux recalculs dus aux courbes d'énergie ;
     /// `tick` : période de la boucle ; `recentDaysInterval` : période du rechargement des jours récents.
@@ -143,11 +171,51 @@ final class ProjectionService: ObservableObject {
     func refresh(now: Date = .now) {
         guard recentDaysLoaded else { return }
         generation += 1
+        let arrays = PanelArrayStore.load(from: defaults)
         let source = Source(now: now, latitude: location.lat, longitude: location.lon,
-                            arrays: PanelArrayStore.load(), weather: weather.weather,
+                            arrays: arrays, weather: weather.weather,
                             weatherError: weather.lastError, recentDays: recentDays,
-                            todayCurves: monitor.todayCurves, state: monitor.state)
-        snapshot = Self.snapshot(source, generation: generation)
+                            todayCurves: monitor.todayCurves, state: monitor.state,
+                            shading: shadingProfiles(for: arrays), previousGain: storedGain(for: arrays))
+        let result = Self.snapshot(source, generation: generation)
+        if let gain = result.learntGain { store(gain, for: arrays) }
+        snapshot = result
+    }
+
+    /// Le quartier vient d'être (re)chargé, ou la maison désignée : l'ombre est à refaire.
+    func siteChanged() {
+        shading = nil
+        requestRefresh()
+    }
+
+    private func shadingProfiles(for arrays: [PanelArray]) -> [UUID: Shading.Profile] {
+        if let shading, shading.arrays == arrays { return shading.profiles }
+        let placed = arrays.contains { $0.placement != nil }
+        let profiles = placed
+            ? SunSite.shading(arrays: arrays, district: SunSite.cachedDistrict(in: defaults)) : [:]
+        shading = (arrays, profiles)
+        return profiles
+    }
+
+    /// Le calage ne vaut que pour les champs avec lesquels il a été appris.
+    private static func signature(_ arrays: [PanelArray]) -> String {
+        arrays.map { array in
+            let place = array.placement.map { "\($0.latitude),\($0.longitude),\($0.height)" } ?? ""
+            return "\(array.peakWatts)/\(array.azimuth)/\(array.tilt)/\(place)"
+        }.joined(separator: "|")
+    }
+
+    private func storedGain(for arrays: [PanelArray]) -> Double? {
+        guard let data = defaults.data(forKey: Self.gainKey),
+              let stored = try? JSONDecoder().decode(StoredGain.self, from: data),
+              stored.signature == Self.signature(arrays), SolarGain.bounds.contains(stored.gain) else { return nil }
+        return stored.gain
+    }
+
+    private func store(_ gain: Double, for arrays: [PanelArray]) {
+        let stored = StoredGain(gain: gain, signature: Self.signature(arrays))
+        guard storedGain(for: arrays) != gain, let data = try? JSONEncoder().encode(stored) else { return }
+        defaults.set(data, forKey: Self.gainKey)
     }
 
     private func requestRefresh() {
@@ -187,6 +255,7 @@ final class ProjectionService: ObservableObject {
         let stored = storedLocation()
         guard stored != location else { return }
         location = stored
+        shading = nil
         weather.refresh(latitude: stored.lat, longitude: stored.lon)
         requestRefresh()
     }
@@ -201,19 +270,25 @@ final class ProjectionService: ObservableObject {
     static func snapshot(_ source: Source, generation: Int = 0) -> Snapshot {
         let loadProfile = EnergyForecast.loadProfile(source.recentDays)
         let learnt = EnergyForecast.calibrate(source.recentDays + [source.todayCurves])
+        let learntGain = source.learntGain
+        let correction = SolarCorrection(gain: learntGain ?? source.previousGain ?? 1, shading: source.shading)
         var inputs: [Int: ProjectionInputs] = [:]
         for hours in horizons {
-            inputs[hours] = Self.inputs(source, hours: hours, loadProfile: loadProfile, learnt: learnt)
+            inputs[hours] = Self.inputs(source, hours: hours, loadProfile: loadProfile, learnt: learnt,
+                                         correction: correction)
         }
         let calibration = learnt ?? source.state?.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
         return Snapshot(generation: generation, now: source.now, inputs: inputs,
-                        today: TodayForecast.make(source, loadProfile: loadProfile, calibration: calibration))
+                        today: TodayForecast.make(source, loadProfile: loadProfile, calibration: calibration,
+                                                  correction: correction),
+                        correction: correction, learntGain: learntGain)
     }
 
     /// Entrées de Projections pour un horizon : courbes solaires par ciel au
     /// quart d'heure depuis `now`, profil, calibration, valeurs de la batterie.
     static func inputs(_ source: Source, hours: Int, loadProfile: [Double?],
-                       learnt: EnergyForecast.Calibration?) -> ProjectionInputs {
+                       learnt: EnergyForecast.Calibration?,
+                       correction: SolarCorrection = .none) -> ProjectionInputs {
         let start = Date(timeIntervalSince1970: (source.now.timeIntervalSince1970 / 900).rounded(.down) * 900)
         let hasSite = source.latitude != 0 || source.longitude != 0
         var solar: [ScenarioSettings.Sky: [SolarForecast.Point]] = [:]
@@ -231,7 +306,8 @@ final class ProjectionService: ObservableObject {
                 }
                 solar[sky] = SolarForecast.curve(calendar: source.calendar, arrays: source.arrays,
                                                  latitude: source.latitude, longitude: source.longitude,
-                                                 from: start, hours: Double(hours), cloudCover: cover)
+                                                 from: start, hours: Double(hours), cloudCover: cover,
+                                                 correction: correction)
             }
         }
         let state = source.state

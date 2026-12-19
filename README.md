@@ -78,7 +78,7 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 - **Measurements** — Day curves (solar, battery power and level, consumption, grid draw on one time scale with a shared hover cursor) and Week / Month / Year totals with a calendar. On **today**, every card continues the measured curve with a **dashed forecast** after a *Now* marker (solar over the whole day with *Still expected today* / *Expected tomorrow*; the others to midnight from typical consumption and the current battery settings); past days show measurements only.
 - **Projections** (⌘3) — *will the battery last?* One hero chart: the projected battery level over the next 24 h (48 h option) on background bands that say who powers the home (sun: yellow fill + ☀️, battery: no fill + 🔋, grid: orange hatching + ⚡), with *Full* and *Reserve* markers. Above it a one-sentence verdict ("The battery lasts until 21:45. The grid will supply 13.66 kWh (€2.73).") and three tiles: autonomy, grid (kWh and cost) and self-sufficiency, grid and self-sufficiency showing their delta against today's baseline once you change a scenario (autonomy too when the reserve is reached). The **What if…** card has three visual controls — **sky** (clear / forecast / overcast), **home consumption** (one kWh-per-day slider that starts at the measured value) and an **appliance** (washer, dishwasher, oven, electric car; auto-placed at the solar peak, click or drag on the chart to move it). A collapsed **Advanced settings** holds the horizon, production %, baseload, appliance power and duration, starting level, reserve, ceiling and output limit; a collapsed **Flow and battery details** holds the stacked flow chart, balance bars, full/reserve tiles, solar used and surplus. Simulation only — nothing is sent to the battery.
 - **History** — your Zendure account's daily energy over up to 365 days, per device.
-- **Sun** — the 3D scene full-bleed, with an inspector (Forecast, Sun, Panel arrays), a Layers menu and a ±48 h timeline.
+- **Sun** — the 3D scene full-bleed, driven by a ±48 h strip: it replays measured days and plays the projection; inspector, Layers menu, links from and to *Measurements* and *Projections*.
 - **Devices** — installation diagram, one card per SolarFlow, Smart CT, connection, and *Adjust Limits…*.
 
 **Energy flow** — shown as a **Sankey** on *Now*; the 2.x dashboard offered both and let you switch (the choice was remembered):
@@ -92,7 +92,7 @@ The flow card alone — batteries full, the panels' 580 W flow through the Solar
 
 ![Energy flow as a Sankey](docs/dashboard-sankey.png)
 
-**Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene, with a ±48 h timeline, real shadows, the day's sun arc and your panel arrays; its inspector holds a per-array breakdown with **azimuth and tilt sliders** that re-aim an array live, local ephemerides (NOAA algorithm, nothing leaves the Mac), the clear-sky theoretical output and the local weather (Open-Meteo) with a cloud-adjusted forecast. (SunRoad replaced the 1.x Sun window and its sky dome in 2.0; in 3.0 it became the *Sun* section of the main window, with the side panel as a standard inspector.)
+**Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene with real shadows. A ±48 h **strip** of production and consumption drives everything: before now the scene replays your measurements (gaps stay gaps), after now it plays the projection. Click where the panels are installed and the app computes **when neighbouring buildings shade them** and factors it into every forecast (OSM heights, 6 m when missing; no trees or terrain). The clear-sky model is also **fitted to your measured clear-sky hours** (`SolarGain`). The inspector holds the moment's production against what is possible, the shade, local ephemerides (NOAA algorithm, computed on the Mac), the weather (Open-Meteo) and live **azimuth and tilt sliders**.
 
 ![Sun](docs/sunroad.png)
 
@@ -195,9 +195,10 @@ Sources/
                             AdjustLimitsSheet (limits + write log), OnboardingSheet
                             (first run), ConnectionStatus (status pill), AppDelegate
   SunRoad/                  Sun section: SceneKit scene (OSM buildings/roads via Overpass,
-                            sun arc, panels, shadows), inspector (Forecast, Sun, Panel
-                            arrays with live azimuth/tilt sliders), Layers menu, ±48 h
-                            timeline on Liquid Glass; GeoProjection, SunRoadGeometry
+                            sun arc, panels, shadows), inspector, Layers menu;
+                            SunTimeline (measured + projected moments), SunStrip (the
+                            ±48 h strip), SunSite (shade per array), SunRoadPalette,
+                            GeoProjection, SunRoadGeometry
   Intents/                  App Intents (read-only): Open a section, Solar status;
                             AppShortcuts provider for Shortcuts, Siri and Spotlight
   Components/               reusable views (Swift Charts): gauges, metric cards, Sankey and
