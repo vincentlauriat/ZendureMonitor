@@ -777,6 +777,22 @@ final class MonitorBehaviourTests: XCTestCase {
         transport.set("http://srv/today", json: #"{"day":"\#(dayKey(0))","wh":\#(todayWh)}"#)
     }
 
+    /// « Maintenant » montre aussi les heures où l'app ne tournait pas.
+    func testTodayCurvesIncludeCollectorSlots() async throws {
+        let monitor = makeCollectorMonitor { _ in }
+        serveCollector(days: [], todayWh: 0)
+        var remote = DayCurves(day: dayKey(0))
+        remote.ingest(.init(solar: 500, home: 400, battery: 0, gridToHome: 100),
+                      at: t0.addingTimeInterval(-3600), minuteOfDay: 60, maxDt: 60)
+        transport.set("http://srv/curves?day=\(dayKey(0))",
+                      json: String(decoding: try JSONEncoder().encode(remote), as: UTF8.self))
+        await monitor.refreshHistoryFromServer()
+        XCTAssertTrue(monitor.todayCurves.solar.isEmpty, "rien mesuré par ce Mac")
+        XCTAssertEqual(monitor.mergedTodayCurves.solar.means[12], 500)
+        let totals = await monitor.loadDayTotals(for: [dayKey(0)])
+        XCTAssertEqual(try XCTUnwrap(totals[dayKey(0)]?.selfSufficiency), 0.75, accuracy: 0.001)
+    }
+
     func testCollectorMergeKeepsPerDayMax() async {
         let monitor = makeCollectorMonitor {
             $0.set(500.0, forKey: "energyWh-\(self.dayKey(-4))")

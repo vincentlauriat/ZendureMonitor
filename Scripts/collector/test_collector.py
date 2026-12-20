@@ -101,13 +101,27 @@ class StorageTests(unittest.TestCase):
         rows = collector.period_totals(self.conn, "2026-11-29", "2026-11-30")
         self.assertEqual([r["day"] for r in rows], ["2026-11-29", "2026-11-30"])
         first, second = rows
-        self.assertEqual(set(first), {"day", *collector.TOTALS, "homeSlots", "gridSamples"})
+        self.assertEqual(set(first), {"day", *collector.TOTALS, "homeSlots", "gridSamples",
+                                      "matchedHomeWh", "matchedGridWh", "matchedSlots"})
         self.assertAlmostEqual(first["solarWh"], 600 * 2 * 60 / 3600)
         self.assertAlmostEqual(first["chargedWh"], 100 * 2 * 60 / 3600)
         self.assertEqual(first["homeSlots"], 2)     # tranches 120 et 121
         self.assertEqual(first["gridSamples"], 3)
         self.assertEqual(second["gridSamples"], 0)  # pas de Smart CT : réseau inconnu
         self.assertEqual(second["homeSlots"], 1)
+        self.assertEqual(first["matchedSlots"], 2)
+        self.assertAlmostEqual(first["matchedHomeWh"], 350 * 2 * 5 / 60)
+        self.assertAlmostEqual(first["matchedGridWh"], 50 * 2 * 5 / 60)
+        self.assertEqual((second["matchedHomeWh"], second["matchedSlots"]), (0.0, 0))
+
+    def test_slot_with_unstable_meter_is_not_matched(self):
+        for second in range(0, 40, 2):
+            ct = 300 if second % 4 == 0 else None
+            collector.record(self.conn, collector.combine([device(home=100)], ct),
+                             datetime(2026, 11, 29, 10, 0, second), None)
+        row = collector.period_totals(self.conn, "2026-11-29", "2026-11-29")[0]
+        self.assertEqual(row["homeSlots"], 1)
+        self.assertEqual(row["matchedSlots"], 0)
 
     def test_period_totals_empty_range(self):
         self.assertEqual(collector.period_totals(self.conn, "2025-01-01", "2025-01-31"), [])

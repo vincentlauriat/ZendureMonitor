@@ -194,7 +194,16 @@ final class Monitor: ObservableObject {
     /// reachable, the daily history and today's energy come from it instead of
     /// the local (Mac-uptime-bound) accumulation.
     @Published var historyServer: String {
-        didSet { defaults.set(historyServer, forKey: "historyServer"); lastServerFetch = .distantPast }
+        didSet {
+            defaults.set(historyServer, forKey: "historyServer")
+            lastServerFetch = .distantPast
+            // Les mesures de l'ancien collecteur ne doivent pas rester affichées.
+            if historyServer != oldValue {
+                serverCurves = [:]
+                serverTotals = [:]
+                serverCurveDays = []
+            }
+        }
     }
     @Published var pollInterval: Double {
         didSet { defaults.set(pollInterval, forKey: "pollInterval"); scheduleRestart() }
@@ -853,8 +862,8 @@ final class Monitor: ObservableObject {
             energyTodayWh: energyTodayWh,
             solarHistory: Array(solarHistory.suffix(24)),
             dailyEnergy: dailyEnergy.map { WidgetSnapshot.DayWh(day: $0.day, wh: $0.wh) },
-            todaySolarHourly: todayCurves.solar.hourlyMeans,
-            todayHomeHourly: todayCurves.home.hourlyMeans,
+            todaySolarHourly: mergedTodayCurves.solar.hourlyMeans,
+            todayHomeHourly: mergedTodayCurves.home.hourlyMeans,
             kwhPrice: kwhPrice,
             co2GramsPerKWh: co2Factor
         ))
@@ -1216,6 +1225,12 @@ final class Monitor: ObservableObject {
         defaults.set(data, forKey: "dayCurves-\(curves.day)")
     }
 
+    /// Courbes du jour à afficher : les mesures de ce Mac complétées par celles
+    /// du collecteur 24/7 (heures où l'app ne tournait pas).
+    var mergedTodayCurves: DayCurves {
+        serverCurves[todayCurves.day].map { todayCurves.merging($0) } ?? todayCurves
+    }
+
     /// Courbes d'un jour (`yyyy-MM-dd`) : celles de l'app (en cours pour
     /// aujourd'hui, EnergyStore sinon), fusionnées avec celles du collecteur
     /// 24/7 quand il en a — nil si personne n'a rien enregistré ce jour-là.
@@ -1313,10 +1328,16 @@ final class Monitor: ObservableObject {
         let today = todayCurves.day
         var local = await energyStore.totals(for: days.filter { $0 != today })
         if days.contains(todayCurves.day) {
-            local[todayCurves.day] = DayTotals(curves: todayCurves)
+            local[todayCurves.day] = DayTotals(curves: mergedTodayCurves)
         }
         var result: [String: DayTotals] = [:]
         for day in days {
+            // Courbes du collecteur déjà en mémoire : elles portent la base de
+            // l'autosuffisance, absente des `/totals` d'un collecteur ancien.
+            if day != today, let curves = serverCurves[day] {
+                let remote = DayTotals(curves: curves)
+                local[day] = local[day]?.merging(remote) ?? remote
+            }
             switch (local[day], serverTotals[day]) {
             case let (local?, remote?): result[day] = local.merging(remote)
             case let (local?, nil): result[day] = local

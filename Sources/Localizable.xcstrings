@@ -1,6 +1,18 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Pas assez de mesures du Smart CT." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough Smart CT measurements." } } }
+    },
+    "Pas assez de mesures du Smart CT sur cette période." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough Smart CT measurements in this period." } } }
+    },
+    "Pas assez de mesures du Smart CT pour un taux sur la journée : il en faut sur au moins la moitié du temps mesuré." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough Smart CT measurements for a daily rate: they must cover at least half of the measured time." } } }
+    },
+    "Calculée sur %lld jours : ceux où le Smart CT a répondu au moins la moitié du temps mesuré." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Computed over %lld days: those when the Smart CT answered for at least half of the measured time." } } }
+    },
     "Aucun bâtiment ne fait d'ombre aux panneaux ce jour-là." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No building shades the panels that day." } } }
     },

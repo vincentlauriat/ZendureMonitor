@@ -105,6 +105,7 @@ struct DayCurvesView: View {
                 socCard(curves)
                 consumptionCard(curves)
                 gridCard(curves)
+                selfSufficiencyCard(curves)
             } else {
                 Text("Aucune mesure enregistrée ce jour-là : les courbes se remplissent quand l'app tourne.")
                     .font(.callout)
@@ -393,6 +394,26 @@ struct DayCurvesView: View {
         }
     }
 
+    /// Absente sans Smart CT ce jour-là : la carte Réseau en donne la raison.
+    @ViewBuilder
+    private func selfSufficiencyCard(_ curves: DayCurves) -> some View {
+        if !curves.grid.isEmpty {
+            let ratio = DayTotals(curves: curves).selfSufficiency
+            MetricCard(title: "Autosuffisance", systemImage: "leaf.fill") {
+                VStack(alignment: .leading, spacing: 10) {
+                    total("de la consommation sans le réseau", Format.percent(ratio))
+                    DayCurveChart(day: day, runs: Self.runs(curves.selfSufficiencyMeans, scale: 100),
+                                  title: String(localized: "Autosuffisance"),
+                                  color: batteryColor, unit: "%", fixedDomain: 0...100, hover: hover)
+                        .equatable()
+                    if ratio == nil {
+                        note("Pas assez de mesures du Smart CT pour un taux sur la journée : il en faut sur au moins la moitié du temps mesuré.")
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Éléments
 
     private func note(_ text: LocalizedStringKey) -> some View {
@@ -659,7 +680,7 @@ struct DayCurveChart: View, Equatable {
     }
 }
 
-private struct OptionalYDomain: ViewModifier {
+struct OptionalYDomain: ViewModifier {
     let domain: ClosedRange<Double>?
     func body(content: Content) -> some View {
         if let domain {
