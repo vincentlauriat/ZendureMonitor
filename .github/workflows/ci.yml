@@ -22,3 +22,8 @@ jobs:
         run: >
           xcodebuild -project ZendureMonitor.xcodeproj -scheme ZendureMonitor
           -configuration Debug test CODE_SIGNING_ALLOWED=NO
+      - name: Build ZendureCore for iOS
+        working-directory: Packages/ZendureCore
+        run: >
+          xcodebuild -scheme ZendureCore -destination 'generic/platform=iOS Simulator'
+          build CODE_SIGNING_ALLOWED=NO
