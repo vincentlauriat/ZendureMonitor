@@ -194,7 +194,16 @@ final class Monitor: ObservableObject {
     /// reachable, the daily history and today's energy come from it instead of
     /// the local (Mac-uptime-bound) accumulation.
     @Published var historyServer: String {
-        didSet { defaults.set(historyServer, forKey: "historyServer"); lastServerFetch = .distantPast }
+        didSet {
+            defaults.set(historyServer, forKey: "historyServer")
+            lastServerFetch = .distantPast
+            // Les mesures de l'ancien collecteur ne doivent pas rester affichées.
+            if historyServer != oldValue {
+                serverCurves = [:]
+                serverTotals = [:]
+                serverCurveDays = []
+            }
+        }
     }
     @Published var pollInterval: Double {
         didSet { defaults.set(pollInterval, forKey: "pollInterval"); scheduleRestart() }

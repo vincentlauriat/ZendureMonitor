@@ -114,6 +114,15 @@ class StorageTests(unittest.TestCase):
         self.assertAlmostEqual(first["matchedGridWh"], 50 * 2 * 5 / 60)
         self.assertEqual((second["matchedHomeWh"], second["matchedSlots"]), (0.0, 0))
 
+    def test_slot_with_unstable_meter_is_not_matched(self):
+        for second in range(0, 40, 2):
+            ct = 300 if second % 4 == 0 else None
+            collector.record(self.conn, collector.combine([device(home=100)], ct),
+                             datetime(2026, 11, 29, 10, 0, second), None)
+        row = collector.period_totals(self.conn, "2026-11-29", "2026-11-29")[0]
+        self.assertEqual(row["homeSlots"], 1)
+        self.assertEqual(row["matchedSlots"], 0)
+
     def test_period_totals_empty_range(self):
         self.assertEqual(collector.period_totals(self.conn, "2025-01-01", "2025-01-31"), [])
 

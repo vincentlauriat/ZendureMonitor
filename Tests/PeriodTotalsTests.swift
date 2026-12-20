@@ -121,6 +121,40 @@ final class PeriodTotalsTests: XCTestCase {
         XCTAssertNil(mac.merging(totals("2026-12-14")).selfSufficiency)
     }
 
+    /// Maison réelle 400 W : 100 W du SolarFlow, 300 W du réseau. `ct` dit, par
+    /// échantillon, si le Smart CT a répondu.
+    private func house(samplesPerSlot: Int, ct: (Int) -> Bool) -> DayCurves {
+        var result = DayCurves(day: "2026-12-14")
+        for slot in 0..<DayCurves.bucketCount {
+            for sample in 0..<samplesPerSlot {
+                let hasCT = ct(sample)
+                result.ingest(.init(solar: 0, home: hasCT ? 400 : 100, battery: 0, gridToHome: hasCT ? 300 : nil),
+                              at: Date(timeIntervalSince1970: Double(slot * 300 + sample)),
+                              minuteOfDay: slot * 5, maxDt: 60)
+            }
+        }
+        return result
+    }
+
+    func testMergedCurvesKeepHomeAndGridFromTheSameSource() throws {
+        let mac = house(samplesPerSlot: 60) { _ in false }
+        let pi = house(samplesPerSlot: 20) { _ in true }
+        for merged in [mac.merging(pi), pi.merging(mac)] {
+            XCTAssertEqual(try XCTUnwrap(DayTotals(curves: merged).selfSufficiency), 0.25, accuracy: 0.001)
+            XCTAssertEqual(try XCTUnwrap(merged.selfSufficiencyMeans[0]), 0.25, accuracy: 0.001)
+            XCTAssertEqual(merged.home.means[0], 400)
+        }
+    }
+
+    func testSlotsWithUnstableMeterHaveNoSelfSufficiency() throws {
+        let unstable = house(samplesPerSlot: 20) { $0 % 2 == 0 }
+        XCTAssertNil(DayTotals(curves: unstable).selfSufficiency)
+        XCTAssertNil(unstable.selfSufficiencyMeans[0])
+        // Un raté isolé sur vingt ne retire pas la tranche.
+        let oneMiss = house(samplesPerSlot: 20) { $0 != 0 }
+        XCTAssertEqual(try XCTUnwrap(DayTotals(curves: oneMiss).selfSufficiency), 0.25, accuracy: 0.05)
+    }
+
     func testPeriodSelfSufficiencyIsWeightedByEnergyAndSkipsUnknownDays() throws {
         let data = [
             "2026-11-30": DayTotals(curves: curves("2026-11-30", slots: 0..<288, home: 100, grid: 0) { _ in true }),
