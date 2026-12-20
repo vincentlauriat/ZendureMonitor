@@ -142,6 +142,7 @@ private struct ConnectionSettingsPane: View {
     /// Résultat du dernier test, par hôte.
     @State private var testResults: [String: (ok: Bool, text: String)] = [:]
     @State private var testing = false
+    @State private var collectorTokenDraft = ""
     /// Options avancées repliées par défaut ; l'état est mémorisé.
     @AppStorage("connectionOptionsExpanded") private var optionsExpanded = false
 
@@ -276,6 +277,24 @@ private struct ConnectionSettingsPane: View {
                         .autocorrectionDisabled()
                         .help("Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint.")
                         .padding(.top, monitor.connectionMode == .local ? 0 : 6)
+                    if !monitor.historyServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        HStack {
+                            SecureField("Jeton du collecteur", text: $collectorTokenDraft,
+                                        prompt: Text(monitor.hasCollectorToken ? "Enregistré" : "Facultatif"))
+                                .textFieldStyle(.roundedBorder)
+                            Button("Enregistrer") {
+                                monitor.saveCollectorToken(collectorTokenDraft)
+                                collectorTokenDraft = ""
+                            }
+                            .disabled(collectorTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            if monitor.hasCollectorToken {
+                                Button("Effacer", role: .destructive) {
+                                    monitor.saveCollectorToken("")
+                                }
+                            }
+                        }
+                        .help("Le même jeton que COLLECTOR_TOKEN sur le collecteur, s'il en a un. Il est rangé dans le trousseau du Mac.")
+                    }
                     Slider(value: $monitor.pollInterval, in: 2...60, step: 1) {
                         Text("Rafraîchissement")
                     } minimumValueLabel: {

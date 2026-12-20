@@ -152,11 +152,11 @@ Le réglage des limites de la batterie est volontairement repoussé : la version
 
 La recherche n’a trouvé aucune application iPhone tierce dédiée au SolarFlow, seulement l’application officielle. Elle n’était pas exhaustive.
 
-## Décisions à prendre
+## Décisions prises (20 décembre 2026)
 
-1. **Pour qui ?** Usage personnel par TestFlight, ou produit pour les autres propriétaires de SolarFlow. *Recommandation : personnel d’abord.* Le produit public exige de fonctionner sans collecteur, un mode démo complet et un autre nom.
-2. **La version 1 reste-t-elle en lecture seule ?** *Recommandation : oui.*
-3. **Quand commencer ?** *Recommandation : après la version Mac 3.4*, qui contient l’étape 0.
+1. **Pour qui ?** Usage personnel par TestFlight d’abord. Le produit public reste possible après l’étape 3 ; il exigera de fonctionner sans collecteur, un mode démo complet et un autre nom.
+2. **La version 1 reste en lecture seule.**
+3. **Quand ?** Après la version Mac 3.4, qui contient l’étape 0.
 
 ## Sources
 

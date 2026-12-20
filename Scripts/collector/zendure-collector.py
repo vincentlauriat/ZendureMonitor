@@ -13,6 +13,9 @@ It serves a tiny read-only JSON API for ZendureMonitor:
     GET /health            -> {"ok": true, "devices": [...], "lastSample": ts}
     GET /today             -> {"day": "2026-08-04", "wh": 5123}
     GET /daily?days=90     -> [{"day": "...", "wh": ...}, ...] oldest first
+    GET /now               -> last sample (ts, age, solar, home, battery, soc,
+                              gridToHome, ct, outputHome, gridIn, packs, devices,
+                              lastError); 503 before the first sample
     GET /days              -> ["2026-11-29", "2026-11-30"] days with curves
     GET /curves?day=YYYY-MM-DD -> DayCurves JSON (404 if nothing recorded)
     GET /totals?from=YYYY-MM-DD&to=YYYY-MM-DD
@@ -20,6 +23,9 @@ It serves a tiny read-only JSON API for ZendureMonitor:
                                gridToHomeWh, homeSlots, gridSamples}, ...] oldest first;
                               homeSlots = 5-min slots measured, gridSamples = 0
                               when no Smart CT answered (grid energy unknown)
+
+When COLLECTOR_TOKEN is set, every route (/health included) requires
+`Authorization: Bearer <token>`, otherwise 401.
 
 Stdlib only, Python 3.9+. Runs as a systemd service on a Raspberry Pi
 (deploy-raspberry.sh) or as a LaunchAgent on an always-on Mac.
@@ -31,8 +37,10 @@ Configuration (environment):
     COLLECTOR_BIND    default 0.0.0.0
     COLLECTOR_DB      SQLite path
     POLL_SECONDS      default 15
+    COLLECTOR_TOKEN   optional shared secret (empty: open, as before)
 """
 
+import hmac
 import json
 import os
 import sqlite3
@@ -54,6 +62,7 @@ DB_PATH = os.environ.get(
     os.path.expanduser("~/Library/Application Support/ZendureCollector/data.sqlite"),
 )
 POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "15"))
+TOKEN = os.environ.get("COLLECTOR_TOKEN", "").strip()
 CURVE_RETENTION_DAYS = 400
 DAILY_RETENTION_DAYS = 730
 
@@ -64,6 +73,8 @@ TOTALS = ("solarWh", "homeWh", "chargedWh", "dischargedWh", "gridToHomeWh")
 
 _lock = threading.Lock()
 _status = {"lastSample": None, "lastError": None}
+# Dernier échantillon complet, servi tel quel par /now (pas de lecture SQLite).
+_latest = {"sample": None, "devices": None, "ct": None, "ts": None}
 # Dernière requête servie hors /health — pour vérifier qu'une app lit bien le collecteur.
 _last_request = {"lastRequestAt": None, "lastRequestFrom": None, "lastRequestPath": None}
 
@@ -108,8 +119,9 @@ def parse_ct(payload):
 def combine(devices, ct_total):
     """Un échantillon de l'installation, avec les règles de l'app :
     puissances additionnées, SOC pondéré par le nombre de packs, maison =
-    soutirage CT (hors charge secteur) + injection, batterie signée
-    (décharge > 0, charge < 0), réseau absent sans compteur."""
+    sortie SolarFlow + bilan CT − charge secteur (EnergyMath.homeTotal : en
+    injection le CT est négatif, la part exportée n'est pas consommée),
+    batterie signée (décharge > 0, charge < 0), réseau absent sans compteur."""
     solar = sum(d["solar"] for d in devices)
     output_home = sum(d["outputHome"] for d in devices)
     grid_in = sum(d["gridIn"] for d in devices)
@@ -117,8 +129,37 @@ def combine(devices, ct_total):
     weighted = [(d["soc"], max(d["packs"], 1)) for d in devices if d["soc"] is not None]
     soc = (sum(l * w for l, w in weighted) / sum(w for _, w in weighted)) if weighted else None
     grid_to_home = max(0.0, ct_total - grid_in) if ct_total is not None else None
-    home = output_home + (grid_to_home or 0.0)
+    home = max(0.0, output_home + ct_total - grid_in) if ct_total is not None else output_home
     return {"solar": solar, "home": home, "battery": battery, "soc": soc, "grid": grid_to_home}
+
+
+def now_payload(sample, devices, ct_total, ts, now, last_error):
+    """Réponse de /now : l'échantillon et ce qu'il faut pour redessiner les
+    flux comme le Mac (sortie, charge secteur, CT signé, détail par appareil)."""
+    return {
+        "ts": ts,
+        "age": max(0, now - ts),
+        "solar": sample["solar"],
+        "home": sample["home"],
+        "battery": sample["battery"],
+        "soc": sample["soc"],
+        "gridToHome": sample["grid"],
+        "ct": ct_total,
+        "outputHome": sum(d["outputHome"] for d in devices),
+        "gridIn": sum(d["gridIn"] for d in devices),
+        "packs": sum(d["packs"] for d in devices),
+        "devices": [dict(d) for d in devices],
+        "lastError": last_error,
+    }
+
+
+def authorized(header, token):
+    """Vrai sans jeton configuré, sinon seulement pour `Bearer <jeton>` exact."""
+    if not token:
+        return True
+    if not header or not header.startswith("Bearer "):
+        return False
+    return hmac.compare_digest(header[len("Bearer "):].strip().encode(), token.encode())
 
 
 def bucket_of(moment):
@@ -244,8 +285,9 @@ def fetch_json(host):
 
 
 def poll_once(pool):
-    """Un échantillon complet, ou une exception si un appareil ne répond pas :
-    une installation partielle n'est pas enregistrée (trou plutôt que faux total)."""
+    """(échantillon, appareils, CT) complet, ou une exception si un appareil ne
+    répond pas : une installation partielle n'est pas enregistrée (trou plutôt
+    que faux total)."""
     devices = [parse_device(p) for p in pool.map(fetch_json, DEVICE_HOSTS)]
     ct_total = None
     if CT_HOST:
@@ -253,7 +295,7 @@ def poll_once(pool):
             ct_total = parse_ct(fetch_json(CT_HOST))
         except Exception as exc:  # compteur facultatif : le réseau reste « non mesuré »
             print("ct error: %r" % exc, flush=True)
-    return combine(devices, ct_total)
+    return combine(devices, ct_total), devices, ct_total
 
 
 def poll_loop():
@@ -261,7 +303,7 @@ def poll_loop():
     with ThreadPoolExecutor(max_workers=max(len(DEVICE_HOSTS), 1) + 1) as pool:
         while True:
             try:
-                sample = poll_once(pool)
+                sample, devices, ct_total = poll_once(pool)
                 now_ts = time.time()
                 moment = datetime.fromtimestamp(now_ts)
                 dt = min(now_ts - last_ts, POLL_SECONDS * 3) if last_ts is not None else None
@@ -272,6 +314,7 @@ def poll_loop():
                     conn.commit()
                     conn.close()
                 last_ts = now_ts
+                _latest.update(sample=sample, devices=devices, ct=ct_total, ts=int(now_ts))
                 _status.update(lastSample=int(now_ts), lastError=None)
             except Exception as exc:
                 last_ts = None  # trou : pas de crédit d'énergie à travers la panne
@@ -297,6 +340,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
+        if not authorized(self.headers.get("Authorization"), TOKEN):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", "Bearer")
+            body = b'{"error": "unauthorized"}'
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parsed.path == "/now":
+            latest = dict(_latest)
+            if latest["sample"] is None:
+                self._json({"error": "no sample yet", "lastError": _status["lastError"]}, 503)
+            else:
+                self._json(now_payload(latest["sample"], latest["devices"], latest["ct"],
+                                       latest["ts"], int(time.time()), _status["lastError"]))
+            return
         if parsed.path != "/health":
             _last_request.update(lastRequestAt=int(time.time()),
                                  lastRequestFrom=self.client_address[0],
@@ -347,8 +407,8 @@ def main():
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
     db().close()
     threading.Thread(target=poll_loop, daemon=True).start()
-    print("zendure-collector: devices %s, ct %s, http://%s:%d" % (
-        ",".join(DEVICE_HOSTS), CT_HOST or "-", BIND, PORT), flush=True)
+    print("zendure-collector: devices %s, ct %s, http://%s:%d, token %s" % (
+        ",".join(DEVICE_HOSTS), CT_HOST or "-", BIND, PORT, "on" if TOKEN else "off"), flush=True)
     ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
 
 
