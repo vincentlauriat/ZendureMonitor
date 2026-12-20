@@ -332,7 +332,7 @@ private struct TodayCard: View {
         }
         NowCard(title: "Aujourd'hui", systemImage: "chart.xyaxis.line") {
             if solar.isEmpty && home.isEmpty {
-                Text("La courbe du jour se remplit pendant que l'app tourne.")
+                Text("La courbe du jour se remplit au fil des mesures.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {

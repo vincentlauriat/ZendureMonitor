@@ -1313,13 +1313,19 @@ final class Monitor: ObservableObject {
         if let (data, response) = try? await transport.data(from: curvesURL),
            (response as? HTTPURLResponse)?.statusCode == 200,
            let curves = try? JSONDecoder().decode(DayCurves.self, from: data),
-           curves.day == day, curves.isValid {
+           curves.day == day, curves.isValid, isCurrentServer(server) {
             serverCurves[day] = curves
         }
         if let (data, _) = try? await transport.data(from: daysURL),
-           let days = try? JSONDecoder().decode([String].self, from: data) {
+           let days = try? JSONDecoder().decode([String].self, from: data), isCurrentServer(server) {
             serverCurveDays = days
         }
+    }
+
+    /// Faux quand l'adresse du collecteur a changé pendant une requête : sa
+    /// réponse vient de l'ancien et ne doit pas être gardée.
+    private func isCurrentServer(_ server: String) -> Bool {
+        historyServer.trimmingCharacters(in: .whitespacesAndNewlines) == server
     }
 
     /// Totaux par jour pour `days` : ceux de l'app (jour en cours et
@@ -1362,7 +1368,8 @@ final class Monitor: ObservableObject {
               let url = URL(string: "http://\(server)/totals?from=\(missing.first!)&to=\(missing.last!)"),
               let (data, response) = try? await transport.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let rows = try? JSONDecoder().decode([DayTotals].self, from: data) else { return }
+              let rows = try? JSONDecoder().decode([DayTotals].self, from: data),
+              isCurrentServer(server) else { return }
         for row in rows where days.contains(row.day) {
             serverTotals[row.day] = row
         }

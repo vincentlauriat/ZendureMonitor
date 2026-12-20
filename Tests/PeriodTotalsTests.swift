@@ -155,6 +155,22 @@ final class PeriodTotalsTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(DayTotals(curves: oneMiss).selfSufficiency), 0.25, accuracy: 0.05)
     }
 
+    /// Limite de couverture d'une tranche, identique dans le collecteur.
+    func testSlotCoverageLimitIsNinetyPercent() {
+        XCTAssertNotNil(house(samplesPerSlot: 20) { $0 >= 2 }.selfSufficiencyMeans[0])
+        XCTAssertNil(house(samplesPerSlot: 20) { $0 >= 3 }.selfSufficiencyMeans[0])
+    }
+
+    /// Sauvegardes successives du Mac : le Smart CT décroche en cours de
+    /// tranche, l'état le plus récent remplace quand même l'ancien.
+    func testLaterSnapshotOfTheSameSourceWins() {
+        let early = house(samplesPerSlot: 12) { _ in true }
+        let late = house(samplesPerSlot: 60) { $0 < 12 }
+        XCTAssertEqual(late.merging(early, sameSource: true).home, late.home)
+        XCTAssertEqual(early.merging(late, sameSource: true).home, late.home)
+        XCTAssertEqual(early.merging(late, sameSource: true).grid, late.grid)
+    }
+
     func testPeriodSelfSufficiencyIsWeightedByEnergyAndSkipsUnknownDays() throws {
         let data = [
             "2026-11-30": DayTotals(curves: curves("2026-11-30", slots: 0..<288, home: 100, grid: 0) { _ in true }),

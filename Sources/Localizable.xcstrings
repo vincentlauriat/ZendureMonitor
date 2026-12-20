@@ -10,8 +10,8 @@
     "Pas assez de mesures du Smart CT pour un taux sur la journée : il en faut sur au moins la moitié du temps mesuré." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough Smart CT measurements for a daily rate: they must cover at least half of the measured time." } } }
     },
-    "Calculée sur %lld jours : ceux où le Smart CT a répondu au moins la moitié du temps mesuré." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Computed over %lld days: those when the Smart CT answered for at least half of the measured time." } } }
+    "Jours pris en compte : %lld. Le Smart CT doit avoir répondu au moins la moitié du temps mesuré." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Days included: %lld. The Smart CT must have answered for at least half of the measured time." } } }
     },
     "Aucun bâtiment ne fait d'ombre aux panneaux ce jour-là." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No building shades the panels that day." } } }
@@ -2284,8 +2284,8 @@
     "Soutirage" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } } }
     },
-    "La courbe du jour se remplit pendant que l'app tourne." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's curve fills in while the app is running." } } }
+    "La courbe du jour se remplit au fil des mesures." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's curve fills in as measurements arrive." } } }
     },
     "Mesurée avec le Smart CT" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured with the Smart CT" } } }
