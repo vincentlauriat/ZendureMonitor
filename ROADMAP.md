@@ -33,6 +33,7 @@ La 3.3 a finalement porté sur l’autosuffisance. Le chantier de fiabilité pr�
 - [x] Compléter la courbe du jour avec les relevés du collecteur.
 - [x] Ne pas afficher de taux quand le Smart CT n’a pas assez répondu.
 - [x] Alléger les réglages de connexion.
+- [x] Mettre à jour la documentation (guide, README, page du projet).
 
 ## v3.4 — Fiabilité et consolidation
 
@@ -55,6 +56,7 @@ Code
 - [ ] Corriger les avertissements de compilation Swift.
 - [ ] Étendre les tests de non-régression sur les calculs énergétiques. *Commencé : autosuffisance et fusion des courbes couvertes en 3.3.*
 - [ ] Mesurer et optimiser l’utilisation du processeur et de la mémoire.
+- [ ] Actualiser la documentation à chaque version.
 
 Déjà développés, à remettre à jour puis à fusionner
 
