@@ -184,6 +184,21 @@
     "Effacer" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear" } } }
     },
+    "Enregistré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Saved" } } }
+    },
+    "jeton refusé — %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "token rejected — %@" } } }
+    },
+    "Jeton du collecteur" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Collector token" } } }
+    },
+    "Facultatif" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional" } } }
+    },
+    "Le même jeton que COLLECTOR_TOKEN sur le collecteur, s'il en a un. Il est rangé dans le trousseau du Mac." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The same token as COLLECTOR_TOKEN on the collector, if it has one. It is stored in the Mac's keychain." } } }
+    },
     "Injoignable via Home Assistant" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unreachable via Home Assistant" } } }
     },

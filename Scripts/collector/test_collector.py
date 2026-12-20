@@ -1,12 +1,17 @@
 """Tests of the collector's pure logic: python3 -m unittest Scripts/collector/test_collector.py"""
 
 import importlib.util
+import json
 import os
 import sqlite3
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from datetime import datetime
+from http.server import ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("collector", os.path.join(HERE, "zendure-collector.py"))
@@ -41,6 +46,16 @@ class CombineTests(unittest.TestCase):
         self.assertEqual(sample["grid"], 20)
         self.assertEqual(sample["home"], 270)
 
+    def test_export_is_not_counted_as_home(self):
+        # Le CT est négatif en injection : 300 W des 800 W sortis partent au réseau.
+        sample = collector.combine([device(home=800)], -300)
+        self.assertEqual(sample["home"], 500)
+        self.assertEqual(sample["grid"], 0)
+
+    def test_home_never_negative(self):
+        sample = collector.combine([device(home=100, grid_in=0)], -400)
+        self.assertEqual(sample["home"], 0)
+
     def test_grid_is_none_without_meter(self):
         sample = collector.combine([device(home=250)], None)
         self.assertIsNone(sample["grid"])
@@ -59,6 +74,7 @@ class StorageTests(unittest.TestCase):
 
     def tearDown(self):
         self.conn.close()
+        self.tmp.close()
         os.unlink(self.tmp.name)
 
     def test_curves_match_daycurves_shape_with_means_and_gaps(self):
@@ -84,6 +100,15 @@ class StorageTests(unittest.TestCase):
                          datetime(2026, 11, 30, 0, 0), None)
         result = collector.curves(self.conn, "2026-11-30")
         self.assertEqual(sum(result["grid"]["count"]), 0)
+
+    def test_export_lowers_recorded_home_energy(self):
+        exporting = collector.combine([device(home=800)], -300)
+        collector.record(self.conn, exporting, datetime(2026, 11, 29, 12, 0), None)
+        collector.record(self.conn, exporting, datetime(2026, 11, 29, 12, 1), 60)
+        row = collector.period_totals(self.conn, "2026-11-29", "2026-11-29")[0]
+        self.assertAlmostEqual(row["homeWh"], 500 * 60 / 3600)
+        self.assertAlmostEqual(row["matchedHomeWh"], 500 * 5 / 60)
+        self.assertAlmostEqual(row["matchedGridWh"], 0)
 
     def test_unknown_day_returns_none(self):
         self.assertIsNone(collector.curves(self.conn, "2026-01-01"))
@@ -133,6 +158,101 @@ class StorageTests(unittest.TestCase):
 
     def test_period_totals_empty_range(self):
         self.assertEqual(collector.period_totals(self.conn, "2025-01-01", "2025-01-31"), [])
+
+
+class NowTests(unittest.TestCase):
+    def test_now_payload_carries_flows_devices_and_age(self):
+        devices = [device(solar=300, home=200, grid_in=0, pack_in=0, pack_out=100, soc=40, packs=1),
+                   device(solar=500, home=400, soc=70, packs=2)]
+        sample = collector.combine(devices, -150)
+        payload = collector.now_payload(sample, devices, -150, ts=1000, now=1012, last_error=None)
+        self.assertEqual(payload["ts"], 1000)
+        self.assertEqual(payload["age"], 12)
+        self.assertEqual(payload["solar"], 800)
+        self.assertEqual(payload["outputHome"], 600)
+        self.assertEqual(payload["ct"], -150)
+        self.assertEqual(payload["home"], 450)
+        self.assertEqual(payload["gridToHome"], 0)
+        self.assertEqual(payload["packs"], 3)
+        self.assertEqual(len(payload["devices"]), 2)
+        self.assertEqual(payload["devices"][1]["soc"], 70)
+        self.assertIsNone(payload["lastError"])
+
+    def test_now_without_meter_has_null_grid(self):
+        devices = [device(solar=10, home=5)]
+        payload = collector.now_payload(collector.combine(devices, None), devices, None,
+                                        ts=1, now=1, last_error="boom")
+        self.assertIsNone(payload["ct"])
+        self.assertIsNone(payload["gridToHome"])
+        self.assertEqual(payload["lastError"], "boom")
+
+
+class AuthTests(unittest.TestCase):
+    def test_no_token_configured_accepts_everything(self):
+        self.assertTrue(collector.authorized(None, ""))
+        self.assertTrue(collector.authorized("Bearer x", ""))
+
+    def test_bearer_must_match(self):
+        self.assertTrue(collector.authorized("Bearer s3cret", "s3cret"))
+        self.assertFalse(collector.authorized("Bearer wrong", "s3cret"))
+        self.assertFalse(collector.authorized(None, "s3cret"))
+        self.assertFalse(collector.authorized("s3cret", "s3cret"))
+        self.assertFalse(collector.authorized("Basic s3cret", "s3cret"))
+        self.assertTrue(collector.authorized("bearer s3cret", "s3cret"))
+
+
+class HTTPTests(unittest.TestCase):
+    """Serveur réel sur un port libre : jeton, /health protégé, /now avant et après mesure."""
+
+    def setUp(self):
+        self.tmp = tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False)
+        collector.DB_PATH = self.tmp.name
+        collector.db().close()
+        self.saved = (collector.TOKEN, collector._latest, collector.DB_PATH)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), collector.Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        collector.TOKEN, collector._latest, collector.DB_PATH = self.saved
+        self.tmp.close()
+        os.unlink(self.tmp.name)
+
+    def get(self, path, token=None):
+        request = urllib.request.Request(self.base + path)
+        if token:
+            request.add_header("Authorization", "Bearer " + token)
+        try:
+            with urllib.request.urlopen(request, timeout=5) as resp:
+                return resp.status, json.load(resp)
+        except urllib.error.HTTPError as err:
+            return err.code, json.load(err)
+
+    def test_open_collector_serves_health(self):
+        collector.TOKEN = ""
+        status, body = self.get("/health")
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+
+    def test_token_protects_every_route_including_health(self):
+        collector.TOKEN = "s3cret"
+        for path in ("/health", "/today", "/now", "/curves", "/nope"):
+            self.assertEqual(self.get(path)[0], 401, path)
+            self.assertEqual(self.get(path, "bad")[0], 401, path)
+        self.assertEqual(self.get("/health", "s3cret")[0], 200)
+
+    def test_now_is_503_before_first_sample_then_200(self):
+        collector.TOKEN = ""
+        collector._latest = None
+        self.assertEqual(self.get("/now")[0], 503)
+        devices = [device(solar=120, soc=55)]
+        collector._latest = (collector.combine(devices, 40), devices, 40, int(collector.time.time()))
+        status, body = self.get("/now")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["solar"], 120)
+        self.assertEqual(body["gridToHome"], 40)
 
 
 if __name__ == "__main__":

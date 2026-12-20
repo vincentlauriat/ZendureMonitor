@@ -777,6 +777,41 @@ final class MonitorBehaviourTests: XCTestCase {
         transport.set("http://srv/today", json: #"{"day":"\#(dayKey(0))","wh":\#(todayWh)}"#)
     }
 
+    /// Sans jeton, aucune en-tête ; avec, chaque requête au collecteur porte
+    /// `Bearer`, et l'effacer revient à des requêtes nues.
+    func testCollectorTokenIsSentAsBearer() async throws {
+        let monitor = makeCollectorMonitor { _ in }
+        serveCollector(days: [], todayWh: 0)
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertFalse(transport.requests.isEmpty)
+        XCTAssertTrue(transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+
+        monitor.saveCollectorToken("  s3cret ")
+        XCTAssertTrue(monitor.hasCollectorToken)
+        XCTAssertEqual(credentials.items[KeychainHelper.collectorTokenAccount], "s3cret")
+        let before = transport.requests.count
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        let sent = transport.requests.dropFirst(before)
+        XCTAssertFalse(sent.isEmpty)
+        XCTAssertTrue(sent.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer s3cret" })
+
+        monitor.saveCollectorToken("")
+        XCTAssertFalse(monitor.hasCollectorToken)
+        XCTAssertNil(credentials.items[KeychainHelper.collectorTokenAccount])
+    }
+
+    /// Un 401 du collecteur se distingue d'un collecteur injoignable.
+    func testCollectorRejectingTokenIsReported() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/curves?day=\(dayKey(0))", json: #"{"error":"unauthorized"}"#, status: 401)
+        transport.set("http://srv/days", json: #"{"error":"unauthorized"}"#, status: 401)
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertTrue(monitor.collectorUnauthorized)
+        transport.set("http://srv/days", json: "[]")
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertFalse(monitor.collectorUnauthorized)
+    }
+
     /// « Maintenant » montre aussi les heures où l'app ne tournait pas.
     func testTodayCurvesIncludeCollectorSlots() async throws {
         let monitor = makeCollectorMonitor { _ in }

@@ -10,6 +10,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Collector tests
+        run: python3 -m unittest Scripts/collector/test_collector.py
       - name: Install xcodegen
         run: brew install xcodegen
       - name: Generate project

@@ -165,6 +165,12 @@ final class Monitor: ObservableObject {
     private var homeAssistantToken: String?
     /// Un jeton HA est-il enregistré ? (le jeton lui-même n'est jamais publié)
     @Published private(set) var hasHomeAssistantToken = false
+    /// Jeton du collecteur 24/7 (`COLLECTOR_TOKEN`), lu une fois dans le trousseau.
+    private var collectorToken: String?
+    /// Un jeton de collecteur est-il enregistré ?
+    @Published private(set) var hasCollectorToken = false
+    /// Le collecteur a refusé le jeton (HTTP 401) : il répond, mais pas à nous.
+    @Published private(set) var collectorUnauthorized = false
     /// Source de la mesure Smart CT : le compteur en direct, ou Home Assistant
     /// quand HA l'interroge déjà (le compteur ne sert qu'un client à la fois).
     @Published var ctSource: SmartCTSource {
@@ -369,6 +375,8 @@ final class Monitor: ObservableObject {
         homeAssistantCTEntity = defaults.string(forKey: "homeAssistantCTEntity") ?? HomeAssistantCT.defaultEntity
         homeAssistantToken = credentials.read(account: KeychainHelper.homeAssistantTokenAccount)
         hasHomeAssistantToken = homeAssistantToken != nil
+        collectorToken = credentials.read(account: KeychainHelper.collectorTokenAccount)
+        hasCollectorToken = collectorToken != nil
         fallbackHost = defaults.string(forKey: "fallbackHost") ?? ""
         historyServer = defaults.string(forKey: "historyServer") ?? ""
         let saved = defaults.double(forKey: "pollInterval")
@@ -986,6 +994,39 @@ final class Monitor: ObservableObject {
 
     // MARK: - 24/7 collector
 
+    /// Enregistre (ou efface, si vide) le jeton du collecteur dans le trousseau,
+    /// puis relit l'historique : un collecteur protégé refusait peut-être l'ancien.
+    func saveCollectorToken(_ token: String) {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            credentials.delete(account: KeychainHelper.collectorTokenAccount)
+            collectorToken = nil
+        } else {
+            credentials.save(trimmed, account: KeychainHelper.collectorTokenAccount)
+            collectorToken = trimmed
+        }
+        hasCollectorToken = collectorToken != nil
+        lastServerFetch = .distantPast
+        Task { await refreshHistoryFromServer() }
+    }
+
+    /// Requête vers le collecteur. Avec un jeton, il part en `Bearer` et une
+    /// redirection n'est jamais suivie, pour qu'il ne parte pas vers un autre hôte.
+    private func collectorData(from url: URL) async throws -> (Data, URLResponse) {
+        let result: (Data, URLResponse)
+        if let token = collectorToken {
+            var request = URLRequest(url: url)
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            result = try await transport.dataWithoutRedirects(for: request)
+        } else {
+            result = try await transport.data(from: url)
+        }
+        let status = (result.1 as? HTTPURLResponse)?.statusCode
+        collectorUnauthorized = status == 401
+        if status == 401 { throw ZendureError.badResponse(401) }
+        return result
+    }
+
     /// Refreshes daily history + today's energy from the optional collector,
     /// at most once a minute. Silently falls back to local data when absent.
     func refreshHistoryFromServer() async {
@@ -1003,8 +1044,8 @@ final class Monitor: ObservableObject {
         do {
             guard let dailyURL = URL(string: "http://\(server)/daily?days=90"),
                   let todayURL = URL(string: "http://\(server)/today") else { return }
-            let (dailyData, _) = try await transport.data(from: dailyURL)
-            let (todayData, _) = try await transport.data(from: todayURL)
+            let (dailyData, _) = try await collectorData(from: dailyURL)
+            let (todayData, _) = try await collectorData(from: todayURL)
             let days = try JSONDecoder().decode([ServerDay].self, from: dailyData)
             let today = try JSONDecoder().decode(ServerToday.self, from: todayData)
 
@@ -1310,13 +1351,13 @@ final class Monitor: ObservableObject {
         if !force, serverCurves[day] != nil { return }
         guard let curvesURL = URL(string: "http://\(server)/curves?day=\(day)"),
               let daysURL = URL(string: "http://\(server)/days") else { return }
-        if let (data, response) = try? await transport.data(from: curvesURL),
+        if let (data, response) = try? await collectorData(from: curvesURL),
            (response as? HTTPURLResponse)?.statusCode == 200,
            let curves = try? JSONDecoder().decode(DayCurves.self, from: data),
            curves.day == day, curves.isValid, isCurrentServer(server) {
             serverCurves[day] = curves
         }
-        if let (data, _) = try? await transport.data(from: daysURL),
+        if let (data, _) = try? await collectorData(from: daysURL),
            let days = try? JSONDecoder().decode([String].self, from: data), isCurrentServer(server) {
             serverCurveDays = days
         }
@@ -1366,7 +1407,7 @@ final class Monitor: ObservableObject {
         let missing = days.filter { $0 <= end && ($0 == today || serverTotals[$0] == nil) }
         guard !missing.isEmpty,
               let url = URL(string: "http://\(server)/totals?from=\(missing.first!)&to=\(missing.last!)"),
-              let (data, response) = try? await transport.data(from: url),
+              let (data, response) = try? await collectorData(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let rows = try? JSONDecoder().decode([DayTotals].self, from: data),
               isCurrentServer(server) else { return }
