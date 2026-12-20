@@ -73,8 +73,9 @@ TOTALS = ("solarWh", "homeWh", "chargedWh", "dischargedWh", "gridToHomeWh")
 
 _lock = threading.Lock()
 _status = {"lastSample": None, "lastError": None}
-# Dernier échantillon complet, servi tel quel par /now (pas de lecture SQLite).
-_latest = {"sample": None, "devices": None, "ct": None, "ts": None}
+# Dernier échantillon complet (sample, devices, ct, ts), servi tel quel par /now
+# sans lecture SQLite ; remplacé d'un bloc, jamais modifié sur place.
+_latest = None
 # Dernière requête servie hors /health — pour vérifier qu'une app lit bien le collecteur.
 _last_request = {"lastRequestAt": None, "lastRequestFrom": None, "lastRequestPath": None}
 
@@ -157,9 +158,11 @@ def authorized(header, token):
     """Vrai sans jeton configuré, sinon seulement pour `Bearer <jeton>` exact."""
     if not token:
         return True
-    if not header or not header.startswith("Bearer "):
+    scheme, _, credential = (header or "").partition(" ")
+    if scheme.lower() != "bearer":
         return False
-    return hmac.compare_digest(header[len("Bearer "):].strip().encode(), token.encode())
+    return hmac.compare_digest(credential.strip().encode("latin-1", "replace"),
+                               token.encode("latin-1", "replace"))
 
 
 def bucket_of(moment):
@@ -299,6 +302,7 @@ def poll_once(pool):
 
 
 def poll_loop():
+    global _latest
     last_ts = None
     with ThreadPoolExecutor(max_workers=max(len(DEVICE_HOSTS), 1) + 1) as pool:
         while True:
@@ -314,7 +318,7 @@ def poll_loop():
                     conn.commit()
                     conn.close()
                 last_ts = now_ts
-                _latest.update(sample=sample, devices=devices, ct=ct_total, ts=int(now_ts))
+                _latest = (sample, devices, ct_total, int(now_ts))
                 _status.update(lastSample=int(now_ts), lastError=None)
             except Exception as exc:
                 last_ts = None  # trou : pas de crédit d'énergie à travers la panne
@@ -349,18 +353,19 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if parsed.path == "/now":
-            latest = dict(_latest)
-            if latest["sample"] is None:
-                self._json({"error": "no sample yet", "lastError": _status["lastError"]}, 503)
-            else:
-                self._json(now_payload(latest["sample"], latest["devices"], latest["ct"],
-                                       latest["ts"], int(time.time()), _status["lastError"]))
-            return
         if parsed.path != "/health":
             _last_request.update(lastRequestAt=int(time.time()),
                                  lastRequestFrom=self.client_address[0],
                                  lastRequestPath=parsed.path)
+        if parsed.path == "/now":
+            latest = _latest
+            if latest is None:
+                self._json({"error": "no sample yet", "lastError": _status["lastError"]}, 503)
+            else:
+                sample, devices, ct_total, ts = latest
+                self._json(now_payload(sample, devices, ct_total, ts, int(time.time()),
+                                       _status["lastError"]))
+            return
         try:
             with _lock:
                 conn = db()

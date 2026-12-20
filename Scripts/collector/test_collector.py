@@ -101,6 +101,15 @@ class StorageTests(unittest.TestCase):
         result = collector.curves(self.conn, "2026-11-30")
         self.assertEqual(sum(result["grid"]["count"]), 0)
 
+    def test_export_lowers_recorded_home_energy(self):
+        exporting = collector.combine([device(home=800)], -300)
+        collector.record(self.conn, exporting, datetime(2026, 11, 29, 12, 0), None)
+        collector.record(self.conn, exporting, datetime(2026, 11, 29, 12, 1), 60)
+        row = collector.period_totals(self.conn, "2026-11-29", "2026-11-29")[0]
+        self.assertAlmostEqual(row["homeWh"], 500 * 60 / 3600)
+        self.assertAlmostEqual(row["matchedHomeWh"], 500 * 5 / 60)
+        self.assertAlmostEqual(row["matchedGridWh"], 0)
+
     def test_unknown_day_returns_none(self):
         self.assertIsNone(collector.curves(self.conn, "2026-01-01"))
 
@@ -189,6 +198,7 @@ class AuthTests(unittest.TestCase):
         self.assertFalse(collector.authorized(None, "s3cret"))
         self.assertFalse(collector.authorized("s3cret", "s3cret"))
         self.assertFalse(collector.authorized("Basic s3cret", "s3cret"))
+        self.assertTrue(collector.authorized("bearer s3cret", "s3cret"))
 
 
 class HTTPTests(unittest.TestCase):
@@ -198,7 +208,7 @@ class HTTPTests(unittest.TestCase):
         self.tmp = tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False)
         collector.DB_PATH = self.tmp.name
         collector.db().close()
-        self.saved = (collector.TOKEN, dict(collector._latest))
+        self.saved = (collector.TOKEN, collector._latest, collector.DB_PATH)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), collector.Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
@@ -206,9 +216,7 @@ class HTTPTests(unittest.TestCase):
     def tearDown(self):
         self.server.shutdown()
         self.server.server_close()
-        collector.TOKEN, latest = self.saved
-        collector._latest.clear()
-        collector._latest.update(latest)
+        collector.TOKEN, collector._latest, collector.DB_PATH = self.saved
         self.tmp.close()
         os.unlink(self.tmp.name)
 
@@ -237,11 +245,10 @@ class HTTPTests(unittest.TestCase):
 
     def test_now_is_503_before_first_sample_then_200(self):
         collector.TOKEN = ""
-        collector._latest.update(sample=None, devices=None, ct=None, ts=None)
+        collector._latest = None
         self.assertEqual(self.get("/now")[0], 503)
         devices = [device(solar=120, soc=55)]
-        collector._latest.update(sample=collector.combine(devices, 40), devices=devices, ct=40,
-                                 ts=int(collector.time.time()))
+        collector._latest = (collector.combine(devices, 40), devices, 40, int(collector.time.time()))
         status, body = self.get("/now")
         self.assertEqual(status, 200)
         self.assertEqual(body["solar"], 120)

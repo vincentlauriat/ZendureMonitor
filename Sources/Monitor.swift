@@ -169,6 +169,8 @@ final class Monitor: ObservableObject {
     private var collectorToken: String?
     /// Un jeton de collecteur est-il enregistré ?
     @Published private(set) var hasCollectorToken = false
+    /// Le collecteur a refusé le jeton (HTTP 401) : il répond, mais pas à nous.
+    @Published private(set) var collectorUnauthorized = false
     /// Source de la mesure Smart CT : le compteur en direct, ou Home Assistant
     /// quand HA l'interroge déjà (le compteur ne sert qu'un client à la fois).
     @Published var ctSource: SmartCTSource {
@@ -1011,10 +1013,18 @@ final class Monitor: ObservableObject {
     /// Requête vers le collecteur. Avec un jeton, il part en `Bearer` et une
     /// redirection n'est jamais suivie, pour qu'il ne parte pas vers un autre hôte.
     private func collectorData(from url: URL) async throws -> (Data, URLResponse) {
-        guard let token = collectorToken else { return try await transport.data(from: url) }
-        var request = URLRequest(url: url)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        return try await transport.dataWithoutRedirects(for: request)
+        let result: (Data, URLResponse)
+        if let token = collectorToken {
+            var request = URLRequest(url: url)
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            result = try await transport.dataWithoutRedirects(for: request)
+        } else {
+            result = try await transport.data(from: url)
+        }
+        let status = (result.1 as? HTTPURLResponse)?.statusCode
+        collectorUnauthorized = status == 401
+        if status == 401 { throw ZendureError.badResponse(401) }
+        return result
     }
 
     /// Refreshes daily history + today's energy from the optional collector,

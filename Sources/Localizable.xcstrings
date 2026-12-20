@@ -187,6 +187,9 @@
     "Enregistré" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Saved" } } }
     },
+    "jeton refusé — %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "token rejected — %@" } } }
+    },
     "Jeton du collecteur" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Collector token" } } }
     },

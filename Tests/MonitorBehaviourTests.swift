@@ -800,6 +800,18 @@ final class MonitorBehaviourTests: XCTestCase {
         XCTAssertNil(credentials.items[KeychainHelper.collectorTokenAccount])
     }
 
+    /// Un 401 du collecteur se distingue d'un collecteur injoignable.
+    func testCollectorRejectingTokenIsReported() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/curves?day=\(dayKey(0))", json: #"{"error":"unauthorized"}"#, status: 401)
+        transport.set("http://srv/days", json: #"{"error":"unauthorized"}"#, status: 401)
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertTrue(monitor.collectorUnauthorized)
+        transport.set("http://srv/days", json: "[]")
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertFalse(monitor.collectorUnauthorized)
+    }
+
     /// « Maintenant » montre aussi les heures où l'app ne tournait pas.
     func testTodayCurvesIncludeCollectorSlots() async throws {
         let monitor = makeCollectorMonitor { _ in }

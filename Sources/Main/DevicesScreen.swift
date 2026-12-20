@@ -180,6 +180,13 @@ struct DevicesScreen: View {
         let host = monitor.historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
         if host.isEmpty {
             Text("non configuré")
+        } else if monitor.collectorUnauthorized {
+            Label {
+                Text("jeton refusé — \(host)")
+            } icon: {
+                Image(systemName: "lock.trianglebadge.exclamationmark")
+            }
+            .foregroundStyle(.orange)
         } else if monitor.historyFromServer {
             Label {
                 Text("collecteur 24/7 — \(host)")

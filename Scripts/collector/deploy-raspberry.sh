@@ -24,7 +24,8 @@ ssh "$HOST" 'set -euo pipefail
   sudo install -m 644 /tmp/zendure-collector.py /opt/zendure-collector/zendure-collector.py
   sudo install -m 644 /tmp/zendure-collector.service /etc/systemd/system/zendure-collector.service
   if [ -f /tmp/zendure-collector.env ]; then
-    sudo install -m 644 /tmp/zendure-collector.env /etc/zendure-collector.env
+    # 600 : le fichier peut porter COLLECTOR_TOKEN (systemd le lit en root).
+    sudo install -m 600 -o root -g root /tmp/zendure-collector.env /etc/zendure-collector.env
     rm -f /tmp/zendure-collector.env
   fi
   test -f /etc/zendure-collector.env || { echo "✗ /etc/zendure-collector.env missing (pass an env file)" >&2; exit 1; }
@@ -34,5 +35,5 @@ ssh "$HOST" 'set -euo pipefail
   sudo systemctl restart zendure-collector.service
   sleep 3
   systemctl is-active zendure-collector.service
-  . /etc/zendure-collector.env
-  curl -fsS "http://127.0.0.1:${COLLECTOR_PORT:-8899}/health"; echo'
+  eval "$(sudo grep -E "^(COLLECTOR_PORT|COLLECTOR_TOKEN)=" /etc/zendure-collector.env)"
+  curl -fsS ${COLLECTOR_TOKEN:+-H "Authorization: Bearer $COLLECTOR_TOKEN"} "http://127.0.0.1:${COLLECTOR_PORT:-8899}/health"; echo'
