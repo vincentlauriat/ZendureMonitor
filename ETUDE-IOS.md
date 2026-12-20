@@ -152,6 +152,11 @@ Le réglage des limites de la batterie est volontairement repoussé : la version
 
 La recherche n’a trouvé aucune application iPhone tierce dédiée au SolarFlow, seulement l’application officielle. Elle n’était pas exhaustive.
 
+## Avancement
+
+- Étape 0 : collecteur (`/now`, jeton, consommation corrigée, #91) et `ZendureCore` pour iOS (#92) livrés le 21 décembre 2026 ; découpage de `Monitor.swift` à faire.
+- Étape 1 : prototype « Maintenant » développé (dossier `Phone/`), vérifié au simulateur fermé, mi-ouvert et ouvert, et avec le vrai collecteur par Tailscale. Le pli est publié par le système en position mi-ouverte, pas toujours à plat : l’app garde le dernier pli connu. Reste l’essai sur un vrai iPhone Duo.
+
 ## Décisions prises (20 décembre 2026)
 
 1. **Pour qui ?** Usage personnel par TestFlight d’abord. Le produit public reste possible après l’étape 3 ; il exigera de fonctionner sans collecteur, un mode démo complet et un autre nom.

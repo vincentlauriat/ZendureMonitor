@@ -45,14 +45,14 @@ Données
 - [ ] Signaler les données manquantes ou partielles dans l’historique. *Commencé : fait pour l’autosuffisance seulement.*
 - [ ] Détecter les mesures incohérentes et les valeurs aberrantes.
 - [ ] Comprendre pourquoi le Smart CT peut cesser de répondre plusieurs jours.
-- [ ] Déduire l’énergie injectée de la consommation calculée par le collecteur, comme sur le Mac.
+- [x] Déduire l’énergie injectée de la consommation calculée par le collecteur, comme sur le Mac ([#91](https://github.com/vincentlauriat/ZendureMonitor/pull/91)).
 - [ ] Recentrer les jours sous le graphique mensuel.
 
 Code
 
 - [ ] Découper `Monitor.swift` en services spécialisés, sans dépendance à macOS pour le relevé et les calculs.
-- [ ] Compiler et tester `ZendureCore` pour iOS.
-- [ ] Ajouter au collecteur la mesure instantanée et un jeton d’accès facultatif.
+- [ ] Compiler et tester `ZendureCore` pour iOS. *Compilé en CI ([#92](https://github.com/vincentlauriat/ZendureMonitor/pull/92)) ; les tests tournent encore sur Mac seulement.*
+- [x] Ajouter au collecteur la mesure instantanée et un jeton d’accès facultatif ([#91](https://github.com/vincentlauriat/ZendureMonitor/pull/91)).
 - [ ] Corriger les avertissements de compilation Swift.
 - [ ] Étendre les tests de non-régression sur les calculs énergétiques. *Commencé : autosuffisance et fusion des courbes couvertes en 3.3.*
 - [ ] Mesurer et optimiser l’utilisation du processeur et de la mémoire.
@@ -143,7 +143,7 @@ Aider à optimiser l’installation au quotidien en laissant à l’utilisateur 
 
 Consulter l’installation depuis l’iPhone, à la maison comme à l’extérieur, sans pouvoir la modifier. L’[étude de faisabilité](ETUDE-IOS.md) détaille les choix, les limites d’iOS et les étapes.
 
-- [ ] Prototype : « Maintenant » sur iPhone Duo fermé et ouvert, alimenté par le collecteur. **Point d’arrêt : continuer seulement s’il est fiable et utile.**
+- [ ] Prototype : « Maintenant » sur iPhone Duo fermé et ouvert, alimenté par le collecteur. **Point d’arrêt : continuer seulement s’il est fiable et utile.** *Développé (cible `ZendureMonitorPhone`), vérifié au simulateur fermé, mi-ouvert et ouvert ; reste l’essai sur un vrai iPhone Duo.*
 - [ ] Quatre sections : Maintenant, Mesures, Projections, Appareils.
 - [ ] Mise en page compacte (iPhone, Duo fermé) et large (Duo ouvert), sans élément interactif sur le pli.
 - [ ] Affichage permanent avec l’iPhone Duo posé en tente.
