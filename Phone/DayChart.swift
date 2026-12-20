@@ -8,10 +8,10 @@ struct DayChart: View {
     let height: CGFloat
 
     private struct Point: Identifiable {
-        let id = UUID()
         let minute: Int
         let watts: Double
         let series: String
+        var id: String { "\(series)-\(minute)" }
     }
 
     var body: some View {

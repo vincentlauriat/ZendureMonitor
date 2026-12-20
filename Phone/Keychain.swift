@@ -16,12 +16,15 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
-    static func save(_ value: String, _ account: String) {
+    /// Vrai si le jeton est bien enregistré. Lu au premier plan seulement :
+    /// accessible appareil déverrouillé, sans migration vers un autre appareil.
+    @discardableResult
+    static func save(_ value: String, _ account: String) -> Bool {
         SecItemDelete(base(account) as CFDictionary)
         var attributes = base(account)
         attributes[kSecValueData as String] = Data(value.utf8)
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(attributes as CFDictionary, nil)
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
     }
 
     static func delete(_ account: String) {

@@ -9,15 +9,16 @@ struct NowScreen: View {
     @Environment(NowModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingSettings = false
-    @State private var lastFold: CGRect?
+    /// Dernier pli publié, avec la taille de vue pour laquelle il vaut.
+    @State private var lastFold: (size: CGSize, frame: CGRect)?
 
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
                 content(in: proxy)
             }
-            .onGeometryChange(for: CGRect?.self) { foldFrame(in: $0) } action: { fold in
-                if let fold { lastFold = fold }
+            .onGeometryChange(for: FoldSample.self) { FoldSample(size: $0.size, frame: foldFrame(in: $0)) } action: { sample in
+                if let frame = sample.frame { lastFold = (sample.size, frame) }
             }
             .navigationTitle("Maintenant")
             .navigationBarTitleDisplayMode(.inline)
@@ -47,10 +48,12 @@ struct NowScreen: View {
             // fenêtre (marges de sécurité comprises), là où se trouve la charnière.
             let insets = proxy.safeAreaInsets
             let center = (insets.leading + proxy.size.width + insets.trailing) / 2 - insets.leading
-            let fold = foldFrame(in: proxy) ?? lastFold
+            let remembered = lastFold.flatMap { $0.size == proxy.size ? $0.frame : nil }
+            let fold = foldFrame(in: proxy) ?? remembered
                 ?? CGRect(x: center - 20, y: 0, width: 40, height: proxy.size.height)
             let leading = fold.minX
             let gap = fold.width + 24
+            let trailing = max(0, proxy.size.width - fold.maxX - 12)
             HStack(alignment: .top, spacing: gap) {
                 ScrollView { figures.padding(.leading) }
                     .frame(width: max(0, leading - 12))
@@ -61,6 +64,7 @@ struct NowScreen: View {
                     }
                     .padding(.trailing)
                 }
+                .frame(width: trailing)
             }
         } else {
             ScrollView {
@@ -101,6 +105,12 @@ struct NowScreen: View {
         if let export = now.exportToGrid, export > 1 { return Format.watts(export) }
         return now.gridToHome.map { Format.watts($0) } ?? String(localized: "non mesuré")
     }
+}
+
+/// Pli observé et taille de vue correspondante (pour `onGeometryChange`).
+private struct FoldSample: Equatable {
+    var size: CGSize
+    var frame: CGRect?
 }
 
 /// État du relevé, lu au texte et au glyphe, jamais à la seule couleur.
