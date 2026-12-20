@@ -1,22 +1,23 @@
 # Roadmap — Zendure Monitor
 
-Proposition du 19 décembre 2026 à partir de la version 3.2.0.
+Mise à jour du 20 décembre 2026, après la publication de la version 3.3.0.
 
-Faire évoluer Zendure Monitor vers un assistant énergétique personnel tout en conservant une application macOS native, des calculs locaux et transparents et un accès au cloud facultatif.
+Faire évoluer Zendure Monitor vers un assistant énergétique personnel tout en conservant une application macOS native, complétée par une version iPhone, des calculs locaux et transparents et un accès au cloud facultatif.
 
 ## Priorités
 
-Les versions et les durées sont indicatives. Les estimations correspondent au travail d’une personne. Le chantier Apple peut avancer indépendamment des autres versions.
+Les versions et les durées sont indicatives. Les estimations correspondent au travail d’une personne. La version iPhone suit sa propre numérotation. Elle dépend de la 3.4, qui prépare le code et le collecteur.
 
 | Version | Thème | Valeur utilisateur / 5 | Complexité | Priorité | Durée estimée |
 | --- | --- | --- | --- | --- | --- |
-| 3.3 | Fiabilité | 5 | Faible | P0 | 1 à 2 semaines |
-| 3.4 | Consommation et économies | 5 | Moyenne | P1 | 2 à 3 semaines |
-| 3.5 | Prévisions | 5 | Élevée | P1 | 2 à 4 semaines |
-| 3.6 | Santé des batteries | 4 | Moyenne | P1 | 2 à 3 semaines |
-| 3.7 | SunRoad | 4 | Élevée | P2 | 2 à 4 semaines |
+| 3.4 | Fiabilité | 5 | Moyenne | P0 | 1 à 2 semaines |
+| 3.5 | Consommation et économies | 5 | Moyenne | P1 | 2 à 3 semaines |
+| iOS 1.0 | iPhone et iPhone Duo | 5 | Élevée | P1 | À estimer après le prototype |
+| 3.6 | Prévisions | 5 | Élevée | P1 | 2 à 4 semaines |
+| 3.7 | Santé des batteries | 4 | Moyenne | P1 | 2 à 3 semaines |
+| 3.8 | SunRoad | 4 | Élevée | P2 | 2 à 4 semaines |
 | 4.0 | Energy Assistant | 5 | Très élevée | P2 | 4 à 8 semaines |
-| 4.5 | Écosystème Apple | 5 | Très élevée | P2 | À estimer |
+| iOS 2.0 | Alertes, Soleil, Apple Watch | 4 | Très élevée | P2 | À estimer |
 
 Après la consolidation, trois questions guident les évolutions les plus distinctives du projet.
 
@@ -24,33 +25,55 @@ Après la consolidation, trois questions guident les évolutions les plus distin
 - Quelle capacité mes batteries conservent-elles au fil du temps ?
 - Que gagnerais-je en ajoutant un panneau ou une batterie ?
 
-## v3.3 — Fiabilité et consolidation
+## v3.3 — Autosuffisance et journée complète (publiée le 20 décembre 2026)
 
-Rendre chaque chiffre affiché vérifiable, même lorsqu’un appareil ne répond plus.
+La 3.3 a finalement porté sur l’autosuffisance. Le chantier de fiabilité prévu sous ce numéro passe en 3.4.
 
-- [ ] Synchroniser les mesures Smart CT et SolarFlow.
-- [ ] Signaler les données manquantes ou partielles dans l’historique.
+- [x] Afficher le taux d’autosuffisance dans Maintenant et dans Mesures, par jour et par période.
+- [x] Compléter la courbe du jour avec les relevés du collecteur.
+- [x] Ne pas afficher de taux quand le Smart CT n’a pas assez répondu.
+- [x] Alléger les réglages de connexion.
+
+## v3.4 — Fiabilité et consolidation
+
+Rendre chaque chiffre affiché vérifiable, même lorsqu’un appareil ne répond plus. Préparer le code pour l’iPhone.
+
+Données
+
+- [ ] Synchroniser les mesures Smart CT et SolarFlow. *Commencé : l’autosuffisance n’utilise que des mesures de la même source.*
+- [ ] Signaler les données manquantes ou partielles dans l’historique. *Commencé : fait pour l’autosuffisance seulement.*
 - [ ] Détecter les mesures incohérentes et les valeurs aberrantes.
-- [ ] Découper `Monitor.swift` en services spécialisés.
-- [ ] Corriger les avertissements de compilation Swift.
-- [ ] Ajouter des tests de non-régression sur les calculs énergétiques.
-- [ ] Mesurer et optimiser l’utilisation du processeur et de la mémoire.
-- [ ] Actualiser la documentation.
+- [ ] Comprendre pourquoi le Smart CT peut cesser de répondre plusieurs jours.
+- [ ] Déduire l’énergie injectée de la consommation calculée par le collecteur, comme sur le Mac.
+- [ ] Recentrer les jours sous le graphique mensuel.
 
-## v3.4 — Comprendre sa consommation
+Code
+
+- [ ] Découper `Monitor.swift` en services spécialisés, sans dépendance à macOS pour le relevé et les calculs.
+- [ ] Compiler et tester `ZendureCore` pour iOS.
+- [ ] Ajouter au collecteur la mesure instantanée et un jeton d’accès facultatif.
+- [ ] Corriger les avertissements de compilation Swift.
+- [ ] Étendre les tests de non-régression sur les calculs énergétiques. *Commencé : autosuffisance et fusion des courbes couvertes en 3.3.*
+- [ ] Mesurer et optimiser l’utilisation du processeur et de la mémoire.
+
+Déjà développés, à remettre à jour puis à fusionner
+
+- [ ] Badge « Cloud : lecture seule » et raccourci vers les limites ([#76](https://github.com/vincentlauriat/ZendureMonitor/pull/76)).
+
+## v3.5 — Comprendre sa consommation
 
 Mesurer les économies réalisées et suivre l’amortissement de l’installation.
 
 - [ ] Comparer aujourd’hui à hier et à la semaine précédente.
 - [ ] Comparer les mois et les années.
 - [ ] Visualiser la production solaire sur un calendrier avec une échelle de couleurs.
-- [ ] Calculer les économies selon les tarifs heures pleines et heures creuses.
+- [ ] Calculer les économies selon les tarifs heures pleines et heures creuses. *Tarif et coût dans Projections développés, à remettre à jour puis à fusionner ([#79](https://github.com/vincentlauriat/ZendureMonitor/pull/79)).*
 - [ ] Prendre en charge les tarifs Tempo.
 - [ ] Suivre la rentabilité de l’installation.
 - [ ] Estimer la date d’amortissement.
 - [ ] Exporter un bilan énergétique mensuel en PDF.
 
-## v3.5 — Prévisions intelligentes
+## v3.6 — Prévisions intelligentes
 
 Anticiper les besoins du foyer et aider à choisir quand utiliser les appareils énergivores.
 
@@ -69,7 +92,7 @@ Exemple de recommandation avec des données fictives
 > Demain, la production estimée est de 8,4 kWh. La batterie devrait être pleine vers 13 h 40.
 > Lancez le lave-vaisselle entre 12 h et 15 h pour maximiser votre autoconsommation.
 
-## v3.6 — Santé des batteries
+## v3.7 — Santé des batteries
 
 Suivre le vieillissement et les performances de chaque batterie. Distinguer les estimations de l’application des mesures fournies par le système de gestion de la batterie (BMS).
 
@@ -82,7 +105,7 @@ Suivre le vieillissement et les performances de chaque batterie. Distinguer les 
 - [ ] Créer un tableau de bord de santé par batterie.
 - [ ] Alerter en cas d’évolution anormale.
 
-## v3.7 — SunRoad avancé
+## v3.8 — SunRoad avancé
 
 Utiliser la scène 3D, l’historique et le moteur de prévision pour évaluer le dimensionnement de l’installation.
 
@@ -114,14 +137,24 @@ Aider à optimiser l’installation au quotidien en laissant à l’utilisateur 
 - [ ] Journaliser les décisions et permettre la restauration des réglages.
 - [ ] Approfondir l’intégration avec Home Assistant.
 
-## v4.5 — Écosystème Apple
+## iOS 1.0 — iPhone et iPhone Duo
 
-Adapter les cibles de `ZendureCore` pour partager la logique métier entre plateformes.
+Consulter l’installation depuis l’iPhone, à la maison comme à l’extérieur, sans pouvoir la modifier. L’[étude de faisabilité](ETUDE-IOS.md) détaille les choix, les limites d’iOS et les étapes.
 
-- [ ] Développer une application compagnon pour iPhone.
-- [ ] Créer des widgets iOS.
+- [ ] Prototype : « Maintenant » sur iPhone Duo fermé et ouvert, alimenté par le collecteur. **Point d’arrêt : continuer seulement s’il est fiable et utile.**
+- [ ] Quatre sections : Maintenant, Mesures, Projections, Appareils.
+- [ ] Mise en page compacte (iPhone, Duo fermé) et large (Duo ouvert), sans élément interactif sur le pli.
+- [ ] Affichage permanent avec l’iPhone Duo posé en tente.
+- [ ] Widgets avec l’heure de la mesure.
+- [ ] Mode démo et accessibilité.
+- [ ] Diffusion par TestFlight, puis décision sur l’App Store.
+
+## iOS 2.0 — Écosystème Apple
+
+- [ ] Envoyer les alertes depuis le collecteur par notifications poussées.
+- [ ] Suivre une charge ou un appareil avec une activité en direct.
+- [ ] Adapter la section Soleil.
+- [ ] Régler les limites de la batterie, avec confirmation.
 - [ ] Développer une application Apple Watch.
-- [ ] Diffuser les notifications sur les appareils Apple.
-- [ ] Proposer une synchronisation facultative via iCloud.
-- [ ] Permettre la consultation à distance via le collecteur Raspberry Pi.
+- [ ] Proposer une synchronisation facultative des réglages via iCloud.
 - [ ] Étendre les raccourcis Siri.
