@@ -364,6 +364,8 @@ To publish a beta: `CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1`. The script 
 
 ## Roadmap
 
+Upcoming versions: [ROADMAP.md](ROADMAP.md) (French). iPhone and iPhone Duo feasibility study: [ETUDE-IOS.md](ETUDE-IOS.md) (French).
+
 - [x] v1.0 — live production in the menu bar, local zenSDK polling, Bonjour discovery, Sparkle auto-update
 - [x] v1.1 — trend graphs: metric cards with sparklines (solar, home, battery flow) and a battery ring gauge
 - [x] v1.2 — menu bar display options, launch at login, low-battery alert, today's energy counter, per-pack details, VPN fallback host
