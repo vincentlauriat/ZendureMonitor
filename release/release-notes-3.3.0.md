@@ -14,8 +14,8 @@ Requires **macOS 26** or later.
 - The **Connection** pane is shorter: fallback host, 24/7 collector and refresh interval are grouped under *Advanced options*, with a one-line summary when closed.
 
 ## Fixed
-- Home and grid values are now always taken from the same source when this Mac's measurements are combined with the collector's.
-- Data from a previous collector no longer stays on screen after its address is changed.
+- In the day curves, home and grid values are now taken from the same source when this Mac's measurements are combined with the collector's.
+- Curves and period totals from a previous collector no longer stay on screen after its address is changed.
 
 ## If you use the 24/7 collector
-- Update it with `Scripts/collector/deploy-raspberry.sh` to get the self-sufficiency of past days measured by the collector alone. An older collector keeps working, without those rates.
+- Update it with `Scripts/collector/deploy-raspberry.sh` to get the self-sufficiency of past days measured by the collector alone, then relaunch the app. An older collector keeps working, without those rates.
