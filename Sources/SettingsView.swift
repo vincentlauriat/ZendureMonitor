@@ -264,6 +264,8 @@ private struct ConnectionSettingsPane: View {
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
                             .help("Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé).")
+                            // Sans cette marge, le bord du premier champ est rogné.
+                            .padding(.top, 6)
                         Text("⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -273,6 +275,7 @@ private struct ConnectionSettingsPane: View {
                         .textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()
                         .help("Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint.")
+                        .padding(.top, monitor.connectionMode == .local ? 0 : 6)
                     Slider(value: $monitor.pollInterval, in: 2...60, step: 1) {
                         Text("Rafraîchissement")
                     } minimumValueLabel: {

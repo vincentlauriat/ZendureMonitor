@@ -179,7 +179,7 @@ struct PeriodTotalsView: View {
                         .init(name: "selfSufficiency", label: String(localized: "Autosuffisance"),
                               color: batteryColor) { $0.selfSufficiency },
                     ], unitLabel: "%", scale: 100, fixedDomain: 0...100)
-                    Text("Calculée sur \(summary.selfSufficiencyDays) jours : ceux où le Smart CT a répondu au moins la moitié du temps mesuré.")
+                    Text("Jours pris en compte : \(summary.selfSufficiencyDays). Le Smart CT doit avoir répondu au moins la moitié du temps mesuré.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

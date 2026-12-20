@@ -123,6 +123,14 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(row["homeSlots"], 1)
         self.assertEqual(row["matchedSlots"], 0)
 
+    def test_slot_coverage_limit_is_ninety_percent(self):
+        for day, answered in ((28, 18), (29, 17)):
+            for second in range(20):
+                collector.record(self.conn, collector.combine([device(home=100)], 300 if second < answered else None),
+                                 datetime(2026, 11, day, 10, 0, second), None)
+        rows = collector.period_totals(self.conn, "2026-11-28", "2026-11-29")
+        self.assertEqual([r["matchedSlots"] for r in rows], [1, 0])
+
     def test_period_totals_empty_range(self):
         self.assertEqual(collector.period_totals(self.conn, "2025-01-01", "2025-01-31"), [])
 

@@ -140,7 +140,11 @@ public struct DayCurves: Codable, Equatable {
     /// collecteur 24/7) : par tranche, la source la mieux fournie ; pour les
     /// totaux, le plus grand — chaque source ne voit que ses propres périodes
     /// de mesure, aucune ne surestime.
-    public func merging(_ other: DayCurves) -> DayCurves {
+    ///
+    /// `sameSource` : deux états successifs des mesures d'un même appareil
+    /// (sauvegardes locales). Les compteurs n'y font qu'augmenter : la tranche
+    /// la plus fournie est la plus récente, même si le Smart CT a décroché.
+    public func merging(_ other: DayCurves, sameSource: Bool = false) -> DayCurves {
         guard other.day == day, other.isValid else { return self }
         var result = self
         result.solar = solar.merging(other.solar)
@@ -149,7 +153,9 @@ public struct DayCurves: Codable, Equatable {
         // Maison et réseau viennent toujours de la même source : sans Smart CT,
         // la maison d'une source ne compte que la sortie SolarFlow, et la
         // rapprocher du réseau de l'autre fausserait l'autosuffisance.
-        for bucket in 0..<Self.bucketCount where other.homeGridRank(bucket) > homeGridRank(bucket) {
+        for bucket in 0..<Self.bucketCount
+        where sameSource ? other.home.count[bucket] > home.count[bucket]
+            : other.homeGridRank(bucket) > homeGridRank(bucket) {
             result.home.copy(other.home, at: bucket)
             result.grid.copy(other.grid, at: bucket)
         }

@@ -791,6 +791,9 @@ final class MonitorBehaviourTests: XCTestCase {
         XCTAssertEqual(monitor.mergedTodayCurves.solar.means[12], 500)
         let totals = await monitor.loadDayTotals(for: [dayKey(0)])
         XCTAssertEqual(try XCTUnwrap(totals[dayKey(0)]?.selfSufficiency), 0.75, accuracy: 0.001)
+        // Les mesures de l'ancien collecteur disparaissent avec son adresse.
+        monitor.historyServer = ""
+        XCTAssertTrue(monitor.mergedTodayCurves.solar.isEmpty)
     }
 
     func testCollectorMergeKeepsPerDayMax() async {
