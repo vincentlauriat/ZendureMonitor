@@ -323,6 +323,13 @@ The zenSDK API only exists on your LAN, and it has **no authentication** — so 
 
 Alternative for Home Assistant users: keep HA as the single LAN client of the device (e.g. [Zendure-HA-zenSDK](https://github.com/Gielz1986/Zendure-HA-zenSDK)) and access HA remotely; this app remains the local, zero-dependency companion.
 
+## iPhone prototype (iPhone Duo)
+
+`Phone/` holds a read-only iPhone app, a prototype of step 1 of [ETUDE-IOS.md](ETUDE-IOS.md) (French). It shows *Now* from the 24/7 collector (`/now` every 5 s while in the foreground, today's `/curves` every minute, optional Bearer token in the Keychain). Typing `demo` as the collector address shows a fictitious installation.
+
+- **Layout by width, not posture**: one column below 600 pt (any iPhone, iPhone Duo closed: 382 × 644 pt usable); two panels when the iPhone Duo is open, split on the hinge reported by `GeometryProxy.reservedRegions(kind: .division)` (iOS 27.1). The last known fold is kept, with a 40 pt band at the window centre before the system reports one, so nothing is drawn on the crease.
+- **Build**: scheme `ZendureMonitorPhone`, iOS 26 deployment target, built with the iOS 27.1 SDK (`DUO_SDK` compilation condition for the iPhone Duo APIs). It is not built in CI, whose runner has Xcode 26.6. Fold the simulator with Xcode 27's Device Hub (Closed / Partially Open / Open).
+
 ## Build from source
 
 ```bash
