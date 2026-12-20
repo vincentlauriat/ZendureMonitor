@@ -6,42 +6,42 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.2.0</title>
-      <pubDate>Sat, 19 Dec 2026 08:12:14 +0100</pubDate>
+      <title>v3.3.0</title>
+      <pubDate>Sun, 20 Dec 2026 20:38:13 +0100</pubDate>
       
-      <sparkle:version>39</sparkle:version>
-      <sparkle:shortVersionString>3.2.0</sparkle:shortVersionString>
+      <sparkle:version>40</sparkle:version>
+      <sparkle:shortVersionString>3.3.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.2.0</h1>
+<h1>Zendure Monitor 3.3.0</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
-<h2>Sun: a day you can replay (⌘5)</h2>
+<h2>Self-sufficiency</h2>
 <ul>
-<li>A <b>strip of ±48 hours</b> now drives the whole 3D scene. Before now, it replays <b>your own measurements</b>: sun, shadows, watts, battery level. After now, it plays the <b>projection</b>, always labelled <i>forecast</i>. Press play, drag, or press <i>Now</i> to return to live. Periods without data say so: nothing is made up.</li>
-<li>Click an hour in <b>Measurements</b> or <b>Projections</b> to open Sun at that moment, and go back the same way.</li>
-<li>The scene has been redrawn in the app's colors, in light and dark, with a closer view of the house. One label replaces five, and the inspector is shorter.</li>
+<li><b>Now</b> shows the share of today's consumption covered <b>without the grid</b>, above the Today chart.</li>
+<li><b>Measurements</b> charts it through the day, then as one bar per day or month in <i>Week</i>, <i>Month</i> and <i>Year</i>. Days you have already recorded are included.</li>
+<li>A <b>Smart CT</b> is required. Only the moments when it answers count, and a day it covered for less than half of the time shows no rate.</li>
 </ul>
-<h2>Sun: neighborhood shade</h2>
+<h2>Today, complete</h2>
 <ul>
-<li>Choose <b>Place the panels…</b> in the inspector and click where they are installed. The app works out <b>when neighboring buildings shade them</b> and how much energy that costs, and takes it into account in every forecast.</li>
-<li>Building heights come from OpenStreetMap (6 m when missing). Trees and terrain are not included.</li>
+<li>With a <b>24/7 collector</b>, the Today chart in <b>Now</b>, the daily grid total and the widget curves now include what it measured while this Mac was off or asleep. They previously showed this Mac's measurements only.</li>
 </ul>
-<h2>Forecasts fitted to your panels</h2>
+<h2>Settings</h2>
 <ul>
-<li>The app compares your clear-sky production with its solar model and applies the difference to every forecast. Hours when the battery is full are ignored, because production is then limited.</li>
-</ul>
-<h2>Smart CT through Home Assistant</h2>
-<ul>
-<li>If Home Assistant already reads your Smart CT, the app can now read the value from Home Assistant instead of competing for the meter (<i>Settings → Connection</i>). The access token stays in your Keychain.</li>
+<li>The <b>Connection</b> pane is shorter: fallback host, 24/7 collector and refresh interval are grouped under <i>Advanced options</i>, with a one-line summary when closed.</li>
 </ul>
 <h2>Fixed</h2>
 <ul>
-<li><b>Projections counted grid power twice</b> in your typical consumption. The projected consumption was too high and the battery autonomy too pessimistic for homes that draw from the grid. Your recorded measurements were correct and are unchanged.</li>
+<li>In the day curves, home and grid values are now taken from the same source when this Mac's measurements are combined with the collector's.</li>
+<li>Curves and period totals from a previous collector no longer stay on screen after its address is changed.</li>
+</ul>
+<h2>If you use the 24/7 collector</h2>
+<ul>
+<li>Update it with <code>Scripts/collector/deploy-raspberry.sh</code> to get the self-sufficiency of past days measured by the collector alone, then relaunch the app. An older collector keeps working, without those rates.</li>
 </ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.2.0/ZendureMonitor-3.2.0.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.3.0/ZendureMonitor-3.3.0.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="vI5N1gswgF8hA7Qo68+iYLNYvWA/0ubRf130NUlqwa2vaD0vAkiDVlCy2PUEQrcfRmjgR6xCyHEloRctHWlFBQ==" length="8454741" />
+        sparkle:edSignature="KprsiDMzB0FhSVvU+o2OR6+76ZCKfP8mDpQD8fWrxAX1jPRA/0daaQhEQhhpsPpFXiSdajqhxZ09tKaaB//UDA==" length="8534368" />
     </item>
 
   </channel>
