@@ -21,6 +21,7 @@ Les flèches ‹ › passent au jour mesuré précédent ou suivant ; un clic su
 - **Niveau de batterie** — de 0 à 100 %, avec le minimum et le maximum du jour ;
 - **Consommation** — la consommation totale de la maison, avec l'écart par rapport à la veille ;
 - **Réseau** — ce que la maison tire du réseau (Smart CT requis ; la charge secteur du SolarFlow n'est pas comptée) ;
+- **Autosuffisance** — la part de la consommation couverte sans le réseau, sur la journée et tranche par tranche (Smart CT requis). Seuls les moments où le Smart CT répond comptent ; s'il couvre moins de la moitié du temps mesuré, le taux du jour affiche « — ».
 
 Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent tant qu'elle tourne (15 derniers jours conservés sur le Mac). Avec un [collecteur 24/7](acces-distant.md) (un Raspberry Pi, par exemple), les trous sont comblés par ses mesures et ses jours — jusqu'à 400 — s'ajoutent au calendrier. Quand personne ne mesurait, la courbe s'interrompt — une coupure, jamais un faux zéro.
 
@@ -31,6 +32,7 @@ Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent t
 - Un jour sans mesure n'a **pas de barre** : il n'est jamais compté comme un zéro.
 - La ligne « *N* jours mesurés sur *M* · dont *P* partiels » dit ce que valent les totaux : un jour **partiel** a été mesuré sur moins de 90 % de la journée (Mac en veille, collecteur arrêté…).
 - Les jours sans Smart CT joignable n'ont pas de barre Réseau.
+- La carte **Autosuffisance** donne le taux de chaque jour (ou mois) et celui de la période, pondéré par l'énergie. Un jour trop peu couvert par le Smart CT n'a pas de barre. Les jours mesurés par le seul collecteur demandent un collecteur à jour.
 
 Les totaux combinent ceux de l'app et ceux du collecteur : pour chaque jour, la plus grande valeur de chaque source.
 

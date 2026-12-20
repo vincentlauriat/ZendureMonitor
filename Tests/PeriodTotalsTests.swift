@@ -86,6 +86,57 @@ final class PeriodTotalsTests: XCTestCase {
         XCTAssertEqual(mac.merging(totals("2026-11-29")), mac)   // autre jour : ignoré
     }
 
+    // MARK: - Autosuffisance
+
+    /// Une journée : `ct` dit si le Smart CT répond dans la tranche.
+    private func curves(_ day: String, slots: Range<Int>, home: Double = 400, grid: Double = 100,
+                        ct: (Int) -> Bool) -> DayCurves {
+        var curves = DayCurves(day: day)
+        for slot in slots {
+            curves.ingest(.init(solar: 0, home: home, battery: 0, gridToHome: ct(slot) ? grid : nil),
+                          at: date(day).addingTimeInterval(Double(slot) * 300), minuteOfDay: slot * 5, maxDt: 300)
+        }
+        return curves
+    }
+
+    func testSelfSufficiencyUsesOnlySlotsWithBothMeasures() throws {
+        // CT présent 60 % du temps : un ratio sur les totaux donnerait 85 %.
+        let totals = DayTotals(curves: curves("2026-12-14", slots: 0..<100) { $0 < 60 })
+        XCTAssertEqual(try XCTUnwrap(totals.selfSufficiency), 0.75, accuracy: 0.001)
+        XCTAssertEqual(totals.matchedSlots, 60)
+    }
+
+    func testSelfSufficiencyIsUnknownWithoutEnoughSmartCT() {
+        XCTAssertNil(DayTotals(curves: curves("2026-12-16", slots: 0..<288) { _ in false }).selfSufficiency)
+        XCTAssertNil(DayTotals(curves: curves("2026-12-16", slots: 0..<288) { $0 < 10 }).selfSufficiency)
+        XCTAssertNil(totals("2026-12-16").selfSufficiency, "collecteur antérieur : inconnu, pas 100 %")
+    }
+
+    func testMergingTakesSelfSufficiencyFromOneSource() throws {
+        let mac = DayTotals(curves: curves("2026-12-14", slots: 0..<50, home: 900, grid: 0) { _ in true })
+        let pi = DayTotals(curves: curves("2026-12-14", slots: 0..<288) { _ in true })
+        XCTAssertEqual(try XCTUnwrap(mac.merging(pi).selfSufficiency), 0.75, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(pi.merging(mac).selfSufficiency), 0.75, accuracy: 0.001)
+        // Mac couvert 50 tranches sur les 288 du collecteur ancien : insuffisant.
+        XCTAssertNil(mac.merging(totals("2026-12-14")).selfSufficiency)
+    }
+
+    func testPeriodSelfSufficiencyIsWeightedByEnergyAndSkipsUnknownDays() throws {
+        let data = [
+            "2026-11-30": DayTotals(curves: curves("2026-11-30", slots: 0..<288, home: 100, grid: 0) { _ in true }),
+            "2026-12-01": DayTotals(curves: curves("2026-12-01", slots: 0..<288, home: 300, grid: 300) { _ in true }),
+            "2026-12-02": DayTotals(curves: curves("2026-12-02", slots: 0..<288) { _ in false }),
+        ]
+        let summary = PeriodCalendar.summary(.week, containing: date("2026-12-01"), totals: data, today: "2026-12-02")
+        XCTAssertEqual(try XCTUnwrap(summary.selfSufficiency), 0.25, accuracy: 0.001)
+        XCTAssertEqual(summary.selfSufficiencyDays, 2)
+        let bars = PeriodCalendar.bars(.week, containing: date("2026-12-01"), totals: data)
+        XCTAssertEqual(try XCTUnwrap(bars[0].selfSufficiency), 1, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(bars[1].selfSufficiency), 0, accuracy: 0.001)
+        XCTAssertNil(bars[2].selfSufficiency)
+        XCTAssertNil(bars[3].selfSufficiency)
+    }
+
     /// JSON au format exact de `period_totals()` du collecteur Python.
     func testDecodesCollectorJSON() throws {
         let json = """

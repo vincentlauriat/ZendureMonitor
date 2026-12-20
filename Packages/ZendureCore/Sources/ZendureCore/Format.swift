@@ -44,6 +44,11 @@ public enum Format {
                 co2Kilograms(kwh * co2GramsPerKWh / 1000, locale: locale))
     }
 
+    /// Ratio 0…1 en pourcentage entier, « — » quand il est inconnu.
+    public static func percent(_ ratio: Double?) -> String {
+        ratio.map { "\(Int(($0 * 100).rounded())) %" } ?? "—"
+    }
+
     public static func duration(minutes: Double) -> String {
         let total = Int(minutes.rounded())
         if total >= 60 { return "\(total / 60) h \(String(format: "%02d", total % 60))" }

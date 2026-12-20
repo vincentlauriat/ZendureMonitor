@@ -21,6 +21,7 @@ Open it with the **purple clock** in the panel header.
 - **Battery level** — 0–100 %, with the day's minimum and maximum;
 - **Consumption** — the home's total draw, with the change from the previous day;
 - **Grid** — what the home draws from the grid (Smart CT required; the SolarFlow's own AC charging is not counted);
+- **Self-sufficiency** — the share of consumption covered without the grid, for the day and slot by slot (Smart CT required). Only the moments when the Smart CT answers count; if it covers less than half of the measured time, the day's rate shows "—".
 
 These curves are **recorded by the app itself**: they fill in while it runs (the last 15 days are kept on the Mac). With a [24/7 collector](remote-access.md) (a Raspberry Pi, for example), its measurements fill the gaps and its days — up to 400 — join the calendar. When nothing was measuring, the curve simply stops — a break, never a fake zero.
 
@@ -31,6 +32,7 @@ These curves are **recorded by the app itself**: they fill in while it runs (the
 - A day without measurements has **no bar**: it is never counted as zero.
 - The line "*N* days measured out of *M* · *P* partial" tells you what the totals are worth: a **partial** day was measured over less than 90% of the day (Mac asleep, collector stopped…).
 - Days without a reachable Smart CT have no Grid bar.
+- The **Self-sufficiency** card gives the rate of each day (or month) and of the period, weighted by energy. A day the Smart CT barely covered has no bar. Days measured only by the collector need an up-to-date collector.
 
 Totals combine the app's and the collector's: for each day, the larger value of each source.
 

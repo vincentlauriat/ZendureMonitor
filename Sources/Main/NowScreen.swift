@@ -204,7 +204,7 @@ private struct NowTiles: View {
             NowTile(title: "Réseau", systemImage: "bolt.horizontal.fill", tint: EnergyPalette.grid,
                     value: (importing ? "↓ " : "↑ ") + Format.watts(abs(ct.totalPower)),
                     caption: [importing ? String(localized: "Soutirage") : String(localized: "Injection"),
-                              String(localized: "\(Format.kilowattHours(monitor.todayCurves.gridToHomeWh)) aujourd'hui")]
+                              String(localized: "\(Format.kilowattHours(monitor.mergedTodayCurves.gridToHomeWh)) aujourd'hui")]
                         .joined(separator: " · "))
         } else {
             NowTile(title: "Réseau", systemImage: "bolt.horizontal.fill", tint: EnergyPalette.grid,
@@ -320,7 +320,7 @@ private struct TodayCard: View {
     }
 
     var body: some View {
-        let curves = monitor.todayCurves
+        let curves = monitor.mergedTodayCurves
         let midnight = Monitor.date(fromDayKey: curves.day) ?? Calendar.current.startOfDay(for: .now)
         let nextMidnight = Calendar.current.date(byAdding: .day, value: 1, to: midnight)
             ?? midnight.addingTimeInterval(24 * 3600)
@@ -336,6 +336,7 @@ private struct TodayCard: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
+                selfSufficiency(DayTotals(curves: curves).selfSufficiency)
                 chart(solar: solar, home: home, forecast: forecast, domain: midnight...nextMidnight)
                 HStack(spacing: 16) {
                     legend("Solaire", color: EnergyPalette.solar, dashed: false)
@@ -345,6 +346,29 @@ private struct TodayCard: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Autosuffisance depuis minuit, même calcul que Mesures ; absente sans Smart CT.
+    @ViewBuilder
+    private func selfSufficiency(_ ratio: Double?) -> some View {
+        if ratio != nil || monitor.ctConfigured {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Autosuffisance").font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: Format.percent(ratio))
+                    .font(.system(.title2, design: .rounded).weight(.semibold))
+                    .monospacedDigit()
+                Group {
+                    if ratio != nil {
+                        Text("de la consommation sans le réseau")
+                    } else {
+                        Text("Pas assez de mesures du Smart CT.")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 

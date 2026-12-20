@@ -203,6 +203,14 @@ def period_totals(conn, start, end):
             " FROM slots WHERE day BETWEEN ? AND ? AND series IN ('home', 'grid')"
             " GROUP BY day, series", (start, end)):
         coverage.setdefault(day, {})[series] = int(value or 0)
+    # Maison et réseau sur les tranches où les deux sont mesurés : sans Smart CT,
+    # « maison » ne compte que la sortie SolarFlow et l'autosuffisance serait 100 %.
+    hours = BUCKET_MINUTES / 60.0
+    matched = {row[0]: row[1:] for row in conn.execute(
+        "SELECT h.day, SUM(h.sum / h.count) * ?, SUM(g.sum / g.count) * ?, COUNT(*)"
+        " FROM slots h JOIN slots g ON g.day = h.day AND g.bucket = h.bucket AND g.series = 'grid'"
+        " WHERE h.series = 'home' AND h.count > 0 AND g.count > 0 AND h.day BETWEEN ? AND ?"
+        " GROUP BY h.day", (hours, hours, start, end))}
     energies = {row[0]: row[1:] for row in conn.execute(
         "SELECT day, " + ", ".join(TOTALS) + " FROM totals WHERE day BETWEEN ? AND ?", (start, end))}
     result = []
@@ -212,6 +220,7 @@ def period_totals(conn, start, end):
             row[key] = value or 0.0
         row["homeSlots"] = coverage.get(day, {}).get("home", 0)
         row["gridSamples"] = coverage.get(day, {}).get("grid", 0)
+        row["matchedHomeWh"], row["matchedGridWh"], row["matchedSlots"] = matched.get(day, (0.0, 0.0, 0))
         result.append(row)
     return result
 

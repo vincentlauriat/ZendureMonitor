@@ -152,6 +152,29 @@ public struct DayCurves: Codable, Equatable {
         return result
     }
 
+    /// Maison et réseau sur les seules tranches où les deux sont mesurés.
+    /// Sans Smart CT, `home` ne compte que la sortie SolarFlow et le réseau
+    /// vaut zéro : y lire une autosuffisance donnerait toujours 100 %.
+    public var matchedEnergy: (homeWh: Double, gridWh: Double, slots: Int) {
+        let hours = Double(Self.bucketMinutes) / 60
+        var result = (homeWh: 0.0, gridWh: 0.0, slots: 0)
+        for case let (home?, grid?) in zip(home.means, grid.means) {
+            result.homeWh += home * hours
+            result.gridWh += grid * hours
+            result.slots += 1
+        }
+        return result
+    }
+
+    /// Part (0…1) de la consommation couverte sans le réseau, par tranche ;
+    /// nil sans mesure du Smart CT ou sans consommation.
+    public var selfSufficiencyMeans: [Double?] {
+        zip(home.means, grid.means).map { home, grid in
+            guard let home, let grid else { return nil }
+            return EnergyMath.selfSufficiency(homeWh: home, gridWh: grid)
+        }
+    }
+
     /// À appeler après un trou de mesure : le prochain échantillon ne crédite
     /// pas l'intervalle d'indisponibilité.
     public mutating func resetSampleClock() {

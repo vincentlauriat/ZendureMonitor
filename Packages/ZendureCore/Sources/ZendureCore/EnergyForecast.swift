@@ -431,7 +431,7 @@ extension EnergyForecast {
 
         /// Part de la consommation couverte sans le réseau.
         public var selfSufficiency: Double? {
-            homeWh > 0 ? min(max(1 - gridWh / homeWh, 0), 1) : nil
+            EnergyMath.selfSufficiency(homeWh: homeWh, gridWh: gridWh)
         }
 
         /// Part de la production solaire utilisée sur place (maison ou batterie).

@@ -48,6 +48,7 @@ struct PeriodTotalsView: View {
                         label: "Consommation totale", total: summary.homeWh,
                         bars: bars, value: \.homeWh, color: homeColor)
                 gridCard(bars, summary)
+                selfSufficiencyCard(bars, summary)
                 barCard(title: "Production solaire", chartTitle: String(localized: "Production solaire"),
                         systemImage: "sun.max.fill",
                         label: "Production", total: summary.solarWh,
@@ -169,6 +170,28 @@ struct PeriodTotalsView: View {
         }
     }
 
+    private func selfSufficiencyCard(_ bars: [PeriodBar], _ summary: PeriodSummary) -> some View {
+        MetricCard(title: "Autosuffisance", systemImage: "leaf.fill") {
+            VStack(alignment: .leading, spacing: 10) {
+                if let ratio = summary.selfSufficiency {
+                    total("de la consommation sans le réseau", text: Format.percent(ratio))
+                    PeriodBarChart(kind: kind, bars: bars, title: String(localized: "Autosuffisance"), series: [
+                        .init(name: "selfSufficiency", label: String(localized: "Autosuffisance"),
+                              color: batteryColor) { $0.selfSufficiency },
+                    ], unitLabel: "%", scale: 100, fixedDomain: 0...100)
+                    Text("Calculée sur \(summary.selfSufficiencyDays) jours : ceux où le Smart CT a répondu au moins la moitié du temps mesuré.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Pas assez de mesures du Smart CT sur cette période.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     private func barCard(title: LocalizedStringKey, chartTitle: String, systemImage: String, label: LocalizedStringKey,
                          total value: Double, bars: [PeriodBar],
                          value path: KeyPath<PeriodBar, Double?>, color: Color) -> some View {
@@ -184,16 +207,21 @@ struct PeriodTotalsView: View {
 
     private func total(_ label: LocalizedStringKey, _ wh: Double,
                        alignment: HorizontalAlignment = .leading) -> some View {
+        total(label, text: Format.kilowattHours(wh), alignment: alignment)
+    }
+
+    private func total(_ label: LocalizedStringKey, text: String,
+                       alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(Format.kilowattHours(wh))
+            Text(verbatim: text)
                 .font(.system(.title, design: .rounded).weight(.semibold))
                 .monospacedDigit()
         }
     }
 }
 
-/// Histogramme en kWh : une barre par jour, ou par mois sur l'année.
+/// Histogramme (kWh, ou % pour l'autosuffisance) : une barre par jour, ou par mois sur l'année.
 private struct PeriodBarChart: View {
     struct Series {
         let name: String
@@ -208,12 +236,16 @@ private struct PeriodBarChart: View {
     /// Titre lu par VoiceOver (description du graphique).
     let title: String
     let series: [Series]
+    var unitLabel = "kWh"
+    /// Des valeurs de la barre vers l'unité affichée.
+    var scale = 1.0 / 1000
+    var fixedDomain: ClosedRange<Double>?
 
     private struct Point: Identifiable {
         let id: String
         let series: String
         let date: Date
-        let kwh: Double
+        let value: Double
     }
 
     private var unit: Calendar.Component { kind == .year ? .month : .day }
@@ -222,7 +254,7 @@ private struct PeriodBarChart: View {
         let points = series.flatMap { serie in
             bars.compactMap { bar in
                 serie.value(bar).map {
-                    Point(id: "\(serie.name)-\(bar.id)", series: serie.name, date: bar.start, kwh: $0 / 1000)
+                    Point(id: "\(serie.name)-\(bar.id)", series: serie.name, date: bar.start, value: $0 * scale)
                 }
             }
         }
@@ -231,7 +263,7 @@ private struct PeriodBarChart: View {
             byAdding: unit, value: 1, to: bars.last?.start ?? .now) ?? .now)
         Chart(points) { point in
             BarMark(x: .value("Date", point.date, unit: unit),
-                    y: .value("kWh", point.kwh))
+                    y: .value(unitLabel, point.value))
                 .foregroundStyle(colors[point.series] ?? .accentColor)
                 .cornerRadius(2)
         }
@@ -257,17 +289,18 @@ private struct PeriodBarChart: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
-                        Text("\(number.formatted(.number.precision(.fractionLength(0...1)))) kWh")
+                        Text("\(number.formatted(.number.precision(.fractionLength(0...1)))) \(unitLabel)")
                     }
                 }
             }
         }
+        .modifier(OptionalYDomain(domain: fixedDomain))
         .frame(height: 170)
         .accessibilityChartDescriptor(ChartDescriptor(
-            title: title, xTitle: String(localized: "Date"), unit: "kWh",
+            title: title, xTitle: String(localized: "Date"), unit: unitLabel,
             series: series.map { serie in
                 .init(name: serie.label, points: bars.compactMap { bar in
-                    serie.value(bar).map { (axisLabel(bar.start), $0 / 1000) }
+                    serie.value(bar).map { (axisLabel(bar.start), $0 * scale) }
                 }, isContinuous: false)
             }))
     }
