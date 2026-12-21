@@ -151,7 +151,45 @@ final class Monitor: ObservableObject {
     /// distinguer « pas de compteur » de « compteur injoignable » — typiquement
     /// à distance en mode Cloud, le CT n'étant lisible que sur le réseau local.
     var ctConfigured: Bool {
-        !ctHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        switch ctSource {
+        case .direct:
+            return !ctHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .homeAssistant:
+            return !homeAssistantURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && !homeAssistantCTEntity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && hasHomeAssistantToken
+        }
+    }
+    /// Jeton HA gardé en mémoire : le trousseau n'est lu qu'une fois (à
+    /// l'ouverture), pas à chaque rafraîchissement.
+    private var homeAssistantToken: String?
+    /// Un jeton HA est-il enregistré ? (le jeton lui-même n'est jamais publié)
+    @Published private(set) var hasHomeAssistantToken = false
+    /// Jeton du collecteur 24/7 (`COLLECTOR_TOKEN`), lu une fois dans le trousseau.
+    private var collectorToken: String?
+    /// Un jeton de collecteur est-il enregistré ?
+    @Published private(set) var hasCollectorToken = false
+    /// Le collecteur a refusé le jeton (HTTP 401) : il répond, mais pas à nous.
+    @Published private(set) var collectorUnauthorized = false
+    /// Source de la mesure Smart CT : le compteur en direct, ou Home Assistant
+    /// quand HA l'interroge déjà (le compteur ne sert qu'un client à la fois).
+    @Published var ctSource: SmartCTSource {
+        didSet { defaults.set(ctSource.rawValue, forKey: "ctSource") }
+    }
+    /// URL de Home Assistant (ex. `http://192.168.1.10:8123`).
+    @Published var homeAssistantURL: String {
+        didSet { defaults.set(homeAssistantURL, forKey: "homeAssistantURL") }
+    }
+    /// Entité HA qui relaie le `total_power` du Smart CT (W, positif en soutirage).
+    @Published var homeAssistantCTEntity: String {
+        didSet { defaults.set(homeAssistantCTEntity, forKey: "homeAssistantCTEntity") }
+    }
+    /// Libellé de la source pour l'interface (hôte du CT ou entité HA).
+    var ctSourceLabel: String {
+        switch ctSource {
+        case .direct: return ctHost
+        case .homeAssistant: return "Home Assistant · \(homeAssistantCTEntity)"
+        }
     }
     /// Optional second host tried when the primary is unreachable (e.g. a
     /// Tailscale/VPN address for remote access).
@@ -162,7 +200,19 @@ final class Monitor: ObservableObject {
     /// reachable, the daily history and today's energy come from it instead of
     /// the local (Mac-uptime-bound) accumulation.
     @Published var historyServer: String {
-        didSet { defaults.set(historyServer, forKey: "historyServer"); lastServerFetch = .distantPast }
+        didSet {
+            defaults.set(historyServer, forKey: "historyServer")
+            lastServerFetch = .distantPast
+            // Les mesures de l'ancien collecteur ne doivent pas rester affichées.
+            if historyServer != oldValue {
+                pushedSettings = nil
+                settingsRetry = nil
+                settingsEpoch += 1
+                serverCurves = [:]
+                serverTotals = [:]
+                serverCurveDays = []
+            }
+        }
     }
     @Published var pollInterval: Double {
         didSet { defaults.set(pollInterval, forKey: "pollInterval"); scheduleRestart() }
@@ -278,6 +328,15 @@ final class Monitor: ObservableObject {
     private var batteryAlerts = BatteryAlerts()
     private var lastWidgetReload: Date = .distantPast
     private var lastServerFetch: Date = .distantPast
+    /// Réglages d'installation déjà envoyés au collecteur, et quand.
+    private var pushedSettings: (settings: InstallationSettings, at: Date)?
+    /// Après un échec, le même contenu n'est pas renvoyé avant cette date.
+    private var settingsRetry: (settings: InstallationSettings, after: Date)?
+    private var isPushingSettings = false
+    /// Réglages arrivés pendant un envoi : envoyés juste après.
+    private var queuedSettings: InstallationSettings?
+    /// Change avec le collecteur ou son jeton : un envoi parti avant ne compte plus.
+    private var settingsEpoch = 0
     private var lastCurveSave: Date = .distantPast
     private var lastGridDrawNotify: Date = .distantPast
     private var recordNotifiedDay = ""
@@ -323,6 +382,13 @@ final class Monitor: ObservableObject {
         }
         deviceHosts = hosts
         ctHost = defaults.string(forKey: "ctHost") ?? ""
+        ctSource = defaults.string(forKey: "ctSource").flatMap(SmartCTSource.init(rawValue:)) ?? .direct
+        homeAssistantURL = defaults.string(forKey: "homeAssistantURL") ?? ""
+        homeAssistantCTEntity = defaults.string(forKey: "homeAssistantCTEntity") ?? HomeAssistantCT.defaultEntity
+        homeAssistantToken = credentials.read(account: KeychainHelper.homeAssistantTokenAccount)
+        hasHomeAssistantToken = homeAssistantToken != nil
+        collectorToken = credentials.read(account: KeychainHelper.collectorTokenAccount)
+        hasCollectorToken = collectorToken != nil
         fallbackHost = defaults.string(forKey: "fallbackHost") ?? ""
         historyServer = defaults.string(forKey: "historyServer") ?? ""
         let saved = defaults.double(forKey: "pollInterval")
@@ -816,8 +882,8 @@ final class Monitor: ObservableObject {
             energyTodayWh: energyTodayWh,
             solarHistory: Array(solarHistory.suffix(24)),
             dailyEnergy: dailyEnergy.map { WidgetSnapshot.DayWh(day: $0.day, wh: $0.wh) },
-            todaySolarHourly: todayCurves.solar.hourlyMeans,
-            todayHomeHourly: todayCurves.home.hourlyMeans,
+            todaySolarHourly: mergedTodayCurves.solar.hourlyMeans,
+            todayHomeHourly: mergedTodayCurves.home.hourlyMeans,
             kwhPrice: kwhPrice,
             co2GramsPerKWh: co2Factor
         ))
@@ -850,44 +916,204 @@ final class Monitor: ObservableObject {
 
     // MARK: - Smart CT
 
-    /// Interroge le Smart CT local (best effort) : succès → mesure fraîche,
-    /// échec → nil, pour que l'interface ne présente jamais une mesure
-    /// figée comme un flux réel.
+    /// Interroge le Smart CT (best effort), en direct ou via Home Assistant
+    /// selon `ctSource` : succès → mesure fraîche, échec → nil, pour que
+    /// l'interface ne présente jamais une mesure figée comme un flux réel.
     private func refreshSmartCT() async {
-        let target = ctHost.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !target.isEmpty, let url = URL(string: "http://\(target)/properties/report") else {
+        guard ctConfigured else {
             ctReport = nil
             return
         }
-        do {
-            let (data, response) = try await transport.data(from: url)
-            if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                throw ZendureError.badResponse(http.statusCode)
-            }
-            ctReport = try SmartCTParser.parse(data)
-        } catch {
+        let source = ctSource, host = ctHost, url = homeAssistantURL, entity = homeAssistantCTEntity
+        let result = await fetchSmartCT(source: source, host: host, haURL: url, haEntity: entity,
+                                        haToken: homeAssistantToken)
+        // Réglages changés pendant la requête : la réponse décrit l'ancienne source.
+        guard source == ctSource, host == ctHost, url == homeAssistantURL, entity == homeAssistantCTEntity else {
             ctReport = nil
+            return
+        }
+        switch result {
+        case .success(let report): ctReport = report
+        case .failure: ctReport = nil
         }
     }
 
-    /// Sonde one-shot des réglages (« Tester ») pour le Smart CT.
+    /// Sonde one-shot des réglages (« Tester ») pour le Smart CT en direct.
     func testSmartCT(host: String) async -> Result<CTReport, Error> {
-        let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let url = URL(string: "http://\(trimmed)/properties/report") else {
-            return .failure(ZendureError.noHost)
-        }
+        await fetchSmartCT(source: .direct, host: host, haURL: "", haEntity: "", haToken: nil)
+    }
+
+    /// Sonde one-shot des réglages pour le Smart CT lu via Home Assistant.
+    /// `token` : jeton saisi mais pas encore enregistré ; à défaut, celui du trousseau.
+    func testSmartCTViaHomeAssistant(url: String, entity: String, token: String? = nil) async -> Result<CTReport, Error> {
+        let typed = token?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effective = (typed?.isEmpty == false) ? typed : homeAssistantToken
+        return await fetchSmartCT(source: .homeAssistant, host: "", haURL: url, haEntity: entity, haToken: effective)
+    }
+
+    private func fetchSmartCT(source: SmartCTSource, host: String, haURL: String,
+                              haEntity: String, haToken: String?) async -> Result<CTReport, Error> {
         do {
-            let (data, response) = try await transport.data(from: url)
-            if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                throw ZendureError.badResponse(http.statusCode)
+            switch source {
+            case .direct:
+                let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, let url = URL(string: "http://\(trimmed)/properties/report") else {
+                    throw ZendureError.noHost
+                }
+                let (data, response) = try await transport.data(from: url)
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                    throw ZendureError.badResponse(http.statusCode)
+                }
+                return .success(try SmartCTParser.parse(data, at: now()))
+            case .homeAssistant:
+                guard HomeAssistantCT.normalizedBaseURL(haURL) != nil else { throw ZendureError.invalidHomeAssistantURL }
+                guard HomeAssistantCT.normalizedEntity(haEntity) != nil else { throw ZendureError.invalidHomeAssistantEntity }
+                guard let token = haToken, !token.isEmpty else { throw ZendureError.noHomeAssistantToken }
+                guard let request = HomeAssistantCT.request(baseURL: haURL, entity: haEntity, token: token) else {
+                    throw ZendureError.invalidHomeAssistantURL
+                }
+                let (data, response) = try await transport.dataWithoutRedirects(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                    switch http.statusCode {
+                    case 401: throw ZendureError.homeAssistantUnauthorized
+                    case 300..<400: throw ZendureError.homeAssistantRedirect
+                    default: throw ZendureError.badResponse(http.statusCode)
+                    }
+                }
+                return .success(try HomeAssistantCT.parse(data, at: now()))
             }
-            return .success(try SmartCTParser.parse(data))
         } catch {
             return .failure(error)
         }
     }
 
+    /// Enregistre (ou efface, si vide) le jeton Home Assistant dans le trousseau.
+    func saveHomeAssistantToken(_ token: String) {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            credentials.delete(account: KeychainHelper.homeAssistantTokenAccount)
+            homeAssistantToken = nil
+        } else {
+            credentials.save(trimmed, account: KeychainHelper.homeAssistantTokenAccount)
+            homeAssistantToken = trimmed
+        }
+        hasHomeAssistantToken = homeAssistantToken != nil
+    }
+
+    func loadHomeAssistantToken() -> String? {
+        homeAssistantToken
+    }
+
     // MARK: - 24/7 collector
+
+    /// Enregistre (ou efface, si vide) le jeton du collecteur dans le trousseau,
+    /// puis relit l'historique : un collecteur protégé refusait peut-être l'ancien.
+    func saveCollectorToken(_ token: String) {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            credentials.delete(account: KeychainHelper.collectorTokenAccount)
+            collectorToken = nil
+        } else {
+            credentials.save(trimmed, account: KeychainHelper.collectorTokenAccount)
+            collectorToken = trimmed
+        }
+        hasCollectorToken = collectorToken != nil
+        lastServerFetch = .distantPast
+        pushedSettings = nil
+        settingsRetry = nil
+        settingsEpoch += 1
+        Task { await refreshHistoryFromServer() }
+    }
+
+    /// Un calage seul ne se renvoie pas plus souvent : il bouge un peu à chaque calcul.
+    static let gainOnlyPushInterval: TimeInterval = 15 * 60
+    /// Attente avant de renvoyer après un échec ; plus longue pour un
+    /// collecteur trop ancien pour connaître `/settings` (404).
+    static let settingsRetryDelay: TimeInterval = 10 * 60
+    static let settingsUnsupportedDelay: TimeInterval = 3600
+
+    /// Publie l'installation sur le collecteur pour l'app iPhone, si elle a
+    /// changé depuis le dernier envoi. Sans collecteur, ne fait rien.
+    /// Renvoie vrai quand un envoi a réussi.
+    @discardableResult
+    func pushInstallationSettings(_ settings: InstallationSettings) async -> Bool {
+        let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !server.isEmpty, let url = URL(string: "http://\(server)/settings") else { return false }
+        guard !isPushingSettings else {
+            queuedSettings = settings
+            return false
+        }
+        let moment = now()
+        if let pushed = pushedSettings {
+            if pushed.settings.hasSameContent(as: settings) { return false }
+            if pushed.settings.differsOnlyByGain(from: settings),
+               moment.timeIntervalSince(pushed.at) < Self.gainOnlyPushInterval { return false }
+        }
+        // Le calage bouge à chaque calcul : il ne relance pas un envoi en échec.
+        if let retry = settingsRetry, moment < retry.after,
+           retry.settings.hasSameContent(as: settings) || retry.settings.differsOnlyByGain(from: settings) {
+            return false
+        }
+        guard let body = try? settings.encoded(), body.count <= InstallationSettings.maxBytes else {
+            settingsRetry = (settings, moment.addingTimeInterval(Self.settingsUnsupportedDelay))
+            return false
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let epoch = settingsEpoch
+        isPushingSettings = true
+        let status: Int?
+        do {
+            status = (try await collectorData(for: request).1 as? HTTPURLResponse)?.statusCode
+        } catch {
+            status = nil
+        }
+        isPushingSettings = false
+        var sent = false
+        // Collecteur ou jeton changé pendant l'envoi : ce résultat ne le concerne plus.
+        if epoch == settingsEpoch {
+            if status == 200 {
+                pushedSettings = (settings, moment)
+                settingsRetry = nil
+                sent = true
+            } else {
+                let delay = status == 404 || status == 405 || status == 501
+                    ? Self.settingsUnsupportedDelay : Self.settingsRetryDelay
+                settingsRetry = (settings, moment.addingTimeInterval(delay))
+            }
+        }
+        if let queued = queuedSettings {
+            queuedSettings = nil
+            if await pushInstallationSettings(queued) { sent = true }
+        }
+        return sent
+    }
+
+    /// Requête vers le collecteur. Avec un jeton, il part en `Bearer` et une
+    /// redirection n'est jamais suivie, pour qu'il ne parte pas vers un autre hôte.
+    private func collectorData(from url: URL) async throws -> (Data, URLResponse) {
+        try await collectorData(for: URLRequest(url: url))
+    }
+
+    private func collectorData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let result: (Data, URLResponse)
+        if let token = collectorToken {
+            var request = request
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            result = try await transport.dataWithoutRedirects(for: request)
+        } else if request.httpMethod == nil || request.httpMethod == "GET" {
+            result = try await transport.data(from: request.url!)
+        } else {
+            // Un corps n'est jamais rejoué vers l'hôte d'une redirection.
+            result = try await transport.dataWithoutRedirects(for: request)
+        }
+        let status = (result.1 as? HTTPURLResponse)?.statusCode
+        collectorUnauthorized = status == 401
+        if status == 401 { throw ZendureError.badResponse(401) }
+        return result
+    }
 
     /// Refreshes daily history + today's energy from the optional collector,
     /// at most once a minute. Silently falls back to local data when absent.
@@ -906,8 +1132,8 @@ final class Monitor: ObservableObject {
         do {
             guard let dailyURL = URL(string: "http://\(server)/daily?days=90"),
                   let todayURL = URL(string: "http://\(server)/today") else { return }
-            let (dailyData, _) = try await transport.data(from: dailyURL)
-            let (todayData, _) = try await transport.data(from: todayURL)
+            let (dailyData, _) = try await collectorData(from: dailyURL)
+            let (todayData, _) = try await collectorData(from: todayURL)
             let days = try JSONDecoder().decode([ServerDay].self, from: dailyData)
             let today = try JSONDecoder().decode(ServerToday.self, from: todayData)
 
@@ -1128,6 +1354,12 @@ final class Monitor: ObservableObject {
         defaults.set(data, forKey: "dayCurves-\(curves.day)")
     }
 
+    /// Courbes du jour à afficher : les mesures de ce Mac complétées par celles
+    /// du collecteur 24/7 (heures où l'app ne tournait pas).
+    var mergedTodayCurves: DayCurves {
+        serverCurves[todayCurves.day].map { todayCurves.merging($0) } ?? todayCurves
+    }
+
     /// Courbes d'un jour (`yyyy-MM-dd`) : celles de l'app (en cours pour
     /// aujourd'hui, EnergyStore sinon), fusionnées avec celles du collecteur
     /// 24/7 quand il en a — nil si personne n'a rien enregistré ce jour-là.
@@ -1207,16 +1439,22 @@ final class Monitor: ObservableObject {
         if !force, serverCurves[day] != nil { return }
         guard let curvesURL = URL(string: "http://\(server)/curves?day=\(day)"),
               let daysURL = URL(string: "http://\(server)/days") else { return }
-        if let (data, response) = try? await transport.data(from: curvesURL),
+        if let (data, response) = try? await collectorData(from: curvesURL),
            (response as? HTTPURLResponse)?.statusCode == 200,
            let curves = try? JSONDecoder().decode(DayCurves.self, from: data),
-           curves.day == day, curves.isValid {
+           curves.day == day, curves.isValid, isCurrentServer(server) {
             serverCurves[day] = curves
         }
-        if let (data, _) = try? await transport.data(from: daysURL),
-           let days = try? JSONDecoder().decode([String].self, from: data) {
+        if let (data, _) = try? await collectorData(from: daysURL),
+           let days = try? JSONDecoder().decode([String].self, from: data), isCurrentServer(server) {
             serverCurveDays = days
         }
+    }
+
+    /// Faux quand l'adresse du collecteur a changé pendant une requête : sa
+    /// réponse vient de l'ancien et ne doit pas être gardée.
+    private func isCurrentServer(_ server: String) -> Bool {
+        historyServer.trimmingCharacters(in: .whitespacesAndNewlines) == server
     }
 
     /// Totaux par jour pour `days` : ceux de l'app (jour en cours et
@@ -1225,10 +1463,16 @@ final class Monitor: ObservableObject {
         let today = todayCurves.day
         var local = await energyStore.totals(for: days.filter { $0 != today })
         if days.contains(todayCurves.day) {
-            local[todayCurves.day] = DayTotals(curves: todayCurves)
+            local[todayCurves.day] = DayTotals(curves: mergedTodayCurves)
         }
         var result: [String: DayTotals] = [:]
         for day in days {
+            // Courbes du collecteur déjà en mémoire : elles portent la base de
+            // l'autosuffisance, absente des `/totals` d'un collecteur ancien.
+            if day != today, let curves = serverCurves[day] {
+                let remote = DayTotals(curves: curves)
+                local[day] = local[day]?.merging(remote) ?? remote
+            }
             switch (local[day], serverTotals[day]) {
             case let (local?, remote?): result[day] = local.merging(remote)
             case let (local?, nil): result[day] = local
@@ -1251,9 +1495,10 @@ final class Monitor: ObservableObject {
         let missing = days.filter { $0 <= end && ($0 == today || serverTotals[$0] == nil) }
         guard !missing.isEmpty,
               let url = URL(string: "http://\(server)/totals?from=\(missing.first!)&to=\(missing.last!)"),
-              let (data, response) = try? await transport.data(from: url),
+              let (data, response) = try? await collectorData(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let rows = try? JSONDecoder().decode([DayTotals].self, from: data) else { return }
+              let rows = try? JSONDecoder().decode([DayTotals].self, from: data),
+              isCurrentServer(server) else { return }
         for row in rows where days.contains(row.day) {
             serverTotals[row.day] = row
         }

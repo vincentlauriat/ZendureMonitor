@@ -39,7 +39,7 @@ If the block persists after toggling the switch off and on, restart the Mac. The
 
 ## Refresh interval
 
-Still in the **Connection** pane, the **Refresh** slider sets how often the battery is polled, from **2 to 60 seconds** (default 5 s). Each poll transfers only about 2 KB of JSON, so the default suits most setups.
+Still in the **Connection** pane, under **Advanced options** (collapsed by default), the **Refresh** slider sets how often the battery is polled, from **2 to 60 seconds** (default 5 s). Each poll transfers only about 2 KB of JSON, so the default suits most setups.
 
 Once connected, the menu bar shows the live production (e.g. `☀️ 842 W`) and the panel fills up. Menu bar display options are described in [The panel](panel.md#menu-bar-options).
 

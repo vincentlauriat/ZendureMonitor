@@ -128,16 +128,11 @@ public enum EnergyForecast {
         }
     }
 
-    /// Profil de la charge de la maison : sortie du SolarFlow plus soutirage
-    /// réseau (zéro pour une tranche sans mesure du Smart CT).
-    ///
-    /// Biais connu : `grid` est le soutirage (borné à zéro) et `home` la sortie
-    /// du SolarFlow, injection comprise — quand la batterie est pleine et que
-    /// le surplus part au réseau, la charge est surestimée.
+    /// Profil de la charge de la maison. `DayCurves.home` est déjà la
+    /// consommation totale, soutirage réseau compris (`EnergyMath.homeTotal`) :
+    /// y ajouter `grid` compterait le réseau deux fois.
     public static func loadProfile(_ days: [DayCurves], minDays: Int = 2) -> [Double?] {
-        average(days.filter(\.isValid).map { day in
-            zip(day.home.means, day.grid.means).map { home, grid in home.map { $0 + (grid ?? 0) } }
-        }, minDays: minDays)
+        average(days.filter(\.isValid).map(\.home.means), minDays: minDays)
     }
 
     /// Moyenne du profil sur `[start, start + minutes)`, lue à l'heure murale
@@ -436,7 +431,7 @@ extension EnergyForecast {
 
         /// Part de la consommation couverte sans le réseau.
         public var selfSufficiency: Double? {
-            homeWh > 0 ? min(max(1 - gridWh / homeWh, 0), 1) : nil
+            EnergyMath.selfSufficiency(homeWh: homeWh, gridWh: gridWh)
         }
 
         /// Part de la production solaire utilisée sur place (maison ou batterie).

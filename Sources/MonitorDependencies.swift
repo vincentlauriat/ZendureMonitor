@@ -13,6 +13,24 @@ import ZendureCore
 protocol HTTPTransport: Sendable {
     func data(from url: URL) async throws -> (Data, URLResponse)
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
+    /// Requête porteuse d'un secret : une redirection (3xx) n'est jamais
+    /// suivie, pour que le jeton ne parte pas vers un autre hôte.
+    func dataWithoutRedirects(for request: URLRequest) async throws -> (Data, URLResponse)
+}
+
+extension HTTPTransport {
+    func dataWithoutRedirects(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await data(for: request)
+    }
+}
+
+/// Refuse toute redirection : la réponse 3xx est rendue telle quelle.
+final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        nil
+    }
 }
 
 /// Transport réel : une URLSession éphémère, timeout de 5 s par requête.
@@ -36,6 +54,10 @@ struct URLSessionTransport: HTTPTransport {
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         try await session.data(for: request)
+    }
+
+    func dataWithoutRedirects(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await session.data(for: request, delegate: NoRedirectDelegate())
     }
 }
 

@@ -16,6 +16,8 @@ struct ChartDescriptor: AXChartDescriptorRepresentable {
     var xTitle: String
     var unit: String
     var series: [Series]
+    /// Ordonnée telle que VoiceOver la dit ; par défaut, une décimale et `unit`.
+    var spokenValue: ((Double) -> String)? = nil
 
     func makeChartDescriptor() -> AXChartDescriptor {
         // Ordre des abscisses : celui de leur première apparition.
@@ -30,9 +32,10 @@ struct ChartDescriptor: AXChartDescriptorRepresentable {
         let low = min(values.min() ?? 0, 0)
         let high = max(values.max() ?? 0, low + 1)
         let unit = self.unit
+        let spokenValue = self.spokenValue
         let xAxis = AXCategoricalDataAxisDescriptor(title: xTitle, categoryOrder: categories)
         let yAxis = AXNumericDataAxisDescriptor(title: unit, range: low...high, gridlinePositions: []) { value in
-            "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit)"
+            spokenValue?(value) ?? "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit)"
         }
         return AXChartDescriptor(
             title: title,

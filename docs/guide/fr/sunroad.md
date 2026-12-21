@@ -1,55 +1,54 @@
-# La fenêtre SunRoad (3D)
+# La section Soleil (3D)
 
-> **3.0 :** SunRoad devient la section **Soleil** de la fenêtre principale (⌘5). La scène 3D occupe toute la fenêtre ; le panneau latéral décrit ci-dessous est un **inspecteur** standard (bouton de la barre d'outils) groupé en Prévision, Soleil et Champs de panneaux ; les cases de calques deviennent un menu **Calques** dans la barre d'outils, et les affichages et la timeline ±48 h utilisent le Liquid Glass. La position et les champs de panneaux se configurent dans **Réglages → Installation**. Les captures de cette page datent de la 2.6 et seront renouvelées.
+> **Nouveau en 3.2 :** la section est refaite autour de la **journée rejouable**. Capture réalisée avec des données de démonstration et un quartier fictif.
 
-*Nouveau en 2.0.*
+![La section Soleil : le quartier OpenStreetMap en 3D, la maison et la course du soleil](../images/sunroad.png)
 
-![La fenêtre SunRoad : le quartier OpenStreetMap en 3D, la maison en ambre, l'arc du soleil, la timeline ±48 h et le panneau latéral](../images/sunroad.png)
+La section **Soleil** (⌘5) met **ta maison, ton quartier et le soleil dans une scène 3D**, inspirée de l'extension Home Assistant [Helios](https://github.com/ReikanYsora/helios). Le soleil y est une véritable source de lumière : les ombres portées sont réelles. La position et les champs de panneaux se configurent dans *Réglages → Installation*.
 
-SunRoad met **ta maison, ton quartier et le soleil dans une vraie scène 3D** — inspirée de l'extension Home Assistant [Helios](https://github.com/ReikanYsora/helios), mais en 3D native : le soleil y est une véritable source de lumière, et les ombres portées sont réelles.
+## Rejouer la journée
 
-Ouvre-la avec la section **Soleil** de la fenêtre principale. Depuis la 2.0, SunRoad **remplace l'ancienne fenêtre Soleil** : le dôme céleste et le compas solaire cèdent la place à la scène 3D, et tout le reste (éphémérides, productible, météo, sliders d'orientation) vit dans un **panneau latéral** repliable. La position et les champs de panneaux se configurent dans *Réglages → Installation*.
+La **frise** du bas montre quatre jours de production (jaune) et de consommation (bleu), de 48 h en arrière à 48 h en avant. Les nuits sont assombries, le trait pointillé marque maintenant.
+
+- **Avant maintenant**, la scène rejoue tes **mesures** : billes, watts, batterie, nuages. Une période sans relevé est annoncée « pas de mesure », jamais comblée.
+- **Après maintenant**, elle joue la **projection** (courbes en pointillé, mention « prévu »).
+- **Glisse** sur la frise, ou utilise les flèches ← et → pour avancer par quart d'heure. Le bouton ▶ rejoue la journée. **Maintenant** (⌥⌘0) revient au direct.
+
+La puce en haut à gauche résume l'instant affiché. Un clic sur une heure dans *Mesures* ou *Projections* ouvre Soleil à ce moment ; l'inspecteur propose le chemin inverse.
 
 ## La scène
 
-- **Le quartier** : les emprises des bâtiments (rayon 120 m) et les routes (170 m) viennent d'OpenStreetMap — hauteurs réelles quand la carte les connaît, largeur des voies selon leur classe (rue, départementale, chemin piéton…). **Ta maison est détectée automatiquement** (le bâtiment le plus proche de la position configurée) et surlignée en ambre. Le tout est mis en cache : un seul téléchargement, bouton ↻ pour recharger.
-- **Le soleil, pour de vrai** : l'arc du jour (éphémérides NOAA calculées localement) avec un repère à chaque heure pleine, et le soleil comme **lumière directionnelle** — les ombres des bâtiments voisins tournent au fil de la journée, et tu vois si elles touchent tes panneaux.
-- **Tes champs de panneaux** : posés avec leurs vrais azimut et inclinaison, dimensionnés d'après leur puissance crête.
-- **Le ciel vivant** : nuit, aube, plein jour, crépuscule — et la **météo réelle** (Open-Meteo) : la couverture nuageuse voile la lumière et grise le ciel.
+- **Le quartier** : bâtiments (rayon 120 m) et routes (170 m) d'OpenStreetMap, gardés en cache. Ta maison est détectée automatiquement et porte la couleur « Maison » de l'app.
+- **Le soleil** : sa course du jour, avec un repère par heure. La vue regarde vers le sud, donc le soleil va de gauche à droite, comme sur la frise.
+- **Les flux** : des billes suivent les watts de l'instant affiché (panneaux → maison, réseau → maison, maison ↔ batterie).
+- **Le ciel** suit l'heure, les nuages et l'apparence claire ou sombre du Mac.
 
-## L'énergie en direct
+## L'ombre du quartier
 
-Des **billes animées** montrent les flux au rythme des watts mesurés : panneaux → maison (jaune), pylône réseau → maison (orange), maison ↔ batterie (vert en charge, orange en décharge). Au sol, sous la course du soleil, la **production** dessine ta journée solaire : des bâtons turquoise (un par quart d'heure, à l'aplomb de la position du soleil) pour le **réalisé**, et une **courbe jaune translucide** pour la **production prévue** par ciel clair de tes champs de panneaux (elle suit la timeline ±48 h et les sliders d'orientation). Même cercle, même base, même échelle : chaque bâton devrait toucher la courbe si la journée tient sa promesse — l'écart se lit d'un coup d'œil. La **consommation de la maison** est une **courbe bleue continue** qui fait le tour complet de la scène — la position sur le cercle, c'est l'heure (la nuit passe côté nord), la hauteur, ce sont les watts ; des piquets verticaux marquent les quarts d'heure, et un badge **« ⌂ n W »** au-dessus de la maison affiche la consommation instantanée. La consommation vient du Smart CT (total maison) quand il répond, de l'injection du SolarFlow sinon.
+Dans l'inspecteur, **Placer les panneaux…** puis clique l'endroit où ils sont posés, sur un toit ou au sol. L'app calcule alors quand les bâtiments voisins leur font de l'ombre, l'énergie perdue par ciel clair, et **en tient compte dans toutes les prévisions** (Maintenant, Mesures, Projections).
 
-## Timeline ±48 heures
+Limites : sans hauteur dans OpenStreetMap, un bâtiment compte pour 6 m ; les arbres et le relief ne sont pas pris en compte.
 
-Le curseur en bas de la fenêtre déplace le temps de deux jours en arrière ou en avant : le soleil, les ombres, le ciel et l'arc suivent. Le bouton **Maintenant** revient au temps réel (la scène suit alors l'horloge, minute par minute).
+## Le calage sur tes mesures
 
-## Le panneau latéral (hérité de la fenêtre Soleil)
+L'app compare ta production réelle par ciel dégagé au modèle, sur les derniers jours, et applique le rapport à toutes les prévisions. Il s'affiche dans la carte *Panneaux* (« Calage sur vos mesures »). Sans assez de ciel dégagé, le dernier calage connu est conservé ; il est oublié si tu changes la puissance, l'orientation ou l'emplacement des panneaux.
 
-À droite de la scène, des cartes repliables :
+## L'inspecteur
 
-- **Champs de panneaux** — chaque champ avec ses **curseurs d'azimut et d'inclinaison** : le panneau pivote dans la scène 3D pendant le geste, l'incidence, le productible et la meilleure heure suivent.
-- **Production** — le total du jour et l'**histogramme des 14 derniers jours**.
-- **Éphémérides** et **Lumière et crépuscules** — lever/coucher, midi solaire, durée du jour, aubes et crépuscules, heures dorées, prochain solstice ou équinoxe.
-- **Productible théorique** — ciel clair instantané et du jour, rendement estimé face à la production mesurée, masse d'air, longueur d'ombre.
-- **Météo locale** — conditions, couverture nuageuse et productible ajusté nuages.
+- **Production** : la valeur de l'instant, ce qui est possible par ciel clair, et l'estimation avec les nuages.
+- **Ombre du quartier** : créneaux d'ombre et perte du jour affiché.
+- **Soleil** : lever, coucher, midi solaire, hauteur, direction ; crépuscules et saison en détail.
+- **Météo locale** : nuages, conditions du moment.
+- **Panneaux** : curseurs d'azimut et d'inclinaison ; le panneau pivote dans la scène pendant le geste.
 
-Le bouton de barre latérale dans le HUD masque tout le panneau pour une scène plein cadre.
+## Définir ta maison, choisir les calques
 
-## Définir ta maison au clic
-
-Le centre de la scène est la position des réglages — souvent approximative. Le menu **maison** du HUD propose **« Définir ma maison »** : clique sur le bon bâtiment dans la scène, son emprise devient le centre exact — la détection, la projection et les éphémérides se recalent dessus (et le quartier se recharge autour). « Revenir à la position des réglages » annule à tout moment.
-
-## Couches et mode mur
-
-Chaque couche s'active à la carte (checkboxes) : bâtiments, routes, arc du soleil, panneaux, boussole, énergie. Le bouton **œil barré** masque le bandeau d'informations posé sur la scène (les cartes du panneau latéral restent) — un œil discret le fait revenir.
+Le menu **maison** de la barre d'outils propose **Définir ma maison** : clique sur le bon bâtiment, il devient le centre exact. Le menu **Calques** affiche ou masque bâtiments, routes, course du soleil, panneaux, boussole et énergie ; **Courbes au sol** y ajoute les courbes de la journée posées autour de la maison. L'œil barré masque la puce.
 
 ## Bon à savoir
 
-- La fidélité du quartier dépend d'OpenStreetMap : sans tag de hauteur, un bâtiment fait 6 m par défaut.
-- Sans réseau (ou si Overpass est occupé), la scène reste utilisable avec une maison stylisée ; le quartier reviendra au prochain chargement.
-- Glisser pour orbiter, molette pour zoomer.
+- Sans réseau, la scène reste utilisable avec une maison stylisée ; le quartier reviendra au prochain chargement.
+- Glisser dans la scène pour tourner, molette pour zoomer.
 
 ---
 

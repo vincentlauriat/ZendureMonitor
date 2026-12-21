@@ -6,35 +6,37 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.1.0</title>
-      <pubDate>Tue, 15 Dec 2026 17:11:22 +0100</pubDate>
+      <title>v3.4.0</title>
+      <pubDate>Mon, 21 Dec 2026 09:08:56 +0100</pubDate>
       
-      <sparkle:version>38</sparkle:version>
-      <sparkle:shortVersionString>3.1.0</sparkle:shortVersionString>
+      <sparkle:version>41</sparkle:version>
+      <sparkle:shortVersionString>3.4.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.1.0</h1>
+<h1>Zendure Monitor 3.4.0</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
-<h2>New: Projections (⌘3)</h2>
+<h2>Preparing the iPhone app</h2>
 <ul>
-<li>A new <b>Projections</b> section in the sidebar looks ahead with one chart: the <b>projected battery level over the next 24 hours</b> (48 h as an option), drawn on background bands that say who powers the home — <b>sun</b> (yellow fill, ☀️), <b>battery</b> (no fill, 🔋) or <b>grid</b> (orange hatching, ⚡) — with <i>Full</i> and <i>Reserve</i> markers.</li>
-<li>A one-sentence verdict sits above it (for example "The battery lasts until 21:45. The grid will supply 13.66 kWh (€2.73).") with three tiles: <b>autonomy</b>, <b>grid</b> (kWh and cost) and <b>self-sufficiency</b>.</li>
-<li>A <b>What if…</b> card changes the scenario with three visual controls: the <b>sky</b> (clear, forecast, overcast), the <b>home consumption</b> (one kWh-per-day slider that starts at your measured value) and an <b>appliance</b> (washer, dishwasher, oven or electric car), auto-placed at the solar peak and moved by clicking or dragging on the chart.</li>
-<li>A collapsed <b>Advanced settings</b> section holds the horizon (24 / 48 h), production %, baseload, appliance power and duration, starting battery level, reserve, ceiling and output limit. A collapsed <b>Flow and battery details</b> section holds the stacked flow chart, the balance bars, the full/reserve tiles, the solar actually used and the surplus.</li>
-<li>It is a <b>simulation only</b>: nothing is ever sent to the battery.</li>
-<li>How it works: typical consumption is the average of the last 7 measured days per 15 minutes (the 24/7 collector curves are included); the energy per battery percentage point is <b>calibrated from your measurements</b> (charging and discharging differ because of losses); when the device does not report the reserve or the ceiling, the app assumes 10 % and 100 % and says so.</li>
+<li>The Mac now shares your installation with the <b>24/7 collector</b> — location rounded to about 1 km, panel arrays (without their names or exact placement) and the learnt solar correction, building shade included — so the upcoming iPhone app can compute the <b>same projections</b> as the Mac.</li>
+<li>It is sent while the app runs, only when something changed (the learnt correction alone at most every 15 min). Nothing is shared without a collector.</li>
 </ul>
-<h2>Measurements</h2>
+<h2>Projections without a weather forecast</h2>
 <ul>
-<li>On <b>today</b>, each card (solar, battery, level, consumption, grid) now continues the measured curve with a <b>dashed forecast</b> after a <i>Now</i> marker. Solar is forecast over the whole day, with <i>Still expected today</i> and <i>Expected tomorrow</i>; the other cards are projected to midnight from typical consumption and the current battery settings. Past days show what was measured, nothing else.</li>
-<li>Scrolling is much smoother: hovering no longer rebuilds the charts, and no computation happens while drawing.</li>
+<li>When the forecast is loading or unavailable, <b>Projections</b> now simulates a <b>clear sky</b> and says so, instead of showing nothing. The Sun timeline keeps showing only the real forecast.</li>
 </ul>
-<h2>Keyboard shortcuts changed</h2>
-<p>Projections takes ⌘3, so the following sections move: <b>History ⌘4</b> (was ⌘3), <b>Sun ⌘5</b> (was ⌘4), <b>Devices ⌘6</b> (was ⌘5). Now (⌘1) and Measurements (⌘2) are unchanged.</p>]]></description>
+<h2>24/7 collector</h2>
+<ul>
+<li><b>Collector token</b>: <i>Settings → Connection → Advanced options</i> takes the token set as <code>COLLECTOR_TOKEN</code> on the collector. It is kept in the Keychain and sent as a Bearer header over your local network (plain HTTP: use your LAN or a VPN), never after a redirect. <b>Devices</b> shows « token refused » when the collector rejects it.</li>
+<li>The collector no longer counts power exported to the grid as home consumption (days already recorded are unchanged).</li>
+</ul>
+<h2>If you use the 24/7 collector</h2>
+<ul>
+<li>Update it with <code>Scripts/collector/deploy-raspberry.sh</code> to share the installation with the iPhone and to get the export fix. An older collector keeps working; the Mac simply retries the sharing later. The deploy script now installs <code>/etc/zendure-collector.env</code> readable by root only, since it can hold the token.</li>
+</ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.1.0/ZendureMonitor-3.1.0.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.4.0/ZendureMonitor-3.4.0.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="mhWpdbfXoTDxq/zwROsK70dOCjLUAkASzi0q8ndmc9klfmttOiNzehLOWpLY6ClMLpatPhUoH1eHcNCU1ddABg==" length="8117903" />
+        sparkle:edSignature="ZikZQFmiyXOSFnjTdin+dhsp4DrGZCGmrdBt99vfDqpsvouf4LYatW9DrJqVHdbbiwGdXE5dsDzGpxUiH24ABA==" length="8845129" />
     </item>
 
   </channel>

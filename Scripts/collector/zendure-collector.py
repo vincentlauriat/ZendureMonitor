@@ -8,18 +8,27 @@ and, optionally, a Zendure Smart CT meter, then records into SQLite:
 - 5-minute curves (sum and sample count per slot), the same model as the app's
   `DayCurves`, so the app's "Day" tab stays complete while the Mac is off.
 
-It serves a tiny read-only JSON API for ZendureMonitor:
+It serves a tiny JSON API for ZendureMonitor (read-only but for /settings):
 
     GET /health            -> {"ok": true, "devices": [...], "lastSample": ts}
     GET /today             -> {"day": "2026-08-04", "wh": 5123}
     GET /daily?days=90     -> [{"day": "...", "wh": ...}, ...] oldest first
+    GET /now               -> last sample (ts, age, solar, home, battery, soc,
+                              gridToHome, ct, outputHome, gridIn, packs, devices,
+                              lastError); 503 before the first sample
     GET /days              -> ["2026-11-29", "2026-11-30"] days with curves
     GET /curves?day=YYYY-MM-DD -> DayCurves JSON (404 if nothing recorded)
+    GET /settings          -> installation settings pushed by the Mac app (opaque
+                              JSON object with a "version"); 404 until pushed
+    PUT /settings          <- same object, at most 64 KiB; replaces the stored one
     GET /totals?from=YYYY-MM-DD&to=YYYY-MM-DD
                            -> [{"day", solarWh, homeWh, chargedWh, dischargedWh,
                                gridToHomeWh, homeSlots, gridSamples}, ...] oldest first;
                               homeSlots = 5-min slots measured, gridSamples = 0
                               when no Smart CT answered (grid energy unknown)
+
+When COLLECTOR_TOKEN is set, every route (/health included) requires
+`Authorization: Bearer <token>`, otherwise 401.
 
 Stdlib only, Python 3.9+. Runs as a systemd service on a Raspberry Pi
 (deploy-raspberry.sh) or as a LaunchAgent on an always-on Mac.
@@ -31,9 +40,12 @@ Configuration (environment):
     COLLECTOR_BIND    default 0.0.0.0
     COLLECTOR_DB      SQLite path
     POLL_SECONDS      default 15
+    COLLECTOR_TOKEN   optional shared secret (empty: open, as before)
 """
 
+import hmac
 import json
+import math
 import os
 import sqlite3
 import threading
@@ -54,6 +66,7 @@ DB_PATH = os.environ.get(
     os.path.expanduser("~/Library/Application Support/ZendureCollector/data.sqlite"),
 )
 POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "15"))
+TOKEN = os.environ.get("COLLECTOR_TOKEN", "").strip()
 CURVE_RETENTION_DAYS = 400
 DAILY_RETENTION_DAYS = 730
 
@@ -61,9 +74,13 @@ BUCKET_MINUTES = 5
 BUCKET_COUNT = 24 * 60 // BUCKET_MINUTES
 SERIES = ("solar", "home", "battery", "soc", "grid")
 TOTALS = ("solarWh", "homeWh", "chargedWh", "dischargedWh", "gridToHomeWh")
+SETTINGS_MAX_BYTES = 64 * 1024
 
 _lock = threading.Lock()
 _status = {"lastSample": None, "lastError": None}
+# Dernier échantillon complet (sample, devices, ct, ts), servi tel quel par /now
+# sans lecture SQLite ; remplacé d'un bloc, jamais modifié sur place.
+_latest = None
 # Dernière requête servie hors /health — pour vérifier qu'une app lit bien le collecteur.
 _last_request = {"lastRequestAt": None, "lastRequestFrom": None, "lastRequestPath": None}
 
@@ -71,10 +88,17 @@ _last_request = {"lastRequestAt": None, "lastRequestFrom": None, "lastRequestPat
 # ---------------------------------------------------------------- calcul (pur)
 
 def _num(value):
+    """Nombre fini, ou None : NaN et l'infini ne sont pas du JSON valide."""
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
+
+
+def _int(value):
+    number = _num(value)
+    return int(number) if number is not None else None
 
 
 def parse_device(payload):
@@ -83,6 +107,10 @@ def parse_device(payload):
     level = _num(props.get("electricLevel"))
     if level is None:
         level = _num(props.get("socLevel"))
+    packs = payload.get("packData")
+    packs = packs if isinstance(packs, list) else []
+    soc_min = _num(props.get("minSoc"))
+    soc_max = _num(props.get("socSet"))
     return {
         "solar": _num(props.get("solarInputPower")) or 0.0,
         "outputHome": _num(props.get("outputHomePower")) or 0.0,
@@ -90,7 +118,14 @@ def parse_device(payload):
         "packIn": _num(props.get("packInputPower")) or 0.0,
         "packOut": _num(props.get("outputPackPower")) or 0.0,
         "soc": level,
-        "packs": len(payload.get("packData") or []),
+        "packs": len(packs),
+        # Réglages de la batterie, pour les projections de l'iPhone : réserve
+        # et plafond en %, (minSoc et socSet sont en 0,1 %), limite de sortie
+        # en W, type de chaque pack (capacité, cf. BatteryPack.swift).
+        "socMin": soc_min / 10 if soc_min is not None else None,
+        "socMax": soc_max / 10 if soc_max is not None else None,
+        "outputLimit": _num(props.get("outputLimit")),
+        "packTypes": [_int(p.get("packType")) if isinstance(p, dict) else None for p in packs],
     }
 
 
@@ -108,8 +143,9 @@ def parse_ct(payload):
 def combine(devices, ct_total):
     """Un échantillon de l'installation, avec les règles de l'app :
     puissances additionnées, SOC pondéré par le nombre de packs, maison =
-    soutirage CT (hors charge secteur) + injection, batterie signée
-    (décharge > 0, charge < 0), réseau absent sans compteur."""
+    sortie SolarFlow + bilan CT − charge secteur (EnergyMath.homeTotal : en
+    injection le CT est négatif, la part exportée n'est pas consommée),
+    batterie signée (décharge > 0, charge < 0), réseau absent sans compteur."""
     solar = sum(d["solar"] for d in devices)
     output_home = sum(d["outputHome"] for d in devices)
     grid_in = sum(d["gridIn"] for d in devices)
@@ -117,8 +153,39 @@ def combine(devices, ct_total):
     weighted = [(d["soc"], max(d["packs"], 1)) for d in devices if d["soc"] is not None]
     soc = (sum(l * w for l, w in weighted) / sum(w for _, w in weighted)) if weighted else None
     grid_to_home = max(0.0, ct_total - grid_in) if ct_total is not None else None
-    home = output_home + (grid_to_home or 0.0)
+    home = max(0.0, output_home + ct_total - grid_in) if ct_total is not None else output_home
     return {"solar": solar, "home": home, "battery": battery, "soc": soc, "grid": grid_to_home}
+
+
+def now_payload(sample, devices, ct_total, ts, now, last_error):
+    """Réponse de /now : l'échantillon et ce qu'il faut pour redessiner les
+    flux comme le Mac (sortie, charge secteur, CT signé, détail par appareil)."""
+    return {
+        "ts": ts,
+        "age": max(0, now - ts),
+        "solar": sample["solar"],
+        "home": sample["home"],
+        "battery": sample["battery"],
+        "soc": sample["soc"],
+        "gridToHome": sample["grid"],
+        "ct": ct_total,
+        "outputHome": sum(d["outputHome"] for d in devices),
+        "gridIn": sum(d["gridIn"] for d in devices),
+        "packs": sum(d["packs"] for d in devices),
+        "devices": [dict(d) for d in devices],
+        "lastError": last_error,
+    }
+
+
+def authorized(header, token):
+    """Vrai sans jeton configuré, sinon seulement pour `Bearer <jeton>` exact."""
+    if not token:
+        return True
+    scheme, _, credential = (header or "").partition(" ")
+    if scheme.lower() != "bearer":
+        return False
+    return hmac.compare_digest(credential.strip().encode("latin-1", "replace"),
+                               token.encode("latin-1", "replace"))
 
 
 def bucket_of(moment):
@@ -150,7 +217,37 @@ def db():
         "CREATE TABLE IF NOT EXISTS totals (day TEXT PRIMARY KEY, solarWh REAL DEFAULT 0,"
         " homeWh REAL DEFAULT 0, chargedWh REAL DEFAULT 0, dischargedWh REAL DEFAULT 0,"
         " gridToHomeWh REAL DEFAULT 0)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)")
     return conn
+
+
+def parse_settings(body):
+    """Objet JSON des réglages poussés par le Mac, ou ValueError. Le collecteur
+    ne l'interprète pas : il vérifie seulement qu'il est lisible et versionné."""
+    def reject_constant(name):
+        raise ValueError(name)
+
+    try:
+        settings = json.loads(body.decode("utf-8"), parse_constant=reject_constant)
+    except (UnicodeDecodeError, ValueError):
+        raise ValueError("invalid JSON")
+    if not isinstance(settings, dict):
+        raise ValueError("settings must be a JSON object")
+    version = settings.get("version")
+    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        raise ValueError("settings need an integer version")
+    return settings
+
+
+def store_settings(conn, settings):
+    conn.execute("INSERT INTO settings (id, json) VALUES (1, ?)"
+                 " ON CONFLICT(id) DO UPDATE SET json = excluded.json", (json.dumps(settings),))
+
+
+def load_settings(conn):
+    row = conn.execute("SELECT json FROM settings WHERE id = 1").fetchone()
+    return json.loads(row[0]) if row else None
 
 
 def record(conn, sample, moment, dt):
@@ -203,6 +300,16 @@ def period_totals(conn, start, end):
             " FROM slots WHERE day BETWEEN ? AND ? AND series IN ('home', 'grid')"
             " GROUP BY day, series", (start, end)):
         coverage.setdefault(day, {})[series] = int(value or 0)
+    # Maison et réseau sur les tranches où les deux sont mesurés : sans Smart CT,
+    # « maison » ne compte que la sortie SolarFlow et l'autosuffisance serait 100 %.
+    # Le compteur doit couvrir 90 % des mesures de la tranche (cf. DayCurves.swift).
+    hours = BUCKET_MINUTES / 60.0
+    matched = {row[0]: row[1:] for row in conn.execute(
+        "SELECT h.day, SUM(h.sum / h.count) * ?, SUM(g.sum / g.count) * ?, COUNT(*)"
+        " FROM slots h JOIN slots g ON g.day = h.day AND g.bucket = h.bucket AND g.series = 'grid'"
+        " WHERE h.series = 'home' AND h.count > 0 AND g.count > 0"
+        " AND g.count * 10 >= h.count * 9 AND h.day BETWEEN ? AND ?"
+        " GROUP BY h.day", (hours, hours, start, end))}
     energies = {row[0]: row[1:] for row in conn.execute(
         "SELECT day, " + ", ".join(TOTALS) + " FROM totals WHERE day BETWEEN ? AND ?", (start, end))}
     result = []
@@ -212,6 +319,7 @@ def period_totals(conn, start, end):
             row[key] = value or 0.0
         row["homeSlots"] = coverage.get(day, {}).get("home", 0)
         row["gridSamples"] = coverage.get(day, {}).get("grid", 0)
+        row["matchedHomeWh"], row["matchedGridWh"], row["matchedSlots"] = matched.get(day, (0.0, 0.0, 0))
         result.append(row)
     return result
 
@@ -233,8 +341,9 @@ def fetch_json(host):
 
 
 def poll_once(pool):
-    """Un échantillon complet, ou une exception si un appareil ne répond pas :
-    une installation partielle n'est pas enregistrée (trou plutôt que faux total)."""
+    """(échantillon, appareils, CT) complet, ou une exception si un appareil ne
+    répond pas : une installation partielle n'est pas enregistrée (trou plutôt
+    que faux total)."""
     devices = [parse_device(p) for p in pool.map(fetch_json, DEVICE_HOSTS)]
     ct_total = None
     if CT_HOST:
@@ -242,15 +351,16 @@ def poll_once(pool):
             ct_total = parse_ct(fetch_json(CT_HOST))
         except Exception as exc:  # compteur facultatif : le réseau reste « non mesuré »
             print("ct error: %r" % exc, flush=True)
-    return combine(devices, ct_total)
+    return combine(devices, ct_total), devices, ct_total
 
 
 def poll_loop():
+    global _latest
     last_ts = None
     with ThreadPoolExecutor(max_workers=max(len(DEVICE_HOSTS), 1) + 1) as pool:
         while True:
             try:
-                sample = poll_once(pool)
+                sample, devices, ct_total = poll_once(pool)
                 now_ts = time.time()
                 moment = datetime.fromtimestamp(now_ts)
                 dt = min(now_ts - last_ts, POLL_SECONDS * 3) if last_ts is not None else None
@@ -261,6 +371,7 @@ def poll_loop():
                     conn.commit()
                     conn.close()
                 last_ts = now_ts
+                _latest = (sample, devices, ct_total, int(now_ts))
                 _status.update(lastSample=int(now_ts), lastError=None)
             except Exception as exc:
                 last_ts = None  # trou : pas de crédit d'énergie à travers la panne
@@ -272,6 +383,9 @@ def poll_loop():
 # ---------------------------------------------------------------- API
 
 class Handler(BaseHTTPRequestHandler):
+    # Un envoi interrompu (Mac mis en veille) ne bloque pas un fil indéfiniment.
+    timeout = 10
+
     def log_message(self, *args):
         pass
 
@@ -283,19 +397,84 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _refuse_unauthorized(self):
+        """Répond 401 et renvoie vrai quand le jeton manque ou ne correspond pas."""
+        if authorized(self.headers.get("Authorization"), TOKEN):
+            return False
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", "Bearer")
+        body = b'{"error": "unauthorized"}'
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return True
+
+    def do_PUT(self):
+        parsed = urlparse(self.path)
+        declared = self.headers.get("Content-Length", "")
+        length = int(declared) if declared.isdigit() else None
+        # Un corps raisonnable est lu même quand la requête est refusée : fermer
+        # le socket avec des octets non lus enverrait un RST qui peut effacer la réponse.
+        body = self.rfile.read(length) if length is not None and length <= SETTINGS_MAX_BYTES else None
+        if self._refuse_unauthorized():
+            return
+        if parsed.path != "/settings":
+            self._json({"error": "not found"}, 404)
+            return
+        if length is None:
+            self._json({"error": "Content-Length required"}, 411)
+            return
+        if body is None:
+            self.close_connection = True
+            self._json({"error": "settings too large"}, 413)
+            return
+        try:
+            settings = parse_settings(body)
+        except ValueError as exc:
+            self._json({"error": str(exc)}, 400)
+            return
+        _last_request.update(lastRequestAt=int(time.time()),
+                             lastRequestFrom=self.client_address[0],
+                             lastRequestPath=parsed.path)
+        try:
+            with _lock:
+                conn = db()
+                try:
+                    store_settings(conn, settings)
+                    conn.commit()
+                finally:
+                    conn.close()
+        except Exception as exc:
+            self._json({"error": repr(exc)}, 500)
+            return
+        self._json({"ok": True})
+
     def do_GET(self):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
+        if self._refuse_unauthorized():
+            return
         if parsed.path != "/health":
             _last_request.update(lastRequestAt=int(time.time()),
                                  lastRequestFrom=self.client_address[0],
                                  lastRequestPath=parsed.path)
+        if parsed.path == "/now":
+            latest = _latest
+            if latest is None:
+                self._json({"error": "no sample yet", "lastError": _status["lastError"]}, 503)
+            else:
+                sample, devices, ct_total, ts = latest
+                self._json(now_payload(sample, devices, ct_total, ts, int(time.time()),
+                                       _status["lastError"]))
+            return
         try:
             with _lock:
                 conn = db()
                 try:
                     if parsed.path == "/health":
                         self._json({"ok": True, "devices": DEVICE_HOSTS, "ct": CT_HOST or None,
+                                    "features": ["now", "settings"],
                                     **_status, **_last_request})
                     elif parsed.path == "/today":
                         day = datetime.now().strftime("%Y-%m-%d")
@@ -315,6 +494,12 @@ class Handler(BaseHTTPRequestHandler):
                         start = query.get("from", [today])[0]
                         end = query.get("to", [today])[0]
                         self._json(period_totals(conn, start, end))
+                    elif parsed.path == "/settings":
+                        settings = load_settings(conn)
+                        if settings is None:
+                            self._json({"error": "no settings"}, 404)
+                        else:
+                            self._json(settings)
                     elif parsed.path == "/curves":
                         day = query.get("day", [datetime.now().strftime("%Y-%m-%d")])[0]
                         result = curves(conn, day)
@@ -336,8 +521,8 @@ def main():
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
     db().close()
     threading.Thread(target=poll_loop, daemon=True).start()
-    print("zendure-collector: devices %s, ct %s, http://%s:%d" % (
-        ",".join(DEVICE_HOSTS), CT_HOST or "-", BIND, PORT), flush=True)
+    print("zendure-collector: devices %s, ct %s, http://%s:%d, token %s" % (
+        ",".join(DEVICE_HOSTS), CT_HOST or "-", BIND, PORT, "on" if TOKEN else "off"), flush=True)
     ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
 
 

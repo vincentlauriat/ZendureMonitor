@@ -14,6 +14,11 @@ public struct DayTotals: Codable, Equatable {
     public var homeSlots: Int
     /// Échantillons du Smart CT : 0 = soutirage réseau inconnu ce jour-là.
     public var gridSamples: Int
+    /// Maison, réseau et nombre de tranches où les DEUX ont été mesurés : base
+    /// de l'autosuffisance. nil venant d'un collecteur antérieur.
+    public var matchedHomeWh: Double?
+    public var matchedGridWh: Double?
+    public var matchedSlots: Int?
 
     /// Soutirage réseau, nil quand aucun Smart CT n'a répondu ce jour-là.
     public var gridWh: Double? { gridSamples > 0 ? gridToHomeWh : nil }
@@ -21,8 +26,17 @@ public struct DayTotals: Codable, Equatable {
     /// Au moins 90 % de la journée mesurée.
     public var isComplete: Bool { homeSlots * 10 >= DayCurves.bucketCount * 9 }
 
+    /// Autosuffisance du jour (0…1) — nil quand le Smart CT a couvert moins de
+    /// la moitié du temps mesuré : un taux sur quelques minutes ne dit rien du jour.
+    public var selfSufficiency: Double? {
+        guard let matchedHomeWh, let matchedGridWh, let matchedSlots,
+              matchedSlots > 0, matchedSlots * 2 >= homeSlots else { return nil }
+        return EnergyMath.selfSufficiency(homeWh: matchedHomeWh, gridWh: matchedGridWh)
+    }
+
     public init(day: String, solarWh: Double, homeWh: Double, chargedWh: Double,
-         dischargedWh: Double, gridToHomeWh: Double, homeSlots: Int, gridSamples: Int) {
+         dischargedWh: Double, gridToHomeWh: Double, homeSlots: Int, gridSamples: Int,
+         matchedHomeWh: Double? = nil, matchedGridWh: Double? = nil, matchedSlots: Int? = nil) {
         self.day = day
         self.solarWh = solarWh
         self.homeWh = homeWh
@@ -31,14 +45,20 @@ public struct DayTotals: Codable, Equatable {
         self.gridToHomeWh = gridToHomeWh
         self.homeSlots = homeSlots
         self.gridSamples = gridSamples
+        self.matchedHomeWh = matchedHomeWh
+        self.matchedGridWh = matchedGridWh
+        self.matchedSlots = matchedSlots
     }
 
     public init(curves: DayCurves) {
+        let matched = curves.matchedEnergy
         self.init(day: curves.day, solarWh: curves.solarWh, homeWh: curves.homeWh,
                   chargedWh: curves.chargedWh, dischargedWh: curves.dischargedWh,
                   gridToHomeWh: curves.gridToHomeWh,
                   homeSlots: curves.home.count.filter { $0 > 0 }.count,
-                  gridSamples: curves.grid.count.reduce(0, +))
+                  gridSamples: curves.grid.count.reduce(0, +),
+                  matchedHomeWh: matched.homeWh, matchedGridWh: matched.gridWh,
+                  matchedSlots: matched.slots)
     }
 
     /// Fusion avec le même jour vu par une autre source (le Mac et le
@@ -46,6 +66,9 @@ public struct DayTotals: Codable, Equatable {
     /// chaque source ne voit que ses propres périodes de mesure.
     public func merging(_ other: DayTotals) -> DayTotals {
         guard other.day == day else { return self }
+        // Les trois valeurs de la même source, la mieux couverte : un maximum
+        // champ par champ mélangerait deux périodes de mesure dans un ratio.
+        let matched = (other.matchedSlots ?? 0) > (matchedSlots ?? 0) ? other : self
         return DayTotals(day: day,
                          solarWh: max(solarWh, other.solarWh),
                          homeWh: max(homeWh, other.homeWh),
@@ -53,7 +76,9 @@ public struct DayTotals: Codable, Equatable {
                          dischargedWh: max(dischargedWh, other.dischargedWh),
                          gridToHomeWh: max(gridToHomeWh, other.gridToHomeWh),
                          homeSlots: max(homeSlots, other.homeSlots),
-                         gridSamples: max(gridSamples, other.gridSamples))
+                         gridSamples: max(gridSamples, other.gridSamples),
+                         matchedHomeWh: matched.matchedHomeWh, matchedGridWh: matched.matchedGridWh,
+                         matchedSlots: matched.matchedSlots)
     }
 }
 
@@ -73,6 +98,19 @@ public struct PeriodBar: Identifiable, Equatable {
     public var dischargedWh: Double?
     /// nil si aucun jour de la barre n'a de mesure du Smart CT.
     public var gridWh: Double?
+    /// Cumuls des seuls jours dont l'autosuffisance est connue.
+    private var matchedHomeWh: Double = 0
+    private var matchedGridWh: Double = 0
+
+    public init(id: String, start: Date) {
+        self.id = id
+        self.start = start
+    }
+
+    /// Autosuffisance (0…1) pondérée par l'énergie, jamais une moyenne de pourcentages.
+    public var selfSufficiency: Double? {
+        EnergyMath.selfSufficiency(homeWh: matchedHomeWh, gridWh: matchedGridWh)
+    }
 
     fileprivate mutating func add(_ totals: DayTotals) {
         guard totals.isMeasured else { return }
@@ -82,6 +120,10 @@ public struct PeriodBar: Identifiable, Equatable {
         chargedWh = (chargedWh ?? 0) + totals.chargedWh
         dischargedWh = (dischargedWh ?? 0) + totals.dischargedWh
         if let grid = totals.gridWh { gridWh = (gridWh ?? 0) + grid }
+        if totals.selfSufficiency != nil {
+            matchedHomeWh += totals.matchedHomeWh ?? 0
+            matchedGridWh += totals.matchedGridWh ?? 0
+        }
     }
 }
 
@@ -97,6 +139,11 @@ public struct PeriodSummary: Equatable {
     public var chargedWh: Double = 0
     public var dischargedWh: Double = 0
     public var gridWh: Double?
+    /// Jours dont l'autosuffisance est connue, et son taux (0…1) sur ces jours.
+    public var selfSufficiencyDays = 0
+    public var selfSufficiency: Double?
+
+    public init() {}
 }
 
 /// Calendrier des périodes : semaines du lundi au dimanche quelle que soit la
@@ -173,6 +220,7 @@ public enum PeriodCalendar {
     public static func summary(_ kind: PeriodKind, containing date: Date,
                         totals: [String: DayTotals], today: String) -> PeriodSummary {
         var summary = PeriodSummary()
+        var matchedHomeWh = 0.0, matchedGridWh = 0.0
         for key in dayKeys(kind, containing: date) where key <= today {
             summary.elapsedDays += 1
             guard let day = totals[key], day.isMeasured else { continue }
@@ -183,7 +231,13 @@ public enum PeriodCalendar {
             summary.chargedWh += day.chargedWh
             summary.dischargedWh += day.dischargedWh
             if let grid = day.gridWh { summary.gridWh = (summary.gridWh ?? 0) + grid }
+            if day.selfSufficiency != nil {
+                summary.selfSufficiencyDays += 1
+                matchedHomeWh += day.matchedHomeWh ?? 0
+                matchedGridWh += day.matchedGridWh ?? 0
+            }
         }
+        summary.selfSufficiency = EnergyMath.selfSufficiency(homeWh: matchedHomeWh, gridWh: matchedGridWh)
         return summary
     }
 }

@@ -37,6 +37,69 @@ final class OnboardingRenderTests: XCTestCase {
         }
     }
 
+    /// Réglage Smart CT en mode « Via Home Assistant » (jeton enregistré).
+    func testRenderSmartCTViaHomeAssistant() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let suite = "test-ct-render-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        defaults.set("homeAssistant", forKey: "ctSource")
+        defaults.set("http://homeassistant.local:8123", forKey: "homeAssistantURL")
+        let credentials = MonitorBehaviourTests.FakeCredentials()
+        credentials.save("tok", account: KeychainHelper.homeAssistantTokenAccount)
+        let monitor = Monitor(defaults: defaults,
+                              transport: MonitorBehaviourTests.FakeTransport(),
+                              notifier: MonitorBehaviourTests.FakeNotifier(),
+                              widgets: MonitorBehaviourTests.FakeWidgets(),
+                              credentials: credentials,
+                              startLoops: false)
+        for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            let root = Form {
+                Section("Compteur Smart CT (optionnel)") { SmartCTControls() }
+            }
+            .formStyle(.grouped)
+            .frame(width: 560, height: 420)
+            .environmentObject(monitor)
+            .background(Color(nsColor: .windowBackgroundColor))
+            try render(root, appearance: appearance, to: "\(dir)/smartct-ha-\(name).png")
+        }
+    }
+
+    /// Réglages → Connexion avec un collecteur et un jeton enregistré.
+    func testRenderCollectorToken() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let suite = "test-collector-render-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        defaults.set("raspberrypi.local:8897", forKey: "historyServer")
+        defaults.set("connection", forKey: "settingsPane")
+        defaults.set(true, forKey: "connectionOptionsExpanded")
+        let credentials = MonitorBehaviourTests.FakeCredentials()
+        credentials.save("tok", account: KeychainHelper.collectorTokenAccount)
+        let monitor = Monitor(defaults: defaults,
+                              transport: MonitorBehaviourTests.FakeTransport(),
+                              notifier: MonitorBehaviourTests.FakeNotifier(),
+                              widgets: MonitorBehaviourTests.FakeWidgets(),
+                              credentials: credentials,
+                              startLoops: false)
+        for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            let root = SettingsView()
+                .environmentObject(monitor)
+                .defaultAppStorage(defaults)
+                .frame(height: 900)
+                .background(Color(nsColor: .windowBackgroundColor))
+            try render(root, appearance: appearance, to: "\(dir)/settings-collector-\(name).png")
+        }
+    }
+
     /// Panneau de la barre des menus (MenuBarExtra), alimenté par un transport factice :
     /// deux SolarFlow (~600 W solaire, SOC ~75 %) et un Smart CT qui soutire un peu.
     func testRenderMenuBarPanel() async throws {

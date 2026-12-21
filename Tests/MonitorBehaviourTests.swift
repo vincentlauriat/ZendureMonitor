@@ -60,6 +60,11 @@ final class MonitorBehaviourTests: XCTestCase {
         func data(for request: URLRequest) async throws -> (Data, URLResponse) {
             try respond(request)
         }
+        private(set) var withoutRedirects = 0
+        func dataWithoutRedirects(for request: URLRequest) async throws -> (Data, URLResponse) {
+            lock.withLock { withoutRedirects += 1 }
+            return try respond(request)
+        }
         private func respond(_ request: URLRequest) throws -> (Data, URLResponse) {
             let url = request.url!
             let route: Result<(Data, Int), Error>? = lock.withLock {
@@ -162,6 +167,110 @@ final class MonitorBehaviourTests: XCTestCase {
 
     private func dayKey(_ offset: Int) -> String {
         Monitor.dayKey(Calendar.current.date(byAdding: .day, value: offset, to: t0)!)
+    }
+
+    // MARK: - Smart CT via Home Assistant
+
+    private let haState = "http://ha.local:8123/api/states/sensor.smart_ct_reseau"
+
+    func testSmartCTSourceDefaultsToDirectAndKeepsHostLabel() {
+        let monitor = makeMonitor { $0.set("192.168.68.20", forKey: "ctHost") }
+        XCTAssertEqual(monitor.ctSource, .direct)
+        XCTAssertEqual(monitor.homeAssistantCTEntity, HomeAssistantCT.defaultEntity)
+        XCTAssertTrue(monitor.ctConfigured)
+        XCTAssertEqual(monitor.ctSourceLabel, "192.168.68.20")
+    }
+
+    func testSmartCTViaHomeAssistantSendsBearerTokenAndNeverTouchesTheMeter() async throws {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+            $0.set("192.168.68.20", forKey: "ctHost")
+        }
+        monitor.saveHomeAssistantToken("  secret  ")
+        transport.set(haState, json: #"{"state": "-42", "attributes": {"unit_of_measurement": "W"}}"#)
+
+        let result = await monitor.testSmartCTViaHomeAssistant(url: monitor.homeAssistantURL,
+                                                               entity: monitor.homeAssistantCTEntity)
+        XCTAssertEqual(try result.get().totalPower, -42)
+        let request = try XCTUnwrap(transport.requests.last)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer secret")
+        XCTAssertEqual(transport.count(url("192.168.68.20")), 0, "le compteur ne doit pas être sollicité")
+        XCTAssertTrue(monitor.ctConfigured)
+    }
+
+    func testSmartCTViaHomeAssistantWithoutTokenFailsWithoutRequest() async {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+        }
+        let result = await monitor.testSmartCTViaHomeAssistant(url: monitor.homeAssistantURL,
+                                                               entity: monitor.homeAssistantCTEntity)
+        guard case .failure(ZendureError.noHomeAssistantToken) = result else {
+            return XCTFail("attendu noHomeAssistantToken, obtenu \(result)")
+        }
+        XCTAssertTrue(transport.requests.isEmpty)
+    }
+
+    func testSmartCTViaHomeAssistantMaps401ToUnauthorized() async {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+        }
+        monitor.saveHomeAssistantToken("bad")
+        transport.set(haState, json: #"{"message": "Unauthorized"}"#, status: 401)
+        let result = await monitor.testSmartCTViaHomeAssistant(url: monitor.homeAssistantURL,
+                                                               entity: monitor.homeAssistantCTEntity)
+        guard case .failure(ZendureError.homeAssistantUnauthorized) = result else {
+            return XCTFail("attendu homeAssistantUnauthorized, obtenu \(result)")
+        }
+    }
+
+    func testHomeAssistantModeIsNotConfiguredWithoutToken() {
+        let monitor = makeMonitor {
+            $0.set("homeAssistant", forKey: "ctSource")
+            $0.set("http://ha.local:8123", forKey: "homeAssistantURL")
+        }
+        XCTAssertFalse(monitor.ctConfigured)
+        monitor.saveHomeAssistantToken("t")
+        XCTAssertTrue(monitor.ctConfigured)
+        XCTAssertTrue(monitor.hasHomeAssistantToken)
+    }
+
+    func testHomeAssistantTestUsesTypedTokenBeforeSaving() async throws {
+        let monitor = makeMonitor()
+        transport.set(haState, json: #"{"state": "7", "attributes": {"unit_of_measurement": "W"}}"#)
+        let result = await monitor.testSmartCTViaHomeAssistant(url: "http://ha.local:8123",
+                                                               entity: "sensor.smart_ct_reseau", token: " typed ")
+        XCTAssertEqual(try result.get().totalPower, 7)
+        XCTAssertEqual(transport.requests.last?.value(forHTTPHeaderField: "Authorization"), "Bearer typed")
+        XCTAssertFalse(monitor.hasHomeAssistantToken, "tester n'enregistre pas le jeton")
+    }
+
+    func testHomeAssistantRedirectIsAnError() async {
+        let monitor = makeMonitor()
+        monitor.saveHomeAssistantToken("t")
+        transport.set(haState, json: "", status: 302)
+        let result = await monitor.testSmartCTViaHomeAssistant(url: "http://ha.local:8123", entity: "sensor.smart_ct_reseau")
+        guard case .failure(ZendureError.homeAssistantRedirect) = result else {
+            return XCTFail("attendu homeAssistantRedirect, obtenu \(result)")
+        }
+    }
+
+    func testHomeAssistantTokenIsReadFromKeychainOnceAtLaunch() {
+        let monitor = makeMonitor()
+        XCTAssertNil(monitor.loadHomeAssistantToken())
+        credentials.items[KeychainHelper.homeAssistantTokenAccount] = "late"
+        XCTAssertNil(monitor.loadHomeAssistantToken(), "pas de relecture du trousseau à chaque poll")
+    }
+
+    func testHomeAssistantTokenIsStoredInCredentialsNotDefaults() {
+        let monitor = makeMonitor()
+        monitor.saveHomeAssistantToken("tok")
+        XCTAssertEqual(credentials.items[KeychainHelper.homeAssistantTokenAccount], "tok")
+        XCTAssertNil(defaults.string(forKey: "homeAssistantToken"))
+        monitor.saveHomeAssistantToken("")
+        XCTAssertNil(monitor.loadHomeAssistantToken())
     }
 
     // MARK: - Init : normalisations et migration
@@ -671,6 +780,176 @@ final class MonitorBehaviourTests: XCTestCase {
         let list = days.map { #"{"day":"\#($0.0)","wh":\#($0.1)}"# }.joined(separator: ",")
         transport.set("http://srv/daily?days=90", json: "[\(list)]")
         transport.set("http://srv/today", json: #"{"day":"\#(dayKey(0))","wh":\#(todayWh)}"#)
+    }
+
+    /// Sans jeton, aucune en-tête ; avec, chaque requête au collecteur porte
+    /// `Bearer`, et l'effacer revient à des requêtes nues.
+    func testCollectorTokenIsSentAsBearer() async throws {
+        let monitor = makeCollectorMonitor { _ in }
+        serveCollector(days: [], todayWh: 0)
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertFalse(transport.requests.isEmpty)
+        XCTAssertTrue(transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+
+        monitor.saveCollectorToken("  s3cret ")
+        XCTAssertTrue(monitor.hasCollectorToken)
+        XCTAssertEqual(credentials.items[KeychainHelper.collectorTokenAccount], "s3cret")
+        let before = transport.requests.count
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        let sent = transport.requests.dropFirst(before)
+        XCTAssertFalse(sent.isEmpty)
+        XCTAssertTrue(sent.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer s3cret" })
+
+        monitor.saveCollectorToken("")
+        XCTAssertFalse(monitor.hasCollectorToken)
+        XCTAssertNil(credentials.items[KeychainHelper.collectorTokenAccount])
+    }
+
+    // MARK: - Réglages d'installation pour l'iPhone
+
+    private func installation(gain: Double = 1.2, peak: Double = 1800) -> InstallationSettings {
+        InstallationSettings(latitude: 0.5, longitude: 0.5,
+                             arrays: [PanelArray(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000AA")!, peakWatts: peak)],
+                             correction: SolarCorrection(gain: gain),
+                             updatedAt: clock.now)
+    }
+
+    private func settingsPuts() -> [URLRequest] {
+        transport.requests.filter { $0.url?.absoluteString == "http://srv/settings" }
+    }
+
+    /// Envoi en PUT avec le JSON ; le même contenu n'est pas renvoyé.
+    func testInstallationSettingsArePutOnceUntilTheyChange() async throws {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        let sent = await monitor.pushInstallationSettings(installation())
+        XCTAssertTrue(sent)
+        let put = try XCTUnwrap(settingsPuts().first)
+        XCTAssertEqual(put.httpMethod, "PUT")
+        XCTAssertEqual(put.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(InstallationSettings.decode(try XCTUnwrap(put.httpBody)), installation())
+
+        clock.advance(60)
+        let again = await monitor.pushInstallationSettings(installation())
+        XCTAssertFalse(again)
+        XCTAssertEqual(settingsPuts().count, 1)
+
+        let changed = await monitor.pushInstallationSettings(installation(peak: 2400))
+        XCTAssertTrue(changed)
+        XCTAssertEqual(settingsPuts().count, 2)
+    }
+
+    /// Un calage seul attend 15 min entre deux envois.
+    func testGainOnlyChangeIsThrottled() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation(gain: 1.2))
+        clock.advance(60)
+        await monitor.pushInstallationSettings(installation(gain: 1.25))
+        XCTAssertEqual(settingsPuts().count, 1)
+        clock.advance(Monitor.gainOnlyPushInterval)
+        await monitor.pushInstallationSettings(installation(gain: 1.25))
+        XCTAssertEqual(settingsPuts().count, 2)
+    }
+
+    /// Un collecteur ancien (404) n'est pas relancé à chaque calcul ; un
+    /// autre contenu, ou le délai écoulé, relance l'envoi.
+    func testOldCollectorIsNotHammered() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"error":"not found"}"#, status: 404)
+        let sent = await monitor.pushInstallationSettings(installation())
+        XCTAssertFalse(sent)
+        clock.advance(Monitor.settingsRetryDelay)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(settingsPuts().count, 1)
+        clock.advance(Monitor.settingsUnsupportedDelay)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(settingsPuts().count, 2)
+        await monitor.pushInstallationSettings(installation(peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 3)
+    }
+
+    /// Un calage qui bouge ne relance pas un envoi en échec avant le délai.
+    func testDriftingGainDoesNotBypassRetryDelay() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"error":"not found"}"#, status: 404)
+        await monitor.pushInstallationSettings(installation(gain: 1.2))
+        for step in 1...5 {
+            clock.advance(60)
+            await monitor.pushInstallationSettings(installation(gain: 1.2 + Double(step) / 1000))
+        }
+        XCTAssertEqual(settingsPuts().count, 1)
+        transport.fail("http://srv/settings")
+        await monitor.pushInstallationSettings(installation(peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 2)
+        clock.advance(60)
+        await monitor.pushInstallationSettings(installation(gain: 1.3, peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 2)
+    }
+
+    /// Sans jeton non plus, l'envoi ne suit pas de redirection.
+    func testSettingsPutNeverFollowsRedirects() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(transport.withoutRedirects, 1)
+    }
+
+    /// Avec un jeton, l'envoi porte `Bearer` ; sans collecteur, rien ne part.
+    func testInstallationSettingsCarryTokenAndNeedACollector() async {
+        let monitor = makeCollectorMonitor { _ in }
+        monitor.saveCollectorToken("s3cret")
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(settingsPuts().last?.value(forHTTPHeaderField: "Authorization"), "Bearer s3cret")
+
+        let local = makeMonitor { _ in }
+        let sent = await local.pushInstallationSettings(installation())
+        XCTAssertFalse(sent)
+        XCTAssertTrue(settingsPuts().isEmpty)
+    }
+
+    /// Changer de collecteur oublie ce qui a été envoyé à l'ancien.
+    func testNewCollectorReceivesTheSettingsAgain() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        transport.set("http://other/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation())
+        monitor.historyServer = "other"
+        let sent = await monitor.pushInstallationSettings(installation())
+        XCTAssertTrue(sent)
+        XCTAssertEqual(transport.count("http://other/settings"), 1)
+    }
+
+    /// Un 401 du collecteur se distingue d'un collecteur injoignable.
+    func testCollectorRejectingTokenIsReported() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/curves?day=\(dayKey(0))", json: #"{"error":"unauthorized"}"#, status: 401)
+        transport.set("http://srv/days", json: #"{"error":"unauthorized"}"#, status: 401)
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertTrue(monitor.collectorUnauthorized)
+        transport.set("http://srv/days", json: "[]")
+        await monitor.loadServerCurves(day: dayKey(0), force: true)
+        XCTAssertFalse(monitor.collectorUnauthorized)
+    }
+
+    /// « Maintenant » montre aussi les heures où l'app ne tournait pas.
+    func testTodayCurvesIncludeCollectorSlots() async throws {
+        let monitor = makeCollectorMonitor { _ in }
+        serveCollector(days: [], todayWh: 0)
+        var remote = DayCurves(day: dayKey(0))
+        remote.ingest(.init(solar: 500, home: 400, battery: 0, gridToHome: 100),
+                      at: t0.addingTimeInterval(-3600), minuteOfDay: 60, maxDt: 60)
+        transport.set("http://srv/curves?day=\(dayKey(0))",
+                      json: String(decoding: try JSONEncoder().encode(remote), as: UTF8.self))
+        await monitor.refreshHistoryFromServer()
+        XCTAssertTrue(monitor.todayCurves.solar.isEmpty, "rien mesuré par ce Mac")
+        XCTAssertEqual(monitor.mergedTodayCurves.solar.means[12], 500)
+        let totals = await monitor.loadDayTotals(for: [dayKey(0)])
+        XCTAssertEqual(try XCTUnwrap(totals[dayKey(0)]?.selfSufficiency), 0.75, accuracy: 0.001)
+        // Les mesures de l'ancien collecteur disparaissent avec son adresse.
+        monitor.historyServer = ""
+        XCTAssertTrue(monitor.mergedTodayCurves.solar.isEmpty)
     }
 
     func testCollectorMergeKeepsPerDayMax() async {

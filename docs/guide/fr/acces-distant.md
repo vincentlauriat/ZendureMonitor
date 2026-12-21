@@ -14,11 +14,11 @@ L'API locale du SolarFlow n'existe que sur votre réseau domestique, et elle n'a
 
 1. Installez [Tailscale](https://tailscale.com) (ou WireGuard) sur une machine qui reste à la maison — un Mac, un NAS, un Raspberry Pi ou le routeur — et activez le **subnet routing** pour votre réseau local (par exemple `192.168.68.0/24`).
 2. Installez Tailscale sur votre Mac. En déplacement, l'IP locale du SolarFlow reste joignable à travers le tunnel.
-3. Dans **Réglages → Connexion**, renseignez cette adresse comme **hôte de secours** (par exemple l'IP LAN de la batterie routée par le subnet router, ou une IP Tailscale `100.x.y.z` si vous exposez l'appareil autrement).
+3. Dans **Réglages → Connexion → Options avancées** (section repliée par défaut), renseignez cette adresse comme **hôte de secours** (par exemple l'IP LAN de la batterie routée par le subnet router, ou une IP Tailscale `100.x.y.z` si vous exposez l'appareil autrement).
 
 ![Accès distant et collecteur dans Réglages → Connexion](../images/settings-remote.png)
 
-*Réglages → Connexion : l'hôte de secours (accès distant) et le serveur d'historique du collecteur 24/7.*
+*Réglages → Connexion → Options avancées : l'hôte de secours (accès distant) et le collecteur 24/7. Repliée, la section résume les options actives (par exemple « Secours · Collecteur · 5 s »).*
 
 ## Comment l'hôte de secours est utilisé
 

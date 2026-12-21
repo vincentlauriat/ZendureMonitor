@@ -13,9 +13,15 @@ packages:
     path: Packages/ZendureCore
 settings:
   base:
-    MARKETING_VERSION: "3.1.0"
-    CURRENT_PROJECT_VERSION: 38
+    MARKETING_VERSION: "3.4.0"
+    CURRENT_PROJECT_VERSION: 41
     SWIFT_VERSION: "5.9"
+# Version de l'app iPhone et de son widget, distincte de celle du Mac
+# (settings.base) : les deux cibles reprennent ce groupe.
+settingGroups:
+  phoneVersion:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: 1
 targets:
   ZendureMonitor:
     type: application
@@ -99,6 +105,8 @@ targets:
       - path: Sources/SunRoad/SunRoadGeometry.swift
       - path: Sources/SunRoad/GeoProjection.swift
       - path: Sources/SunRoad/OverpassService.swift
+      - path: Sources/SunRoad/SunSite.swift
+      - path: Sources/SunRoad/SunTimeline.swift
       - path: Sources/Monitor.swift
       - path: Sources/MonitorDependencies.swift
       - path: Sources/EnergyStore.swift
@@ -131,7 +139,6 @@ targets:
       # Rendu hors écran des courbes de Projections.
       - path: Sources/ProjectionsView.swift
       - path: Sources/ProjectionService.swift
-      - path: Sources/ProjectionInputs.swift
       - path: Sources/ProjectionCharts.swift
       - path: Sources/WeatherService.swift
       - path: Sources/Components/MetricCard.swift
@@ -181,3 +188,136 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ZendureWidget/ZendureWidget.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
+  # Prototype iPhone / iPhone Duo (ETUDE-IOS.md, étape 1) : « Maintenant » en
+  # lecture seule, alimenté par le collecteur 24/7. Schéma à part, hors CI :
+  # le runner n'a pas le SDK iOS 27.1 des API de l'iPhone Duo (DUO_SDK).
+  ZendureMonitorPhone:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Phone
+        excludes:
+          - "**/*.entitlements"
+      # Description VoiceOver des graphiques, commune avec le Mac.
+      - path: Sources/Components/ChartDescriptor.swift
+      - EnergyPalette.xcassets
+      - ZendureMonitor.icon
+    dependencies:
+      - package: ZendureCore
+      - target: ZendureWidgetPhone
+        embed: true
+    info:
+      path: Phone/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: fr
+        CFBundleDisplayName: Zendure
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # HTTPS et trousseau d'iOS seulement : pas de chiffrement à déclarer.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        # Toucher le widget ouvre « Maintenant » (zendure-monitor://dashboard, comme sur Mac).
+        CFBundleURLTypes:
+          - CFBundleURLName: fr.lauriat.ZendureMonitor.phone
+            CFBundleURLSchemes:
+              - zendure-monitor
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: Zendure lit le collecteur de votre installation solaire sur le réseau local.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          # Collecteur joint par Tailscale (MagicDNS *.ts.net) hors de chez soi : HTTP
+          # dans le tunnel WireGuard, déjà chiffré.
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+    settings:
+      groups: [phoneVersion]
+      base:
+        PRODUCT_NAME: ZendureMonitorPhone
+        PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitor.phone
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Phone/ZendureMonitorPhone.entitlements
+        DEVELOPMENT_TEAM: KFLACS69T9
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DUO_SDK
+        ASSETCATALOG_COMPILER_APPICON_NAME: ZendureMonitor
+    scheme:
+      testTargets:
+        - ZendureMonitorPhoneTests
+
+  # Widget de l'app iPhone : lit lui-même `/now` sur le collecteur (adresse dans
+  # l'App Group, jeton dans le trousseau partagé). Hors CI, comme l'app.
+  ZendureWidgetPhone:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: PhoneWidget
+        excludes:
+          - "**/*.entitlements"
+      # Logique, stockage et vues du widget, compilés aussi dans l'app (tests).
+      - path: Phone/Shared
+      - path: Phone/CollectorClient.swift
+      - path: Phone/Keychain.swift
+      - path: Phone/DemoData.swift
+      - path: Phone/Palette.swift
+      - path: EnergyPalette.xcassets
+    dependencies:
+      - package: ZendureCore
+    info:
+      path: PhoneWidget/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: fr
+        CFBundleDisplayName: Zendure
+        # Même version que l'app qui l'embarque (groupe phoneVersion).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # HTTPS et trousseau d'iOS seulement : pas de chiffrement à déclarer.
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        NSLocalNetworkUsageDescription: Zendure lit le collecteur de votre installation solaire sur le réseau local.
+        # L'extension ne reprend pas l'ATS de l'app : mêmes exceptions.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+    settings:
+      groups: [phoneVersion]
+      base:
+        PRODUCT_NAME: ZendureWidgetPhone
+        PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitor.phone.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: KFLACS69T9
+        CODE_SIGN_ENTITLEMENTS: PhoneWidget/ZendureWidgetPhone.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DUO_SDK
+        SKIP_INSTALL: YES
+
+  # Tests de l'app iPhone (modèle, client, rendus hors écran), hébergés par l'app.
+  ZendureMonitorPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - PhoneTests
+    dependencies:
+      - target: ZendureMonitorPhone
+      - package: ZendureCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitor.phone.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/ZendureMonitorPhone.app/ZendureMonitorPhone
+        BUNDLE_LOADER: $(TEST_HOST)
+        DEVELOPMENT_TEAM: KFLACS69T9
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DUO_SDK

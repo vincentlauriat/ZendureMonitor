@@ -1,0 +1,388 @@
+import SwiftUI
+import ZendureCore
+
+/// « Maintenant » : une colonne quand l'iPhone Duo est fermé (ou sur un iPhone),
+/// deux panneaux quand il est ouvert — les chiffres d'un côté du pli, la
+/// courbe du jour de l'autre. Mise en page par la largeur, jamais par la posture
+/// (recommandation Apple) ; le pli ne sert qu'à placer la séparation.
+struct NowScreen: View {
+    @Environment(NowModel.self) private var model
+    @Binding var showingSettings: Bool
+    /// Dernier pli publié, avec la taille de vue pour laquelle il vaut.
+    @State private var lastFold: (size: CGSize, frame: CGRect)?
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { proxy in
+                content(in: proxy)
+            }
+            .onGeometryChange(for: FoldSample.self) { FoldSample(size: $0.size, frame: foldFrame(in: $0)) } action: { sample in
+                if let frame = sample.frame { lastFold = (sample.size, frame) }
+            }
+            .navigationTitle("Maintenant")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Réglages", systemImage: "gearshape") { showingSettings = true }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(in proxy: GeometryProxy) -> some View {
+        if proxy.size.width >= 600 {
+            // Le système ne publie pas toujours le pli (premier passage, écran à plat) :
+            // garder le dernier connu évite que la séparation saute.
+            // Écran à plat ou premier passage : bande de 40 pt au centre de la
+            // fenêtre (marges de sécurité comprises), là où se trouve la charnière.
+            let insets = proxy.safeAreaInsets
+            let center = (insets.leading + proxy.size.width + insets.trailing) / 2 - insets.leading
+            let remembered = lastFold.flatMap { $0.size == proxy.size ? $0.frame : nil }
+            let fold = foldFrame(in: proxy) ?? remembered
+                ?? CGRect(x: center - 20, y: 0, width: 40, height: proxy.size.height)
+            let leading = fold.minX
+            let gap = fold.width + 24
+            let trailing = max(0, proxy.size.width - fold.maxX - 12)
+            HStack(alignment: .top, spacing: gap) {
+                ScrollView { figures.padding(.leading) }
+                    .frame(width: max(0, leading - 12))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        DayChart(curves: model.curves, height: 320)
+                        DeviceList(now: model.now)
+                    }
+                    .padding(.trailing)
+                }
+                .frame(width: trailing)
+            }
+        } else {
+            ScrollView {
+                VStack(spacing: 16) {
+                    figures
+                    DayChart(curves: model.curves, height: 180)
+                }
+                .padding(.horizontal)
+            }
+        }
+    }
+
+    private var figures: some View {
+        NowFigures(now: model.now, status: model.status, updatedAt: model.updatedAt,
+                   selfSufficiency: model.selfSufficiency)
+    }
+}
+
+/// Relevé, batterie et tuiles de « Maintenant », sans défilement (rendu hors
+/// écran dans les tests).
+struct NowFigures: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let now: CollectorNow?
+    let status: NowModel.Status
+    let updatedAt: Date?
+    let selfSufficiency: Double?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            StatusPill(status: status, updatedAt: updatedAt)
+            BatteryHero(now: now)
+            LazyVGrid(columns: Tile.columns(typeSize), spacing: 12) {
+                Tile(title: "Solaire", value: now.map { Format.watts($0.solar) },
+                     spoken: now.map { Spoken.power($0.solar) },
+                     symbol: "sun.max.fill", color: Palette.solar)
+                Tile(title: "Maison", value: now.map { Format.watts($0.home) },
+                     spoken: now.map { Spoken.power($0.home) },
+                     symbol: "house.fill", color: Palette.home)
+                Tile(title: gridTitle, value: gridValue(Format.watts), spoken: gridValue(Spoken.power),
+                     symbol: "bolt.horizontal.fill", color: Palette.grid)
+                Tile(title: "Autosuffisance", value: selfSufficiency.map { Format.percent($0) },
+                     symbol: "leaf.fill", color: .green, caption: "depuis minuit")
+            }
+        }
+    }
+
+    private var gridTitle: LocalizedStringKey {
+        guard let now else { return "Réseau" }
+        if let export = now.exportToGrid, export > 1 { return "Vers le réseau" }
+        return now.gridToHome == nil ? "Réseau" : "Du réseau"
+    }
+
+    private func gridValue(_ format: (Double) -> String) -> String? {
+        guard let now else { return nil }
+        if let export = now.exportToGrid, export > 1 { return format(export) }
+        return now.gridToHome.map(format) ?? String(localized: "non mesuré")
+    }
+}
+
+/// Pli observé et taille de vue correspondante (pour `onGeometryChange`).
+struct FoldSample: Equatable {
+    var size: CGSize
+    var frame: CGRect?
+}
+
+/// État du relevé, lu au texte et au glyphe, jamais à la seule couleur.
+struct StatusPill: View {
+    let status: NowModel.Status
+    let updatedAt: Date?
+
+    var body: some View {
+        Label {
+            // Texte neutre : l'orange et le vert sur leur propre teinte se lisent mal.
+            Text(text).foregroundStyle(Color.primary)
+        } icon: {
+            Image(systemName: symbol)
+        }
+        .font(.footnote)
+        .foregroundStyle(color)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        // Capsule sur une ligne ; coins fixes quand le texte agrandi en prend plusieurs.
+        .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(status.spokenText ?? text)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var text: String {
+        switch status {
+        case .notConfigured: return String(localized: "Collecteur non configuré")
+        case .loading: return String(localized: "Connexion au collecteur…")
+        case .live:
+            return updatedAt.map { String(localized: "En direct · \($0.formatted(date: .omitted, time: .standard))") }
+                ?? String(localized: "En direct")
+        case .stale(let seconds): return String(localized: "Dernière mesure il y a \(seconds / 60) min")
+        case .unauthorized: return String(localized: "Jeton refusé par le collecteur")
+        case .unreachable(let reason): return String(localized: "Injoignable — \(reason)")
+        }
+    }
+
+    private var symbol: String {
+        switch status {
+        case .live: "dot.radiowaves.left.and.right"
+        case .loading: "hourglass"
+        case .notConfigured: "gearshape"
+        case .stale: "clock.badge.exclamationmark"
+        case .unauthorized: "lock.trianglebadge.exclamationmark"
+        case .unreachable: "wifi.exclamationmark"
+        }
+    }
+
+    private var color: Color {
+        switch status {
+        case .live: .green
+        case .loading, .notConfigured: .secondary
+        case .stale, .unauthorized, .unreachable: .orange
+        }
+    }
+}
+
+extension NowModel.Status {
+    /// Texte dit par VoiceOver quand il diffère du texte affiché (« min » épelé,
+    /// heure qui change toutes les cinq secondes).
+    var spokenText: String? {
+        switch self {
+        case .live: String(localized: "En direct")
+        case .stale(let seconds): String(localized: "Dernière mesure il y a \(Spoken.minutes(seconds / 60))")
+        case .unauthorized: String(localized: "Jeton refusé par le collecteur")
+        case .unreachable(let reason): String(localized: "Collecteur injoignable. \(reason)")
+        case .notConfigured, .loading: nil
+        }
+    }
+}
+
+/// Changements du relevé à annoncer par VoiceOver : une seule fois par panne, si
+/// elle dure au moins `delay`, et une fois au retour si la panne a été annoncée.
+/// Le relevé repasse par `.loading` à chaque essai et l'âge d'une mesure ancienne
+/// change sans cesse : ni l'un ni l'autre n'est annoncé ni ne relance l'attente.
+struct StatusAnnouncer {
+    /// Un relevé manqué (toutes les 5 s) ne suffit pas à annoncer une panne.
+    static let delay = Duration.seconds(12)
+
+    private enum Kind { case live, stale, unauthorized, unreachable }
+    private var announced = Kind.live
+    private var pending: (kind: Kind, text: String?)?
+
+    /// Panne en attente d'annonce : appeler `outageAnnouncement()` après `delay`.
+    var isWaiting: Bool { pending != nil }
+
+    /// Enregistre l'état ; renvoie l'annonce du retour, s'il y en a une.
+    mutating func update(_ status: NowModel.Status) -> String? {
+        let kind: Kind
+        switch status {
+        case .notConfigured, .loading: return nil
+        case .live: kind = .live
+        case .stale: kind = .stale
+        case .unauthorized: kind = .unauthorized
+        case .unreachable: kind = .unreachable
+        }
+        guard kind != announced else {
+            pending = nil
+            return nil
+        }
+        guard kind == .live else {
+            pending = (kind, status.spokenText)
+            return nil
+        }
+        pending = nil
+        announced = .live
+        return String(localized: "Mesures de nouveau en direct")
+    }
+
+    /// La panne a duré : son annonce, avec le dernier état connu.
+    mutating func outageAnnouncement() -> String? {
+        guard let outage = pending else { return nil }
+        pending = nil
+        announced = outage.kind
+        return outage.text
+    }
+}
+
+extension DynamicTypeSize {
+    /// Texte assez grand pour empiler ce qui tient d'ordinaire côte à côte.
+    var stacks: Bool { self >= .xxxLarge }
+}
+
+/// Niveau de la batterie et sens du flux, le chiffre le plus regardé.
+struct BatteryHero: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// L'anneau suit la taille du texte qu'il contient.
+    @ScaledMetric(relativeTo: .title2) private var ringSize = 104.0
+    let now: CollectorNow?
+
+    var body: some View {
+        let layout = typeSize.stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+                                     : AnyLayout(HStackLayout(spacing: 18))
+        layout {
+            ZStack {
+                Circle().stroke(Palette.battery.opacity(0.2), lineWidth: 12)
+                Circle()
+                    .trim(from: 0, to: (now?.soc ?? 0) / 100)
+                    .stroke(Palette.battery, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(now?.soc.map { "\(Int($0.rounded())) %" } ?? "—")
+                    .font(.title2.weight(.semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(14)
+            }
+            .frame(width: min(ringSize, 190), height: min(ringSize, 190))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Batterie").font(.headline)
+                Text(flowText).font(.title3.monospacedDigit()).foregroundStyle(.secondary)
+                if let packs = now?.packs, packs > 0 {
+                    Text(verbatim: Spoken.packs(packs)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding()
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Batterie")
+        .accessibilityValue(Self.spokenValue(now))
+    }
+
+    private var flowText: String { now.map { Self.flow($0, power: Format.watts) } ?? "—" }
+
+    private static func flow(_ now: CollectorNow, power: (Double) -> String) -> String {
+        if now.battery > 5 { return String(localized: "Décharge \(power(now.battery))") }
+        if now.battery < -5 { return String(localized: "Charge \(power(-now.battery))") }
+        return String(localized: "Au repos")
+    }
+
+    /// « 62 %, Décharge 450 watts, 4 packs ».
+    static func spokenValue(_ now: CollectorNow?) -> String {
+        guard let now else { return Spoken.level(nil) }
+        var parts = [Spoken.level(now.soc), flow(now, power: Spoken.power)]
+        if now.packs > 0 { parts.append(Spoken.packs(now.packs)) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+struct Tile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: LocalizedStringKey
+    let value: String?
+    /// Valeur dite par VoiceOver, unités en toutes lettres (sinon `value`).
+    var spoken: String?
+    let symbol: String
+    let color: Color
+    var caption: LocalizedStringKey?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // Titre neutre : les teintes des rôles se lisent mal en petit texte.
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(color)
+            }
+            .font(.subheadline)
+            .lineLimit(typeSize.stacks ? 2 : 1)
+            .minimumScaleFactor(0.8)
+            Text(value ?? "—")
+                .font(.title2.weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if let caption {
+                Text(caption).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(caption.map { Text("\(Text(title)), \(Text($0))") } ?? Text(title))
+        .accessibilityValue(spoken ?? value ?? String(localized: "pas encore mesuré"))
+    }
+
+    /// Deux tuiles de front, une seule quand le texte est très agrandi.
+    static func columns(_ typeSize: DynamicTypeSize) -> [GridItem] {
+        Array(repeating: GridItem(.flexible()), count: typeSize.stacks ? 1 : 2)
+    }
+}
+
+/// Détail par SolarFlow (écran ouvert seulement).
+struct DeviceList: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let now: CollectorNow?
+
+    var body: some View {
+        if let devices = now?.devices, devices.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Appareils").font(.headline).accessibilityAddTraits(.isHeader)
+                ForEach(Array(devices.enumerated()), id: \.offset) { index, device in
+                    let name = Text("SolarFlow \(index + 1)")
+                    let solar = Text(Format.watts(device.solar)).foregroundStyle(Palette.solar)
+                    let level = Text(device.soc.map { "\(Int($0.rounded())) %" } ?? "—")
+                        .foregroundStyle(Palette.battery)
+                    Group {
+                        if typeSize.stacks {
+                            VStack(alignment: .leading, spacing: 2) {
+                                name
+                                HStack(spacing: 16) { solar; level }
+                            }
+                        } else {
+                            HStack {
+                                name
+                                Spacer()
+                                solar
+                                level.frame(minWidth: 52, alignment: .trailing)
+                            }
+                        }
+                    }
+                    .font(.subheadline.monospacedDigit())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("SolarFlow \(index + 1)")
+                    .accessibilityValue("Solaire \(Spoken.power(device.solar)), batterie : \(Spoken.level(device.soc))")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+        }
+    }
+}
