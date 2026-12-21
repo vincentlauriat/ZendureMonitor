@@ -144,7 +144,7 @@ Aider à optimiser l’installation au quotidien en laissant à l’utilisateur 
 Consulter l’installation depuis l’iPhone, à la maison comme à l’extérieur, sans pouvoir la modifier. L’[étude de faisabilité](ETUDE-IOS.md) détaille les choix, les limites d’iOS et les étapes.
 
 - [x] Prototype : « Maintenant » sur iPhone Duo fermé et ouvert, alimenté par le collecteur. **Point d’arrêt : continuer seulement s’il est fiable et utile.** *Validé sur un vrai iPhone Duo le 21 décembre 2026 ([#93](https://github.com/vincentlauriat/ZendureMonitor/pull/93)).*
-- [ ] Quatre sections : Maintenant, Mesures, Projections, Appareils. *Maintenant, Mesures et Appareils faits ; Projections à décider (source des réglages).*
+- [x] Quatre sections : Maintenant, Mesures, Projections, Appareils. *Projections : le Mac publie l'installation sur le collecteur (`/settings`), l'iPhone fait le même calcul (ZendureCore) ; sans prévision météo, simulation par ciel clair annoncée, sur les deux apps.*
 - [ ] Mise en page compacte (iPhone, Duo fermé) et large (Duo ouvert), sans élément interactif sur le pli.
 - [x] Affichage permanent avec l’iPhone Duo posé en tente (fermé, en paysage).
 - [ ] Widgets avec l’heure de la mesure.
