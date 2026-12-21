@@ -1576,6 +1576,9 @@
     "Prévision météo en attente : projection par ciel clair." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for the weather forecast: clear-sky projection." } } }
     },
+    "Prévision indisponible : ciel clair" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No forecast: clear sky" } } }
+    },
     "Production attendue dans les prochaines 24 h" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production over the next 24 h" } } }
     },

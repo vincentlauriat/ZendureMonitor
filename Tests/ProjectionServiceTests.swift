@@ -262,6 +262,12 @@ final class ProjectionServiceTests: XCTestCase {
         XCTAssertGreaterThan(fallback.scenario.balance.solarWh, 0)
         settings.sky = .overcast
         XCTAssertEqual(settings.effectiveSky(inputs), .overcast)
+        // La référence reste la situation actuelle par ciel clair : un ciel
+        // couvert s'en distingue, les écarts affichés ne sont pas nuls.
+        let overcast = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings))
+        XCTAssertEqual(overcast.reference.balance.solarWh, clear.scenario.balance.solarWh)
+        XCTAssertLessThan(overcast.scenario.balance.solarWh, overcast.reference.balance.solarWh)
+        XCTAssertGreaterThan(ProjectionsView.sunniestStart(inputs: inputs, hours: 2), 0)
 
         let withWeather = try XCTUnwrap(ProjectionService.snapshot(source(now: date(9), state: device())).inputs[24])
         XCTAssertFalse(withWeather.forecastMissing)

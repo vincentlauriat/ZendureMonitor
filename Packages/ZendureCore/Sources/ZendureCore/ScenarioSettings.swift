@@ -116,12 +116,13 @@ public struct Outcome {
         let scenario = make(solar: hypotheses.solar(solar), load: hypotheses.load(base, shape: inputs.loadShape),
                             battery: settings.battery(current: current),
                             calibration: calibration, inputs: inputs)
-        // Référence : prévision météo et réglages actuels. Sans météo, il n'y
-        // a pas de référence à comparer : le scénario sert de référence.
-        let forecast = inputs.solar[.forecast] ?? []
-        let reference = forecast.isEmpty
+        // Référence : réglages actuels, prévision météo ou, sans elle, ciel
+        // clair comme le scénario neutre. Sans aucune courbe, le scénario sert
+        // de référence.
+        let neutralSolar = inputs.solar[settings.neutral.effectiveSky(inputs)] ?? []
+        let reference = neutralSolar.isEmpty
             ? scenario
-            : make(solar: forecast, load: base, battery: settings.neutral.battery(current: current),
+            : make(solar: neutralSolar, load: base, battery: settings.neutral.battery(current: current),
                    calibration: calibration, inputs: inputs)
         return Pair(scenario: scenario, reference: reference)
     }

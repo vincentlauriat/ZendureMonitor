@@ -96,7 +96,14 @@ struct ProjectionsView: View {
                         .labelsHidden()
                         .controlSize(.large)
                         .fixedSize()
-                        Text(settings.sky.label).font(.caption2).foregroundStyle(.secondary)
+                        Group {
+                            if settings.effectiveSky(inputs) != settings.sky {
+                                Text("Prévision indisponible : ciel clair")
+                            } else {
+                                Text(settings.sky.label)
+                            }
+                        }
+                        .font(.caption2).foregroundStyle(.secondary)
                     }
                     control("Maison") {
                         houseControl(inputs)
@@ -195,7 +202,7 @@ struct ProjectionsView: View {
 
     /// Départ (heures après le début) qui centre l'appareil sur le pic solaire prévu.
     static func sunniestStart(inputs: ProjectionInputs, hours: Double) -> Double {
-        let solar = (inputs.solar[.forecast] ?? []).prefix(96)
+        let solar = (inputs.solar[ScenarioSettings().effectiveSky(inputs)] ?? []).prefix(96)
         guard let peak = solar.max(by: { $0.watts < $1.watts }), peak.watts > 0 else { return 2 }
         let offset = peak.date.timeIntervalSince(inputs.start) / 3600 - hours / 2
         return min(max((offset * 4).rounded() / 4, 0), Double(inputs.horizonHours - 1))
