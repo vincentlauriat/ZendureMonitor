@@ -207,6 +207,7 @@ final class Monitor: ObservableObject {
             if historyServer != oldValue {
                 pushedSettings = nil
                 settingsRetry = nil
+                settingsEpoch += 1
                 serverCurves = [:]
                 serverTotals = [:]
                 serverCurveDays = []
@@ -332,6 +333,10 @@ final class Monitor: ObservableObject {
     /// Après un échec, le même contenu n'est pas renvoyé avant cette date.
     private var settingsRetry: (settings: InstallationSettings, after: Date)?
     private var isPushingSettings = false
+    /// Réglages arrivés pendant un envoi : envoyés juste après.
+    private var queuedSettings: InstallationSettings?
+    /// Change avec le collecteur ou son jeton : un envoi parti avant ne compte plus.
+    private var settingsEpoch = 0
     private var lastCurveSave: Date = .distantPast
     private var lastGridDrawNotify: Date = .distantPast
     private var recordNotifiedDay = ""
@@ -1016,6 +1021,7 @@ final class Monitor: ObservableObject {
         lastServerFetch = .distantPast
         pushedSettings = nil
         settingsRetry = nil
+        settingsEpoch += 1
         Task { await refreshHistoryFromServer() }
     }
 
@@ -1024,7 +1030,7 @@ final class Monitor: ObservableObject {
     /// Attente avant de renvoyer après un échec ; plus longue pour un
     /// collecteur trop ancien pour connaître `/settings` (404).
     static let settingsRetryDelay: TimeInterval = 10 * 60
-    static let settingsUnsupportedDelay: TimeInterval = 6 * 3600
+    static let settingsUnsupportedDelay: TimeInterval = 3600
 
     /// Publie l'installation sur le collecteur pour l'app iPhone, si elle a
     /// changé depuis le dernier envoi. Sans collecteur, ne fait rien.
@@ -1032,41 +1038,57 @@ final class Monitor: ObservableObject {
     @discardableResult
     func pushInstallationSettings(_ settings: InstallationSettings) async -> Bool {
         let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !server.isEmpty, !isPushingSettings,
-              let url = URL(string: "http://\(server)/settings") else { return false }
+        guard !server.isEmpty, let url = URL(string: "http://\(server)/settings") else { return false }
+        guard !isPushingSettings else {
+            queuedSettings = settings
+            return false
+        }
         let moment = now()
         if let pushed = pushedSettings {
             if pushed.settings.hasSameContent(as: settings) { return false }
             if pushed.settings.differsOnlyByGain(from: settings),
                moment.timeIntervalSince(pushed.at) < Self.gainOnlyPushInterval { return false }
         }
-        if let retry = settingsRetry, retry.settings.hasSameContent(as: settings), moment < retry.after {
+        // Le calage bouge à chaque calcul : il ne relance pas un envoi en échec.
+        if let retry = settingsRetry, moment < retry.after,
+           retry.settings.hasSameContent(as: settings) || retry.settings.differsOnlyByGain(from: settings) {
             return false
         }
-        guard let body = try? settings.encoded() else { return false }
+        guard let body = try? settings.encoded(), body.count <= InstallationSettings.maxBytes else {
+            settingsRetry = (settings, moment.addingTimeInterval(Self.settingsUnsupportedDelay))
+            return false
+        }
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let epoch = settingsEpoch
         isPushingSettings = true
-        defer { isPushingSettings = false }
         let status: Int?
         do {
             status = (try await collectorData(for: request).1 as? HTTPURLResponse)?.statusCode
         } catch {
             status = nil
         }
-        // Le collecteur a pu changer pendant l'envoi : ce résultat ne le concerne plus.
-        guard historyServer.trimmingCharacters(in: .whitespacesAndNewlines) == server else { return false }
-        if status == 200 {
-            pushedSettings = (settings, moment)
-            settingsRetry = nil
-            return true
+        isPushingSettings = false
+        var sent = false
+        // Collecteur ou jeton changé pendant l'envoi : ce résultat ne le concerne plus.
+        if epoch == settingsEpoch {
+            if status == 200 {
+                pushedSettings = (settings, moment)
+                settingsRetry = nil
+                sent = true
+            } else {
+                let delay = status == 404 || status == 405 || status == 501
+                    ? Self.settingsUnsupportedDelay : Self.settingsRetryDelay
+                settingsRetry = (settings, moment.addingTimeInterval(delay))
+            }
         }
-        let delay = status == 404 || status == 405 || status == 501
-            ? Self.settingsUnsupportedDelay : Self.settingsRetryDelay
-        settingsRetry = (settings, moment.addingTimeInterval(delay))
-        return false
+        if let queued = queuedSettings {
+            queuedSettings = nil
+            if await pushInstallationSettings(queued) { sent = true }
+        }
+        return sent
     }
 
     /// Requête vers le collecteur. Avec un jeton, il part en `Bearer` et une
@@ -1084,7 +1106,8 @@ final class Monitor: ObservableObject {
         } else if request.httpMethod == nil || request.httpMethod == "GET" {
             result = try await transport.data(from: request.url!)
         } else {
-            result = try await transport.data(for: request)
+            // Un corps n'est jamais rejoué vers l'hôte d'une redirection.
+            result = try await transport.dataWithoutRedirects(for: request)
         }
         let status = (result.1 as? HTTPURLResponse)?.statusCode
         collectorUnauthorized = status == 401

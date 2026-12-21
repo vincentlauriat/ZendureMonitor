@@ -18,6 +18,8 @@ final class InstallationSettingsTests: XCTestCase {
         XCTAssertEqual(settings.latitude, 12.35)
         XCTAssertEqual(settings.longitude, -6.54)
         XCTAssertNil(settings.arrays[0].placement)
+        XCTAssertEqual(settings.arrays[0].name, "")
+        XCTAssertEqual(settings.arrays[0].id, id)
         XCTAssertEqual(settings.arrays[0].peakWatts, 1800)
         XCTAssertEqual(settings.solarGain, 1.235)
         XCTAssertEqual(settings.shading[id.uuidString]?[0][0], 12.3)
@@ -31,7 +33,7 @@ final class InstallationSettingsTests: XCTestCase {
         XCTAssertEqual(object["version"] as? Int, 1)
         XCTAssertEqual(object["updatedAt"] as? Double, 1_000)
         XCTAssertNotNil((object["shading"] as? [String: Any])?[id.uuidString])
-        XCTAssertLessThan(data.count, 64 * 1024)
+        XCTAssertLessThan(data.count, InstallationSettings.maxBytes)
         XCTAssertEqual(InstallationSettings.decode(data), settings)
     }
 
@@ -58,5 +60,15 @@ final class InstallationSettingsTests: XCTestCase {
         var moved = make()
         moved.latitude = 1
         XCTAssertFalse(make().differsOnlyByGain(from: moved))
+    }
+
+    /// Six champs ombrés tiennent sous la limite du collecteur.
+    func testSixShadedArraysFitInTheCollectorLimit() throws {
+        let ids = (0..<6).map { _ in UUID() }
+        let profile = Shading.Profile(horizons: Array(repeating: (0..<360).map { Double($0 % 40) + 0.37 }, count: 5))
+        let settings = InstallationSettings(
+            latitude: 1, longitude: 1, arrays: ids.map { PanelArray(id: $0, peakWatts: 400) },
+            correction: SolarCorrection(gain: 1, shading: Dictionary(uniqueKeysWithValues: ids.map { ($0, profile) })))
+        XCTAssertLessThan(try settings.encoded().count, InstallationSettings.maxBytes)
     }
 }

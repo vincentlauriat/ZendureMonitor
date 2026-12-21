@@ -60,6 +60,11 @@ final class MonitorBehaviourTests: XCTestCase {
         func data(for request: URLRequest) async throws -> (Data, URLResponse) {
             try respond(request)
         }
+        private(set) var withoutRedirects = 0
+        func dataWithoutRedirects(for request: URLRequest) async throws -> (Data, URLResponse) {
+            lock.withLock { withoutRedirects += 1 }
+            return try respond(request)
+        }
         private func respond(_ request: URLRequest) throws -> (Data, URLResponse) {
             let url = request.url!
             let route: Result<(Data, Int), Error>? = lock.withLock {
@@ -803,7 +808,7 @@ final class MonitorBehaviourTests: XCTestCase {
     // MARK: - Réglages d'installation pour l'iPhone
 
     private func installation(gain: Double = 1.2, peak: Double = 1800) -> InstallationSettings {
-        InstallationSettings(latitude: 45.1234, longitude: 4.5678,
+        InstallationSettings(latitude: 0.5, longitude: 0.5,
                              arrays: [PanelArray(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000AA")!, peakWatts: peak)],
                              correction: SolarCorrection(gain: gain),
                              updatedAt: clock.now)
@@ -862,6 +867,32 @@ final class MonitorBehaviourTests: XCTestCase {
         XCTAssertEqual(settingsPuts().count, 2)
         await monitor.pushInstallationSettings(installation(peak: 2400))
         XCTAssertEqual(settingsPuts().count, 3)
+    }
+
+    /// Un calage qui bouge ne relance pas un envoi en échec avant le délai.
+    func testDriftingGainDoesNotBypassRetryDelay() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"error":"not found"}"#, status: 404)
+        await monitor.pushInstallationSettings(installation(gain: 1.2))
+        for step in 1...5 {
+            clock.advance(60)
+            await monitor.pushInstallationSettings(installation(gain: 1.2 + Double(step) / 1000))
+        }
+        XCTAssertEqual(settingsPuts().count, 1)
+        transport.fail("http://srv/settings")
+        await monitor.pushInstallationSettings(installation(peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 2)
+        clock.advance(60)
+        await monitor.pushInstallationSettings(installation(gain: 1.3, peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 2)
+    }
+
+    /// Sans jeton non plus, l'envoi ne suit pas de redirection.
+    func testSettingsPutNeverFollowsRedirects() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(transport.withoutRedirects, 1)
     }
 
     /// Avec un jeton, l'envoi porte `Bearer` ; sans collecteur, rien ne part.
