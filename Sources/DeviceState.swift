@@ -96,6 +96,14 @@ struct DeviceState {
         combined.updatedAt = states.map(\.updatedAt).min() ?? first.updatedAt
         return combined
     }
+
+    /// Plafond de charge AC de l'installation (W), pour les projections
+    /// seulement : la somme des appareils, nil dès que l'un d'eux ne le donne
+    /// pas ou annonce 0. L'agrégat de `combine`, lui, n'en porte pas.
+    static func totalInputLimit(_ states: [DeviceState]) -> Double? {
+        let limits = states.compactMap(\.inputLimit).filter { $0 > 0 }
+        return limits.isEmpty || limits.count < states.count ? nil : limits.reduce(0, +)
+    }
 }
 
 /// Dernière lecture d'un SolarFlow de l'installation — alimente la carte

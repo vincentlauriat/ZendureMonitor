@@ -94,9 +94,9 @@ final class ProjectionService: ObservableObject {
 
         // Les `@Published` émettent avant l'écriture : le recalcul est reporté
         // d'un tour (et regroupé) pour lire les nouvelles valeurs.
-        monitor.$state
-            .map { state in
-                "\(state?.electricLevel ?? -1)|\(state?.socMin ?? -1)|\(state?.socMax ?? -1)|\(state?.outputLimit ?? -1)|\(state?.inputLimit ?? -1)"
+        monitor.$state.combineLatest(monitor.$devices)
+            .map { state, devices in
+                "\(state?.electricLevel ?? -1)|\(state?.socMin ?? -1)|\(state?.socMax ?? -1)|\(state?.outputLimit ?? -1)|\(DeviceState.totalInputLimit(devices.compactMap(\.state)) ?? -1)"
             }
             .removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.requestRefresh() }
@@ -166,10 +166,15 @@ final class ProjectionService: ObservableObject {
     /// et comme l'app iPhone, qui lit le même collecteur.
     func currentSource(now: Date = .now) -> Source {
         let arrays = PanelArrayStore.load(from: defaults)
+        var battery = monitor.state.map { BatteryReading($0) }
+        // L'agrégat de plusieurs appareils n'a pas de limite de charge : on l'additionne ici.
+        if monitor.devices.count > 1 {
+            battery?.inputLimit = DeviceState.totalInputLimit(monitor.devices.compactMap(\.state))
+        }
         return Source(now: now, latitude: location.lat, longitude: location.lon,
                       arrays: arrays, hourlyCloud: weather.weather?.hourlyCloud ?? [],
                       weatherError: weather.lastError, recentDays: recentDays,
-                      todayCurves: monitor.mergedTodayCurves, battery: monitor.state.map { BatteryReading($0) },
+                      todayCurves: monitor.mergedTodayCurves, battery: battery,
                       shading: shadingProfiles(for: arrays), previousGain: storedGain(for: arrays))
     }
 

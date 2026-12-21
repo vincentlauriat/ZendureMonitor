@@ -365,6 +365,24 @@ final class ProjectionServiceTests: XCTestCase {
         XCTAssertEqual(today.solar.means, monitor.mergedTodayCurves.solar.means)
     }
 
+    /// Avec deux SolarFlow, l'agrégat n'a pas de limite de charge : les
+    /// projections additionnent celles des appareils, sauf si l'une manque.
+    func testInputLimitAddsUpSeveralDevices() {
+        let (service, monitor, _) = makeService()
+        func reading(_ id: String, _ limit: Double?) -> DeviceReading {
+            var state = device()
+            state.inputLimit = limit
+            return DeviceReading(id: id, name: id, state: state)
+        }
+        for (limits, expected) in [([800, 1200], 2000), ([800, nil], nil), ([800, 0], nil), ([800], 800)]
+            as [([Double?], Double?)] {
+            let devices = limits.enumerated().map { reading("SN\($0.offset)", $0.element) }
+            monitor.devices = devices
+            monitor.state = DeviceState.combine(devices.compactMap(\.state))
+            XCTAssertEqual(service.currentSource().battery?.inputLimit, expected)
+        }
+    }
+
     func testNoSnapshotBeforeRecentDaysAreLoaded() async {
         let (service, _, _) = makeService()
         service.refresh()

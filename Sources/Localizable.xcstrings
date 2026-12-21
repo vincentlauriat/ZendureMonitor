@@ -802,8 +802,8 @@
     "Niveau visé" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Target level" } } }
     },
-    "Pendant les heures creuses, la batterie charge depuis le réseau à %@ (limite de charge de l'appareil) jusqu'au niveau visé. Simulation seulement : rien n'est envoyé à l'appareil." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "During off-peak hours, the battery charges from the grid at %@ (the device's charge limit) up to the target level. Simulation only: nothing is sent to the device." } } }
+    "Pendant les heures creuses, la batterie charge depuis le réseau à %@ (limite de charge de l'installation) jusqu'au niveau visé. Simulation seulement : rien n'est envoyé à l'appareil." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "During off-peak hours, the battery charges from the grid at %@ (the installation's charge limit) up to the target level. Simulation only: nothing is sent to the device." } } }
     },
     "La limite de charge de l'appareil n'est pas connue : la charge depuis le réseau ne peut pas être simulée." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The device's charge limit is not known: charging from the grid cannot be simulated." } } }

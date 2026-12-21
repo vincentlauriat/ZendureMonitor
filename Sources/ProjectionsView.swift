@@ -337,7 +337,7 @@ struct ProjectionsView: View {
                    in: 10...upper, step: 5,
                    text: "\(Int(target.rounded())) %", isDefault: !settings.gridCharging)
                 .disabled(!settings.gridCharging)
-            Text("Pendant les heures creuses, la batterie charge depuis le réseau à \(Format.watts(inputLimit)) (limite de charge de l'appareil) jusqu'au niveau visé. Simulation seulement : rien n'est envoyé à l'appareil.")
+            Text("Pendant les heures creuses, la batterie charge depuis le réseau à \(Format.watts(inputLimit)) (limite de charge de l'installation) jusqu'au niveau visé. Simulation seulement : rien n'est envoyé à l'appareil.")
                 .font(.caption2).foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
