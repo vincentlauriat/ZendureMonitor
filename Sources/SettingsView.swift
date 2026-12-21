@@ -138,21 +138,27 @@ private struct OffPeakSection: View {
 
     private func quarterPicker(_ label: LocalizedStringKey, _ index: Int,
                                _ keyPath: WritableKeyPath<Tariff.TimeRange, Int>) -> some View {
-        Picker(label, selection: Binding(
-            get: {
-                guard monitor.offPeakRanges.indices.contains(index) else { return 0 }
-                let minute = monitor.offPeakRanges[index][keyPath: keyPath]
-                return Int((Double(minute) / 15).rounded()) * 15 % 1440
-            },
-            set: { minute in
-                guard monitor.offPeakRanges.indices.contains(index) else { return }
-                monitor.offPeakRanges[index][keyPath: keyPath] = minute
-            })) {
-            ForEach(Self.quarters, id: \.self) { minute in
-                Text(verbatim: String(format: "%02d:%02d", minute / 60, minute % 60)).tag(minute)
+        // Libellé à part : dans un formulaire groupé, celui du `Picker` élargit la
+        // ligne au-delà de la fenêtre.
+        HStack(spacing: 4) {
+            Text(label)
+            Picker(label, selection: Binding(
+                get: {
+                    guard monitor.offPeakRanges.indices.contains(index) else { return 0 }
+                    let minute = monitor.offPeakRanges[index][keyPath: keyPath]
+                    return Int((Double(minute) / 15).rounded()) * 15 % 1440
+                },
+                set: { minute in
+                    guard monitor.offPeakRanges.indices.contains(index) else { return }
+                    monitor.offPeakRanges[index][keyPath: keyPath] = minute
+                })) {
+                ForEach(Self.quarters, id: \.self) { minute in
+                    Text(verbatim: String(format: "%02d:%02d", minute / 60, minute % 60)).tag(minute)
+                }
             }
+            .labelsHidden()
+            .fixedSize()
         }
-        .fixedSize()
     }
 
     /// Deuxième plage proposée : en soirée (20:00–22:00, soleil couché ou
