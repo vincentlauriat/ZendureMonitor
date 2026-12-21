@@ -205,6 +205,8 @@ final class Monitor: ObservableObject {
             lastServerFetch = .distantPast
             // Les mesures de l'ancien collecteur ne doivent pas rester affichées.
             if historyServer != oldValue {
+                pushedSettings = nil
+                settingsRetry = nil
                 serverCurves = [:]
                 serverTotals = [:]
                 serverCurveDays = []
@@ -325,6 +327,11 @@ final class Monitor: ObservableObject {
     private var batteryAlerts = BatteryAlerts()
     private var lastWidgetReload: Date = .distantPast
     private var lastServerFetch: Date = .distantPast
+    /// Réglages d'installation déjà envoyés au collecteur, et quand.
+    private var pushedSettings: (settings: InstallationSettings, at: Date)?
+    /// Après un échec, le même contenu n'est pas renvoyé avant cette date.
+    private var settingsRetry: (settings: InstallationSettings, after: Date)?
+    private var isPushingSettings = false
     private var lastCurveSave: Date = .distantPast
     private var lastGridDrawNotify: Date = .distantPast
     private var recordNotifiedDay = ""
@@ -1007,19 +1014,77 @@ final class Monitor: ObservableObject {
         }
         hasCollectorToken = collectorToken != nil
         lastServerFetch = .distantPast
+        pushedSettings = nil
+        settingsRetry = nil
         Task { await refreshHistoryFromServer() }
+    }
+
+    /// Un calage seul ne se renvoie pas plus souvent : il bouge un peu à chaque calcul.
+    static let gainOnlyPushInterval: TimeInterval = 15 * 60
+    /// Attente avant de renvoyer après un échec ; plus longue pour un
+    /// collecteur trop ancien pour connaître `/settings` (404).
+    static let settingsRetryDelay: TimeInterval = 10 * 60
+    static let settingsUnsupportedDelay: TimeInterval = 6 * 3600
+
+    /// Publie l'installation sur le collecteur pour l'app iPhone, si elle a
+    /// changé depuis le dernier envoi. Sans collecteur, ne fait rien.
+    /// Renvoie vrai quand un envoi a réussi.
+    @discardableResult
+    func pushInstallationSettings(_ settings: InstallationSettings) async -> Bool {
+        let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !server.isEmpty, !isPushingSettings,
+              let url = URL(string: "http://\(server)/settings") else { return false }
+        let moment = now()
+        if let pushed = pushedSettings {
+            if pushed.settings.hasSameContent(as: settings) { return false }
+            if pushed.settings.differsOnlyByGain(from: settings),
+               moment.timeIntervalSince(pushed.at) < Self.gainOnlyPushInterval { return false }
+        }
+        if let retry = settingsRetry, retry.settings.hasSameContent(as: settings), moment < retry.after {
+            return false
+        }
+        guard let body = try? settings.encoded() else { return false }
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        isPushingSettings = true
+        defer { isPushingSettings = false }
+        let status: Int?
+        do {
+            status = (try await collectorData(for: request).1 as? HTTPURLResponse)?.statusCode
+        } catch {
+            status = nil
+        }
+        // Le collecteur a pu changer pendant l'envoi : ce résultat ne le concerne plus.
+        guard historyServer.trimmingCharacters(in: .whitespacesAndNewlines) == server else { return false }
+        if status == 200 {
+            pushedSettings = (settings, moment)
+            settingsRetry = nil
+            return true
+        }
+        let delay = status == 404 || status == 405 || status == 501
+            ? Self.settingsUnsupportedDelay : Self.settingsRetryDelay
+        settingsRetry = (settings, moment.addingTimeInterval(delay))
+        return false
     }
 
     /// Requête vers le collecteur. Avec un jeton, il part en `Bearer` et une
     /// redirection n'est jamais suivie, pour qu'il ne parte pas vers un autre hôte.
     private func collectorData(from url: URL) async throws -> (Data, URLResponse) {
+        try await collectorData(for: URLRequest(url: url))
+    }
+
+    private func collectorData(for request: URLRequest) async throws -> (Data, URLResponse) {
         let result: (Data, URLResponse)
         if let token = collectorToken {
-            var request = URLRequest(url: url)
+            var request = request
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             result = try await transport.dataWithoutRedirects(for: request)
+        } else if request.httpMethod == nil || request.httpMethod == "GET" {
+            result = try await transport.data(from: request.url!)
         } else {
-            result = try await transport.data(from: url)
+            result = try await transport.data(for: request)
         }
         let status = (result.1 as? HTTPURLResponse)?.statusCode
         collectorUnauthorized = status == 401
