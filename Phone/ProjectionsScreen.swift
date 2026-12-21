@@ -7,6 +7,7 @@ import ZendureCore
 /// d'un côté du pli, courbe de l'autre (même découpage que `NowScreen`).
 struct ProjectionsScreen: View {
     @Environment(NowModel.self) private var source
+    @Environment(\.scenePhase) private var scenePhase
     let model: ProjectionsModel
     @State private var lastFold: (size: CGSize, frame: CGRect)?
 
@@ -22,8 +23,12 @@ struct ProjectionsScreen: View {
             }
             .navigationTitle("Projections")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: source.server) { await model.run(source: source) }
-            .onChange(of: source.now.flatMap { BatteryReading(collector: $0) }) {
+            .task(id: scenePhase == .active ? source.server : nil) {
+                guard scenePhase == .active else { return }
+                await model.run(source: source)
+            }
+            // Nil hors relevé en direct : le retour du collecteur relance aussi le calcul.
+            .onChange(of: source.status == .live ? source.now.flatMap { BatteryReading(collector: $0) } : nil) {
                 model.batteryChanged(source: source)
             }
         }
@@ -153,14 +158,18 @@ struct ProjectionsContent: View {
             return ("arrow.down.circle", String(localized: "Mets à jour le collecteur pour voir les projections."))
         case .noSettings:
             return ("desktopcomputer",
-                    String(localized: "Ouvre Zendure Monitor sur le Mac pour partager l'installation (panneaux, position) avec l'iPhone."))
+                    String(localized: "Ouvre Zendure Monitor sur le Mac et renseigne la position et les panneaux (Réglages → Installation) pour les partager avec l'iPhone."))
+        case .paused(let lastMeasure):
+            if let lastMeasure {
+                return ("pause.circle",
+                        String(localized: "Dernière mesure à \(Self.hourFormatter.string(from: lastMeasure)) — projection en pause tant que le collecteur ne répond pas."))
+            }
+            return ("pause.circle", String(localized: "Projection en pause tant que le collecteur ne répond pas."))
         case .failed(let reason):
             return ("wifi.exclamationmark", reason)
         case .ready:
+            // Le Mac ne publie jamais d'installation sans position ni panneaux.
             guard let inputs = model.inputs else { return (nil, String(localized: "Calcul des projections…")) }
-            if !inputs.hasSite || !inputs.hasPanelArrays {
-                return ("sun.max", String(localized: "Renseigne la position et les champs de panneaux sur le Mac (Réglages → Installation)."))
-            }
             if !inputs.hasConsumption {
                 return ("house", String(localized: "La projection attend quelques jours de mesures de consommation."))
             }
@@ -188,7 +197,9 @@ struct ProjectionsContent: View {
             Text("Niveau de la batterie").font(.headline)
             if let pair = model.pair, let inputs = model.inputs {
                 ProjectionChart(storage: pair.scenario.storage,
-                                reference: model.effectiveSky == .forecast ? [] : pair.reference.storage.levels,
+                                // Sans prévision, la référence est la courbe elle-même : rien à comparer.
+                                reference: model.forecastMissing || model.effectiveSky == .forecast
+                                    ? [] : pair.reference.storage.levels,
                                 domain: inputs.start...inputs.end, axisHours: inputs.horizonHours > 24 ? 12 : 6)
                     .frame(height: height)
                 Text("Réserve \(Int(pair.scenario.storage.floor.rounded())) % · plafond \(Int(pair.scenario.storage.ceiling.rounded())) %")

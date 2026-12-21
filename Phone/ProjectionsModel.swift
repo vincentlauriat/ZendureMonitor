@@ -8,9 +8,10 @@ import ZendureCore
 /// météo Open-Meteo à la position publiée, batterie lue dans `/now`.
 ///
 /// Recalcul : quand niveau, réserve, plafond ou limite de sortie changent
-/// (`batteryChanged`), sinon au plus une fois par minute (`run`). Changer
-/// d'horizon ou de ciel ne refait que la simulation. Tout résultat d'un
-/// collecteur remplacé entre-temps est jeté.
+/// (`batteryChanged`, au plus toutes les 15 s), sinon au plus une fois par
+/// minute (`run`). Changer d'horizon ou de ciel ne refait que la simulation.
+/// Tout résultat d'un collecteur remplacé entre-temps est jeté, et une
+/// batterie qui n'est plus relevée met la projection en pause.
 @MainActor
 @Observable
 final class ProjectionsModel {
@@ -22,6 +23,9 @@ final class ProjectionsModel {
         case collectorTooOld
         /// Le Mac n'a pas encore publié l'installation.
         case noSettings
+        /// Le collecteur ne répond plus : la dernière mesure (heure) ne vaut
+        /// plus pour une projection qui part de maintenant.
+        case paused(lastMeasure: Date?)
         case failed(String)
         case ready
     }
@@ -40,11 +44,11 @@ final class ProjectionsModel {
     private(set) var result: ProjectionCalculator.Result?
     private(set) var pair: Outcome.Pair?
     private(set) var weatherError: String?
-    private(set) var computedAt: Date?
 
-    /// Open-Meteo, remplaçable dans les tests.
+    /// Open-Meteo, remplaçable dans les tests. Délai court : la première
+    /// projection s'affiche sans elle, la prévision la complète ensuite.
     var fetchWeather: @Sendable (Double, Double) async throws -> OpenMeteo.Weather = { latitude, longitude in
-        try await OpenMeteo.fetch(latitude: latitude, longitude: longitude)
+        try await OpenMeteo.fetch(latitude: latitude, longitude: longitude, timeout: 15)
     }
 
     /// Collecteur auquel appartient l'état ci-dessous.
@@ -56,21 +60,40 @@ final class ProjectionsModel {
     private var recentDaysLoadedAt = Date.distantPast
     private var weather: OpenMeteo.Weather?
     private var weatherFor: (lat: Double, lon: Double)?
+    private var lastBatteryRecompute = Date.distantPast
+    private var pendingBattery: Task<Void, Never>?
+    private var pendingReload: Task<Void, Never>?
 
     static let recentDayCount = 7
     static let settingsInterval: TimeInterval = 600
     static let recentDaysInterval: TimeInterval = 3600
     static let weatherInterval: TimeInterval = 1800
+    /// Délai minimal entre deux recalculs dus à la batterie (le dernier état gagne).
+    static let batteryThrottle: TimeInterval = 15
+    /// Au-delà, la dernière mesure ne représente plus la batterie maintenant.
+    static let maxBatteryAge: TimeInterval = 120
 
     /// Entrées de l'horizon choisi.
     var inputs: ProjectionInputs? { result?.inputs[horizonHours] }
 
-    /// La prévision météo manque (chargement ou erreur) : le ciel « Prévision » n'a pas de courbe.
-    var forecastMissing: Bool { inputs.map { $0.solar[.forecast]?.isEmpty != false } ?? false }
+    /// La prévision météo manque (chargement ou erreur) alors qu'une
+    /// installation est connue : le ciel « Prévision » n'a pas de courbe.
+    var forecastMissing: Bool {
+        guard let inputs, inputs.hasSite, inputs.hasPanelArrays else { return false }
+        return inputs.solar[.forecast]?.isEmpty != false
+    }
 
     /// Ciel réellement calculé : « Prévision » sans météo passe au repli.
     var effectiveSky: ScenarioSettings.Sky {
         sky == .forecast && forecastMissing ? Self.fallbackSky : sky
+    }
+
+    /// Batterie d'un relevé en direct et récent ; nil sinon.
+    static func liveBattery(_ source: NowModel, at date: Date = Date()) -> BatteryReading? {
+        guard source.status == .live, let updatedAt = source.updatedAt,
+              date.timeIntervalSince(updatedAt) < maxBatteryAge,
+              let now = source.now, Double(now.age) < maxBatteryAge else { return nil }
+        return BatteryReading(collector: now)
     }
 
     /// Boucle d'une minute, tant que l'écran est affiché.
@@ -81,23 +104,45 @@ final class ProjectionsModel {
         }
     }
 
-    /// Le niveau ou les réglages de la batterie ont changé : recalcul sans réseau.
+    /// L'adresse du collecteur a changé : rien de l'ancien ne reste affiché,
+    /// même sur un onglet masqué.
+    func sourceChanged(_ source: NowModel) {
+        let address = source.server.trimmingCharacters(in: .whitespacesAndNewlines)
+        if address != server { reset(for: address) }
+    }
+
+    /// Le niveau ou les réglages de la batterie ont changé : recalcul sans
+    /// réseau, au plus toutes les `batteryThrottle` secondes.
     func batteryChanged(source: NowModel) {
         guard source.server.trimmingCharacters(in: .whitespacesAndNewlines) == server, settings != nil else { return }
-        recompute(source: source)
+        let wait = Self.batteryThrottle - Date().timeIntervalSince(lastBatteryRecompute)
+        guard wait > 0 else {
+            lastBatteryRecompute = Date()
+            recompute(source: source)
+            return
+        }
+        guard pendingBattery == nil else { return }
+        pendingBattery = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
+            self.pendingBattery = nil
+            self.batteryChanged(source: source)
+        }
     }
 
     /// Recharge ce qui a vieilli (installation, jours récents, météo) puis recalcule.
     func update(source: NowModel, now: Date = Date()) async {
-        let address = source.server.trimmingCharacters(in: .whitespacesAndNewlines)
-        if address != server { reset(for: address) }
+        sourceChanged(source)
+        let address = server
         guard !address.isEmpty else {
             status = .notConfigured
             return
         }
+        let daysKey = "\(address)|\(DayKey.string(from: now))"
         if source.isDemo {
             settings = DemoData.settings()
             recentDays = DemoData.recentDays(count: Self.recentDayCount, now: now)
+            recentDaysKey = daysKey
             weather = DemoData.weather(now: now)
             weatherError = nil
             recompute(source: source, now: now)
@@ -107,7 +152,10 @@ final class ProjectionsModel {
             status = .notConfigured
             return
         }
-        if result == nil { status = .loading }
+        if result == nil {
+            // Une pause en cours reste affichée pendant le rechargement.
+            if case .paused = status {} else { status = .loading }
+        }
         // Une réponse d'un collecteur remplacé, ou d'une tâche annulée, ne touche à rien.
         func isCurrent() -> Bool { !Task.isCancelled && address == server }
         do {
@@ -125,8 +173,6 @@ final class ProjectionsModel {
                 settings = fetched
                 settingsFetchedAt = now
             }
-            let today = DayKey.string(from: now)
-            let daysKey = "\(address)|\(today)"
             if recentDaysKey != daysKey || now.timeIntervalSince(recentDaysLoadedAt) >= Self.recentDaysInterval {
                 let days = try await loadRecentDays(client: client, before: now)
                 guard isCurrent() else { return }
@@ -134,6 +180,8 @@ final class ProjectionsModel {
                 recentDaysKey = daysKey
                 recentDaysLoadedAt = now
             }
+            // Première projection sans attendre la météo (repli annoncé), complétée à son arrivée.
+            if result == nil { recompute(source: source, now: now) }
             if let settings { await refreshWeather(latitude: settings.latitude, longitude: settings.longitude, now: now) }
             guard isCurrent() else { return }
             recompute(source: source, now: now)
@@ -147,15 +195,25 @@ final class ProjectionsModel {
     }
 
     /// Courbes des jours qui précèdent aujourd'hui, le plus récent d'abord
-    /// (comme `Monitor.loadRecentCurves`) ; un jour inconnu du collecteur est sauté.
+    /// (comme `Monitor.loadRecentCurves`). Un jour absent, en erreur ou
+    /// incomplet est sauté ; seuls un jeton refusé et l'annulation arrêtent tout.
     private func loadRecentDays(client: CollectorClient, before now: Date) async throws -> [DayCurves] {
         let calendar = Calendar.current
         var days: [DayCurves] = []
         for offset in 1...Self.recentDayCount {
+            try Task.checkCancellation()
             guard let date = calendar.date(byAdding: .day, value: -offset, to: now) else { break }
+            let key = DayKey.string(from: date)
             do {
-                days.append(try await client.curves(day: DayKey.string(from: date)))
-            } catch CollectorClient.Failure.http(404) {
+                let curves = try await client.curves(day: key)
+                if curves.day == key, curves.isValid { days.append(curves) }
+            } catch CollectorClient.Failure.unauthorized {
+                throw CollectorClient.Failure.unauthorized
+            } catch let error as URLError where error.code == .cancelled {
+                throw error
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
                 continue
             }
         }
@@ -187,17 +245,36 @@ final class ProjectionsModel {
     func recompute(source: NowModel, now: Date = Date()) {
         guard let settings else { return }
         let today = DayKey.string(from: now)
+        // Passé minuit, les jours récents sont ceux de la veille : les recharger d'abord.
+        guard recentDaysKey == "\(server)|\(today)" else {
+            reload(source: source)
+            return
+        }
+        // Une mesure ancienne ne vaut pas pour une projection qui part de maintenant.
+        if source.now != nil, Self.liveBattery(source, at: now) == nil {
+            clearResult()
+            status = .paused(lastMeasure: source.now.map { Date(timeIntervalSince1970: TimeInterval($0.ts)) })
+            return
+        }
         let todayCurves = source.curves.flatMap { $0.day == today ? $0 : nil } ?? DayCurves(day: today)
-        let battery = source.now.flatMap { BatteryReading(collector: $0) }
         let input = ProjectionSource(
             now: now, latitude: settings.latitude, longitude: settings.longitude, arrays: settings.arrays,
             hourlyCloud: weather?.hourlyCloud ?? [], weatherError: weatherError, recentDays: recentDays,
-            todayCurves: todayCurves, battery: battery, shading: settings.correction.shading,
-            previousGain: settings.solarGain)
+            todayCurves: todayCurves, battery: Self.liveBattery(source, at: now),
+            shading: settings.correction.shading,
+            // Comme le calage gardé par le Mac : seulement dans les bornes plausibles.
+            previousGain: SolarGain.bounds.contains(settings.solarGain) ? settings.solarGain : nil)
         result = ProjectionCalculator.result(input)
-        computedAt = now
         status = .ready
         updatePair()
+    }
+
+    private func reload(source: NowModel) {
+        guard pendingReload == nil else { return }
+        pendingReload = Task { [weak self] in
+            await self?.update(source: source)
+            self?.pendingReload = nil
+        }
     }
 
     private func updatePair() {
@@ -210,7 +287,6 @@ final class ProjectionsModel {
     private func clearResult() {
         result = nil
         pair = nil
-        computedAt = nil
     }
 
     private func reset(for address: String) {
@@ -224,6 +300,11 @@ final class ProjectionsModel {
         weather = nil
         weatherFor = nil
         weatherError = nil
+        pendingBattery?.cancel()
+        pendingBattery = nil
+        pendingReload?.cancel()
+        pendingReload = nil
+        lastBatteryRecompute = .distantPast
         status = .idle
     }
 }

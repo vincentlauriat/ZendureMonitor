@@ -51,6 +51,8 @@ struct RootView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsSheet().environment(model)
         }
+        // Un autre collecteur : la projection de l'ancien disparaît, onglet affiché ou non.
+        .onChange(of: model.server) { projections.sourceChanged(model) }
         .task(id: scenePhase == .active ? model.server : nil) {
             guard scenePhase == .active else { return }
             await model.run()

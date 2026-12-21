@@ -2,17 +2,28 @@ import XCTest
 import ZendureCore
 @testable import ZendureMonitorPhone
 
-/// Réponses HTTP figées pour `CollectorClient` (statut et corps par chemin).
+/// Réponses HTTP figées pour `CollectorClient` : statut et corps par requête.
+/// L'état partagé est protégé par un verrou (tests éventuellement parallèles).
 final class StubProtocol: URLProtocol {
-    nonisolated(unsafe) static var responses: [String: (Int, String)] = [:]
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var handler: @Sendable (URL) -> (Int, String) = { _ in (404, "{}") }
+
+    /// Remplace les réponses : `handler` reçoit l'URL demandée.
+    static func respond(_ handler: @escaping @Sendable (URL) -> (Int, String)) {
+        lock.withLock { Self.handler = handler }
+    }
+
+    static func respond(_ responses: [String: (Int, String)]) {
+        respond { url in responses[url.path] ?? (404, #"{"error":"not found"}"#) }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let path = request.url?.path ?? ""
-        let (status, body) = Self.responses[path] ?? (404, #"{"error":"not found"}"#)
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let url = request.url!
+        let (status, body) = Self.lock.withLock { Self.handler }(url)
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -20,12 +31,14 @@ final class StubProtocol: URLProtocol {
 
     override func stopLoading() {}
 
-    static func client() -> CollectorClient {
+    static func session() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
-        var client = CollectorClient(server: "collector.test:8897", token: nil)
-        client.session = URLSession(configuration: config)
-        return client
+        return URLSession(configuration: config)
+    }
+
+    static func client() -> CollectorClient {
+        CollectorClient(server: "collector.test:8897", token: nil, session: session())
     }
 }
 
@@ -67,18 +80,18 @@ final class CollectorProjectionPayloadTests: XCTestCase {
     }
 
     func testSettingsNotPushedYetIsNil() async throws {
-        StubProtocol.responses = ["/settings": (404, #"{"error":"no settings"}"#)]
+        StubProtocol.respond(["/settings": (404, #"{"error":"no settings"}"#)])
         let settings = try await StubProtocol.client().settings()
         XCTAssertNil(settings)
     }
 
     func testSettingsDecodeAndUnreadableFails() async throws {
         let data = try DemoData.settings().encoded()
-        StubProtocol.responses = ["/settings": (200, String(decoding: data, as: UTF8.self))]
+        StubProtocol.respond(["/settings": (200, String(decoding: data, as: UTF8.self))])
         let settings = try await StubProtocol.client().settings()
         XCTAssertEqual(settings?.arrays.count, 2)
 
-        StubProtocol.responses = ["/settings": (200, #"{"version":99}"#)]
+        StubProtocol.respond(["/settings": (200, #"{"version":99}"#)])
         do {
             _ = try await StubProtocol.client().settings()
             XCTFail("une installation illisible doit échouer")
@@ -130,17 +143,107 @@ final class ProjectionsModelTests: XCTestCase {
         XCTAssertNil(model.pair)
     }
 
-    func testChangingCollectorDropsTheResult() async {
+    func testChangingCollectorDropsTheResultAtOnce() async {
         let (source, model) = await Self.demoModels()
         XCTAssertNotNil(model.pair)
         source.server = "collector.invalid:1"
-        model.batteryChanged(source: source)
-        XCTAssertNotNil(model.pair, "un autre collecteur ne recalcule rien avant son propre chargement")
-        let task = Task { await model.update(source: source) }
-        task.cancel()
-        await task.value
+        // Ce que fait RootView au changement d'adresse, onglet affiché ou non.
+        model.sourceChanged(source)
         XCTAssertNil(model.pair)
         XCTAssertNil(model.settings)
+        model.batteryChanged(source: source)
+        XCTAssertNil(model.pair, "rien n'est recalculé avant le chargement du nouveau collecteur")
+    }
+
+    // MARK: - Collecteur simulé
+
+    private struct WeatherDown: Error {}
+
+    /// Collecteur simulé : `/now` (âge en s), `/settings` et 7 jours de
+    /// courbes de démonstration ; `override` remplace des réponses par chemin
+    /// (ou par jour pour `/curves`).
+    private func collector(age: Int = 2, override: [String: (Int, String)] = [:]) async throws
+        -> (NowModel, ProjectionsModel) {
+        var now = DemoData.now
+        now.ts = Int(Date().timeIntervalSince1970) - age
+        now.age = age
+        let encoder = JSONEncoder()
+        let nowJSON = String(decoding: try encoder.encode(now), as: UTF8.self)
+        let settingsJSON = String(decoding: try DemoData.settings().encoded(), as: UTF8.self)
+        var days: [String: String] = [:]
+        for day in DemoData.recentDays() { days[day.day] = String(decoding: try encoder.encode(day), as: UTF8.self) }
+        let fixedDays = days
+        StubProtocol.respond { url in
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            let day = query?.first { $0.name == "day" }?.value ?? ""
+            if let response = override[url.path] ?? override[day] { return response }
+            switch url.path {
+            case "/now": return (200, nowJSON)
+            case "/settings": return (200, settingsJSON)
+            case "/curves": return fixedDays[day].map { (200, $0) } ?? (404, "{}")
+            default: return (404, "{}")
+            }
+        }
+        let source = NowModel(defaults: UserDefaults(suiteName: "projections-\(UUID().uuidString)")!)
+        source.session = StubProtocol.session()
+        source.server = "collector.test:8897"
+        await source.refresh()
+        let model = ProjectionsModel()
+        model.fetchWeather = { _, _ in DemoData.weather() }
+        return (source, model)
+    }
+
+    func testMacNotPushedYetVersusOlderCollector() async throws {
+        let (source, model) = try await collector(override: [
+            "/settings": (404, #"{"error":"no settings"}"#),
+            "/health": (200, #"{"ok":true,"devices":[],"features":["now","settings"]}"#),
+        ])
+        await model.update(source: source)
+        XCTAssertEqual(model.status, .noSettings)
+
+        let (olderSource, olderModel) = try await collector(override: [
+            "/settings": (404, #"{"error":"not found"}"#),
+            "/health": (200, #"{"ok":true,"devices":[]}"#),
+        ])
+        await olderModel.update(source: olderSource)
+        XCTAssertEqual(olderModel.status, .collectorTooOld)
+    }
+
+    func testRefusedTokenFails() async throws {
+        let (source, model) = try await collector(override: ["/settings": (401, "{}")])
+        await model.update(source: source)
+        XCTAssertEqual(model.status, .failed(CollectorClient.Failure.unauthorized.localizedDescription))
+        XCTAssertNil(model.pair)
+    }
+
+    func testWeatherFailureFallsBackToClearSky() async throws {
+        let (source, model) = try await collector()
+        model.fetchWeather = { _, _ in throw WeatherDown() }
+        await model.update(source: source)
+        XCTAssertEqual(model.status, .ready)
+        XCTAssertNotNil(model.weatherError)
+        XCTAssertTrue(model.forecastMissing)
+        XCTAssertEqual(model.effectiveSky, .clear)
+        XCTAssertNotNil(model.pair)
+    }
+
+    func testOneFailingDayIsSkipped() async throws {
+        let yesterday = DayKey.string(from: Calendar.current.date(byAdding: .day, value: -1, to: Date())!)
+        let (source, model) = try await collector(override: [yesterday: (500, "{}")])
+        await model.update(source: source)
+        XCTAssertEqual(model.status, .ready)
+        XCTAssertNotNil(model.pair)
+        XCTAssertEqual(model.sky, .forecast)
+        XCTAssertFalse(model.forecastMissing)
+    }
+
+    func testStaleBatteryPausesTheProjection() async throws {
+        let (source, model) = try await collector(age: 600)
+        XCTAssertEqual(source.status, .stale(seconds: 600))
+        await model.update(source: source)
+        guard case .paused(let last) = model.status else { return XCTFail("\(model.status)") }
+        XCTAssertNotNil(last)
+        XCTAssertNil(model.pair)
     }
 
     func testVerdictWording() {

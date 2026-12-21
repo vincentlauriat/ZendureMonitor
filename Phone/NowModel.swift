@@ -40,6 +40,8 @@ final class NowModel {
     private(set) var curves: DayCurves?
     private(set) var status: Status = .notConfigured
     private(set) var updatedAt: Date?
+    /// Session des requêtes au collecteur (remplacée dans les tests).
+    var session: URLSession = CollectorClient.session
 
     private let defaults: UserDefaults
     private var token: String?
@@ -63,7 +65,7 @@ final class NowModel {
     var client: CollectorClient? {
         let address = server.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !address.isEmpty, address != Self.demoServer else { return nil }
-        return CollectorClient(server: address, token: token)
+        return CollectorClient(server: address, token: token, session: session)
     }
 
     /// Autosuffisance depuis minuit (nil sans Smart CT suffisant).
@@ -100,7 +102,7 @@ final class NowModel {
             return
         }
         if now == nil { status = .loading }
-        let client = CollectorClient(server: address, token: token)
+        let client = CollectorClient(server: address, token: token, session: session)
         // Une réponse (ou une erreur) d'une adresse remplacée, ou d'une requête
         // annulée, ne touche pas à l'état.
         func isCurrent() -> Bool {
