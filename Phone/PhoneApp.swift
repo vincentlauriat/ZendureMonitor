@@ -8,7 +8,7 @@ struct PhoneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NowScreen()
+            RootView()
                 .environment(model)
         }
     }

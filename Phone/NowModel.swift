@@ -57,6 +57,14 @@ final class NowModel {
     }
 
     var isConfigured: Bool { !server.trimmingCharacters(in: .whitespaces).isEmpty }
+    var isDemo: Bool { server.trimmingCharacters(in: .whitespaces) == Self.demoServer }
+
+    /// Client du collecteur configuré (nil sans adresse ou en démonstration).
+    var client: CollectorClient? {
+        let address = server.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty, address != Self.demoServer else { return nil }
+        return CollectorClient(server: address, token: token)
+    }
 
     /// Autosuffisance depuis minuit (nil sans Smart CT suffisant).
     var selfSufficiency: Double? { curves.map { DayTotals(curves: $0).selfSufficiency } ?? nil }

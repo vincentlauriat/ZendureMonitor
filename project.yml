@@ -228,4 +228,25 @@ targets:
         DEVELOPMENT_TEAM: KFLACS69T9
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DUO_SDK
         ASSETCATALOG_COMPILER_APPICON_NAME: ZendureMonitor
-    scheme: {}
+    scheme:
+      testTargets:
+        - ZendureMonitorPhoneTests
+
+  # Tests de l'app iPhone (modèle, client, rendus hors écran), hébergés par l'app.
+  ZendureMonitorPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - PhoneTests
+    dependencies:
+      - target: ZendureMonitorPhone
+      - package: ZendureCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitor.phone.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/ZendureMonitorPhone.app/ZendureMonitorPhone
+        BUNDLE_LOADER: $(TEST_HOST)
+        DEVELOPMENT_TEAM: KFLACS69T9
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DUO_SDK

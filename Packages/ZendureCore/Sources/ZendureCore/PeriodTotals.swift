@@ -142,6 +142,8 @@ public struct PeriodSummary: Equatable {
     /// Jours dont l'autosuffisance est connue, et son taux (0…1) sur ces jours.
     public var selfSufficiencyDays = 0
     public var selfSufficiency: Double?
+
+    public init() {}
 }
 
 /// Calendrier des périodes : semaines du lundi au dimanche quelle que soit la

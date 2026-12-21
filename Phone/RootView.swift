@@ -1,0 +1,62 @@
+import SwiftUI
+import ZendureCore
+
+/// Sections de l'app : onglets sur iPhone et Duo fermé, barre latérale
+/// adaptative quand le Duo est ouvert. Le relevé tourne ici, au premier plan,
+/// quelle que soit la section affichée.
+struct RootView: View {
+    enum Section: Hashable { case now, measures, devices }
+
+    @Environment(NowModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showingSettings = false
+    // État des sections gardé ici : une rotation (tente) ne le perd pas.
+    @State private var section: Section = .now
+    @State private var period: MeasuresScreen.Period = .day
+    @State private var anchor = Date()
+    /// Tente quittée d'un toucher ; revient au prochain passage en paysage.
+    @State private var tentDismissed = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let tent = Self.isTent(proxy.size)
+            ZStack {
+                TabView(selection: $section) {
+                    Tab("Maintenant", systemImage: "bolt.circle", value: .now) {
+                        NowScreen(showingSettings: $showingSettings)
+                    }
+                    Tab("Mesures", systemImage: "chart.bar.xaxis", value: .measures) {
+                        MeasuresScreen(period: $period, anchor: $anchor)
+                    }
+                    Tab("Appareils", systemImage: "batteryblock", value: .devices) {
+                        DevicesScreen()
+                    }
+                }
+                .tabViewStyle(.sidebarAdaptable)
+
+                if tent && !tentDismissed {
+                    TentView(now: model.now, status: model.status)
+                        .background(Color(uiColor: .systemBackground))
+                        .contentShape(Rectangle())
+                        .onTapGesture { tentDismissed = true }
+                        .accessibilityAction(named: "Quitter l'afficheur") { tentDismissed = true }
+                }
+            }
+            .onChange(of: tent) { _, isTent in if !isTent { tentDismissed = false } }
+        }
+        .sheet(isPresented: $showingSettings) {
+            SettingsSheet().environment(model)
+        }
+        .task(id: scenePhase == .active ? model.server : nil) {
+            guard scenePhase == .active else { return }
+            await model.run()
+        }
+        .onAppear { if !model.isConfigured { showingSettings = true } }
+    }
+
+    /// iPhone Duo fermé (ou iPhone) posé en paysage : vue large et basse.
+    /// Le Duo ouvert en paysage reste au-dessus de 450 pt de haut.
+    static func isTent(_ size: CGSize) -> Bool {
+        size.width > size.height && size.height < 450
+    }
+}

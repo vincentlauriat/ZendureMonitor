@@ -34,3 +34,18 @@ enum DemoData {
         return day
     }
 }
+
+extension DemoData {
+    /// Jours passés fictifs : production en cloche sur la saison, maison stable.
+    static func totals(days: [String]) -> [DayTotals] {
+        days.enumerated().map { index, day in
+            let solar = 6000 + 2500 * sin(Double(index) * 0.7)
+            let home = 7200 + 600 * cos(Double(index) * 1.3)
+            let grid = max(300, home - solar * 0.85)
+            return DayTotals(day: day, solarWh: solar, homeWh: home, chargedWh: solar * 0.45,
+                             dischargedWh: solar * 0.4, gridToHomeWh: grid, homeSlots: 288,
+                             gridSamples: 5000, matchedHomeWh: home, matchedGridWh: grid,
+                             matchedSlots: 288)
+        }
+    }
+}
