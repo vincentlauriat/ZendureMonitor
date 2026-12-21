@@ -2,32 +2,36 @@ import Charts
 import SwiftUI
 import ZendureCore
 
-/// Courbe du jour (moyennes 5 min du collecteur) : solaire, maison, réseau.
+/// Courbes d'un jour (moyennes 5 min du collecteur) : solaire, maison, réseau.
 struct DayChart: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(\.dynamicTypeSize) private var typeSize
     let curves: DayCurves?
     let height: CGFloat
+    /// Faux pour un jour passé (Mesures).
+    var isToday = true
 
     private struct Point: Identifiable {
         let minute: Int
         let watts: Double
         let series: String
+        /// Tranches qui se suivent : la ligne se coupe là où rien n'a été mesuré.
+        let segment: Int
         var id: String { "\(series)-\(minute)" }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Aujourd'hui").font(.headline).accessibilityAddTraits(.isHeader)
+            Text(isToday ? "Aujourd'hui" : "Puissances du jour").font(.headline).accessibilityAddTraits(.isHeader)
             if points.isEmpty {
-                Text("Pas encore de courbe pour aujourd'hui.")
+                Text(isToday ? "Pas encore de courbe pour aujourd'hui." : "Aucune courbe pour ce jour.")
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: height / 2)
             } else {
                 Chart(points) { point in
                     LineMark(x: .value("Heure", point.minute),
                              y: .value("W", point.watts),
-                             series: .value("Série", point.series))
+                             series: .value("Segment", "\(point.series)-\(point.segment)"))
                         .foregroundStyle(by: .value("Série", point.series))
                         .lineStyle(by: .value("Série", point.series))
                         .interpolationMethod(.monotone)
@@ -95,20 +99,26 @@ struct DayChart: View {
     private var descriptor: ChartDescriptor {
         ChartDescriptor(
             title: String(localized: "Puissances du jour"), summary: curves.map { Self.summary($0) },
-            xTitle: String(localized: "Heure"), unit: "W",
+            xTitle: String(localized: "Heure"), unit: String(localized: "watts"),
             series: (curves.map { Self.series($0) } ?? []).map { name, means in
                 .init(name: name, points: means.enumerated().compactMap { bucket, value in
                     value.map { (Self.clock(bucket), $0) }
                 })
-            }.filter { !$0.points.isEmpty })
+            }.filter { !$0.points.isEmpty },
+            spokenValue: Spoken.power)
     }
 
     private var points: [Point] {
         guard let curves else { return [] }
         var result: [Point] = []
         for (name, means) in Self.series(curves) {
+            var segment = 0
             for (bucket, value) in means.enumerated() {
-                if let value { result.append(Point(minute: bucket * DayCurves.bucketMinutes, watts: value, series: name)) }
+                if let value {
+                    result.append(Point(minute: bucket * DayCurves.bucketMinutes, watts: value, series: name, segment: segment))
+                } else {
+                    segment += 1
+                }
             }
         }
         return result

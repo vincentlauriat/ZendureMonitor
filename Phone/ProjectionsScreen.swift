@@ -61,7 +61,7 @@ struct ProjectionsContent: View {
             scrolling(
                 VStack(spacing: 16) {
                     summary
-                    chart(height: 200)
+                    chart(height: typeSize.stacks ? 320 : 200)
                 }
                 .padding(.horizontal)
             )
@@ -281,9 +281,14 @@ private struct Figure: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline).foregroundStyle(color)
-                .lineLimit(1).minimumScaleFactor(0.8)
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(color)
+            }
+            .font(.subheadline)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .fixedSize(horizontal: false, vertical: true)
             Text(Format.kilowattHours(wh))
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -313,13 +318,13 @@ struct ProjectionChart: View {
                 .foregroundStyle(.orange)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .annotation(position: .top, alignment: .leading) {
-                    Text("Réserve").font(.caption2).foregroundStyle(.orange)
+                    Text("Réserve").font(.caption2).foregroundStyle(Color.primary)
                 }
             RuleMark(y: .value("Plafond", storage.ceiling))
                 .foregroundStyle(.green)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .annotation(position: .bottom, alignment: .leading) {
-                    Text("Plafond").font(.caption2).foregroundStyle(.green)
+                    Text("Plafond").font(.caption2).foregroundStyle(Color.primary)
                 }
             ForEach(Array(reference.enumerated()), id: \.offset) { _, point in
                 LineMark(x: .value("Heure", point.date), y: .value("%", point.value),
@@ -359,7 +364,8 @@ struct ProjectionChart: View {
             xTitle: String(localized: "Heure"), unit: "%",
             series: [.init(name: String(localized: "Niveau"), points: points(storage.levels))]
                 + (reference.isEmpty ? [] : [.init(name: String(localized: "Avec la prévision météo"),
-                                                   points: points(reference))])))
+                                                   points: points(reference))]),
+            spokenValue: { Spoken.level($0) }))
     }
 
     private func points(_ levels: [ChartPoint]) -> [(x: String, y: Double)] {

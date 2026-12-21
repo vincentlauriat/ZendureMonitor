@@ -36,7 +36,11 @@ struct DevicesScreen: View {
                     if model.isDemo {
                         Text("Installation fictive (démonstration)").foregroundStyle(.secondary)
                     } else if let healthError {
-                        Label(healthError, systemImage: "wifi.exclamationmark").foregroundStyle(.orange)
+                        Label {
+                            Text(healthError)
+                        } icon: {
+                            Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+                        }
                     } else if model.client == nil {
                         Text("Collecteur non configuré").foregroundStyle(.secondary)
                     } else if let health {
@@ -47,8 +51,12 @@ struct DevicesScreen: View {
                                 .formatted(date: .omitted, time: .standard))
                         }
                         if let error = health.lastError {
-                            Label(error, systemImage: "exclamationmark.triangle")
-                                .font(.footnote).foregroundStyle(.orange)
+                            Label {
+                                Text(error)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                            }
+                            .font(.footnote)
                         }
                     } else {
                         ProgressView().accessibilityLabel("Lecture de l'état du collecteur")

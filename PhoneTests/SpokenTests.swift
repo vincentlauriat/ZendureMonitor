@@ -10,16 +10,19 @@ final class SpokenTests: XCTestCase {
         XCTAssertEqual(Spoken.power(0), "0 watt")
         XCTAssertEqual(Spoken.power(349.6), "350 watts")
         XCTAssertEqual(Spoken.power(999.7), "1 kilowatt")
-        XCTAssertEqual(Spoken.power(1820), "1,8 kilowatt")
+        XCTAssertEqual(Spoken.power(1820), "1,82 kilowatt")
         XCTAssertEqual(Spoken.power(2400), "2,4 kilowatts")
+        // Une décimale dans le widget, comme ses valeurs affichées.
+        XCTAssertEqual(Spoken.power(1820, digits: 1), "1,8 kilowatt")
+        XCTAssertEqual(Spoken.power(-0.3), "0 watt")
     }
 
     func testEnergyAndLevelAreSpelledOut() {
         XCTAssertEqual(Spoken.energy(1), "1 watt-heure")
         XCTAssertEqual(Spoken.energy(350), "350 watt-heures")
-        XCTAssertEqual(Spoken.energy(10_520), "10,5 kilowatt-heures")
+        XCTAssertEqual(Spoken.energy(10_520), "10,52 kilowatt-heures")
         XCTAssertEqual(Spoken.level(62.4), "62 %")
-        XCTAssertEqual(Spoken.level(nil), "inconnu")
+        XCTAssertEqual(Spoken.level(nil), "niveau inconnu")
         XCTAssertEqual(Spoken.minutes(5), "5 minutes")
     }
 
@@ -31,7 +34,9 @@ final class SpokenTests: XCTestCase {
         XCTAssertEqual(BatteryHero.spokenValue(now), "62 %, Charge 1,2 kilowatt, 4 packs")
         now.battery = 450
         XCTAssertEqual(BatteryHero.spokenValue(now), "62 %, Décharge 450 watts, 4 packs")
-        XCTAssertEqual(BatteryHero.spokenValue(nil), "inconnu")
+        now.packs = 1
+        XCTAssertEqual(BatteryHero.spokenValue(now), "62 %, Décharge 450 watts, 1 pack")
+        XCTAssertEqual(BatteryHero.spokenValue(nil), "niveau inconnu")
     }
 
     func testDayChartSummaryGivesRangePeakAndLastValue() {
@@ -68,19 +73,74 @@ final class SpokenTests: XCTestCase {
         XCTAssertEqual(PeriodBars.summary([]), "")
     }
 
-    /// Une panne s'annonce une fois, malgré `.loading` et l'âge qui changent à
-    /// chaque relevé ; le retour aussi.
-    func testAnnouncesEachOutageOnce() {
+    func testPeriodSummaryOfOneDayGivesItsValueNotARange() {
+        var row = DemoData.totals(days: ["2026-12-14"])[0]
+        row.solarWh = 3120
+        row.homeWh = 7800
+        XCTAssertEqual(PeriodBars.summary([row]), """
+            Produit : 3,12 kilowatt-heures (lundi 14 décembre). \
+            Consommé : 7,8 kilowatt-heures (lundi 14 décembre).
+            """)
+    }
+
+    /// Une graduation par jour au plus, posée sur un jour mesuré.
+    func testTicksFallOnMeasuredDaysWithoutRepeating() {
+        func ticks(_ count: Int) -> [String] {
+            let days = (1...max(count, 1)).prefix(count).map { String(format: "2026-12-%02d", $0) }
+            return PeriodBars.ticks(DemoData.totals(days: Array(days))).map { DayKey.string(from: $0) }
+        }
+        XCTAssertEqual(ticks(0), [])
+        XCTAssertEqual(ticks(1), ["2026-12-01"])
+        XCTAssertEqual(ticks(2), ["2026-12-01", "2026-12-02"])
+        XCTAssertEqual(ticks(7), ["2026-12-01", "2026-12-03", "2026-12-05", "2026-12-07"])
+        XCTAssertEqual(ticks(31), ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29"])
+    }
+
+    func testChartDescriptorSpeaksValuesWithGivenFormatter() {
+        func spoken(_ formatter: ((Double) -> String)?) -> String? {
+            ChartDescriptor(title: "", xTitle: "", unit: "kWh",
+                            series: [.init(name: "", points: [("lundi", 1.82)])], spokenValue: formatter)
+                .makeChartDescriptor().yAxis?.valueDescriptionProvider(1.82)
+        }
+        // Sans formateur (Mac) : une décimale et l'unité, comme avant.
+        XCTAssertEqual(spoken(nil), "\(1.82.formatted(.number.precision(.fractionLength(0...1)))) kWh")
+        XCTAssertEqual(spoken { Spoken.energy($0 * 1000) }, "1,82 kilowatt-heure")
+    }
+
+    /// Une panne qui dure s'annonce une fois, malgré `.loading` et l'âge qui
+    /// changent à chaque relevé ; le retour aussi.
+    func testAnnouncesEachLastingOutageOnce() {
         var announcer = StatusAnnouncer()
-        XCTAssertNil(announcer.announcement(for: .loading))
-        XCTAssertNil(announcer.announcement(for: .live))
-        XCTAssertEqual(announcer.announcement(for: .stale(seconds: 125)), "Dernière mesure il y a 2 minutes")
-        XCTAssertNil(announcer.announcement(for: .stale(seconds: 185)))
-        XCTAssertEqual(announcer.announcement(for: .unreachable("Délai dépassé.")),
-                       "Collecteur injoignable. Délai dépassé.")
-        XCTAssertNil(announcer.announcement(for: .loading))
-        XCTAssertNil(announcer.announcement(for: .unreachable("Hors ligne.")))
-        XCTAssertEqual(announcer.announcement(for: .live), "Mesures de nouveau en direct")
-        XCTAssertNil(announcer.announcement(for: .live))
+        XCTAssertNil(announcer.update(.loading))
+        XCTAssertNil(announcer.update(.live))
+        XCTAssertFalse(announcer.isWaiting)
+        XCTAssertNil(announcer.update(.stale(seconds: 65)))
+        XCTAssertTrue(announcer.isWaiting)
+        XCTAssertNil(announcer.update(.loading))
+        XCTAssertTrue(announcer.isWaiting)
+        XCTAssertNil(announcer.update(.stale(seconds: 125)))
+        // Dernier état connu, pas celui du début de la panne.
+        XCTAssertEqual(announcer.outageAnnouncement(), "Dernière mesure il y a 2 minutes")
+        XCTAssertFalse(announcer.isWaiting)
+        XCTAssertNil(announcer.outageAnnouncement())
+        XCTAssertNil(announcer.update(.stale(seconds: 185)))
+        XCTAssertFalse(announcer.isWaiting)
+        // Une autre panne, qui dure à son tour.
+        XCTAssertNil(announcer.update(.unreachable("Délai dépassé.")))
+        XCTAssertEqual(announcer.outageAnnouncement(), "Collecteur injoignable. Délai dépassé.")
+        XCTAssertNil(announcer.update(.unreachable("Hors ligne.")))
+        XCTAssertFalse(announcer.isWaiting)
+        XCTAssertEqual(announcer.update(.live), "Mesures de nouveau en direct")
+        XCTAssertNil(announcer.update(.live))
+    }
+
+    /// Un relevé manqué ne dit rien, ni à la coupure ni au retour.
+    func testBriefOutageIsSilent() {
+        var announcer = StatusAnnouncer()
+        XCTAssertNil(announcer.update(.unreachable("Délai dépassé.")))
+        XCTAssertTrue(announcer.isWaiting)
+        XCTAssertNil(announcer.update(.live))
+        XCTAssertFalse(announcer.isWaiting)
+        XCTAssertNil(announcer.outageAnnouncement())
     }
 }

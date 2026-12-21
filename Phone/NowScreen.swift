@@ -192,14 +192,23 @@ extension NowModel.Status {
     }
 }
 
-/// Changements du relevé à annoncer par VoiceOver : une seule fois par panne et
-/// une fois au retour. Le relevé repasse par `.loading` à chaque essai et l'âge
-/// d'une mesure ancienne change sans cesse : ni l'un ni l'autre n'est annoncé.
+/// Changements du relevé à annoncer par VoiceOver : une seule fois par panne, si
+/// elle dure au moins `delay`, et une fois au retour si la panne a été annoncée.
+/// Le relevé repasse par `.loading` à chaque essai et l'âge d'une mesure ancienne
+/// change sans cesse : ni l'un ni l'autre n'est annoncé ni ne relance l'attente.
 struct StatusAnnouncer {
-    private enum Kind { case live, stale, unauthorized, unreachable }
-    private var last = Kind.live
+    /// Un relevé manqué (toutes les 5 s) ne suffit pas à annoncer une panne.
+    static let delay = Duration.seconds(12)
 
-    mutating func announcement(for status: NowModel.Status) -> String? {
+    private enum Kind { case live, stale, unauthorized, unreachable }
+    private var announced = Kind.live
+    private var pending: (kind: Kind, text: String?)?
+
+    /// Panne en attente d'annonce : appeler `outageAnnouncement()` après `delay`.
+    var isWaiting: Bool { pending != nil }
+
+    /// Enregistre l'état ; renvoie l'annonce du retour, s'il y en a une.
+    mutating func update(_ status: NowModel.Status) -> String? {
         let kind: Kind
         switch status {
         case .notConfigured, .loading: return nil
@@ -208,9 +217,25 @@ struct StatusAnnouncer {
         case .unauthorized: kind = .unauthorized
         case .unreachable: kind = .unreachable
         }
-        guard kind != last else { return nil }
-        last = kind
-        return kind == .live ? String(localized: "Mesures de nouveau en direct") : status.spokenText
+        guard kind != announced else {
+            pending = nil
+            return nil
+        }
+        guard kind == .live else {
+            pending = (kind, status.spokenText)
+            return nil
+        }
+        pending = nil
+        announced = .live
+        return String(localized: "Mesures de nouveau en direct")
+    }
+
+    /// La panne a duré : son annonce, avec le dernier état connu.
+    mutating func outageAnnouncement() -> String? {
+        guard let outage = pending else { return nil }
+        pending = nil
+        announced = outage.kind
+        return outage.text
     }
 }
 
@@ -248,7 +273,7 @@ struct BatteryHero: View {
                 Text("Batterie").font(.headline)
                 Text(flowText).font(.title3.monospacedDigit()).foregroundStyle(.secondary)
                 if let packs = now?.packs, packs > 0 {
-                    Text("\(packs) packs").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: Spoken.packs(packs)).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -272,7 +297,7 @@ struct BatteryHero: View {
     static func spokenValue(_ now: CollectorNow?) -> String {
         guard let now else { return Spoken.level(nil) }
         var parts = [Spoken.level(now.soc), flow(now, power: Spoken.power)]
-        if now.packs > 0 { parts.append(String(localized: "\(now.packs) packs")) }
+        if now.packs > 0 { parts.append(Spoken.packs(now.packs)) }
         return parts.joined(separator: ", ")
     }
 }
@@ -289,11 +314,15 @@ struct Tile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline)
-                .foregroundStyle(color)
-                .lineLimit(typeSize.stacks ? 2 : 1)
-                .minimumScaleFactor(0.8)
+            // Titre neutre : les teintes des rôles se lisent mal en petit texte.
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(color)
+            }
+            .font(.subheadline)
+            .lineLimit(typeSize.stacks ? 2 : 1)
+            .minimumScaleFactor(0.8)
             Text(value ?? "—")
                 .font(.title2.weight(.semibold).monospacedDigit())
                 .lineLimit(1)
@@ -306,7 +335,7 @@ struct Tile: View {
         .padding(12)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(caption.map { Text(title) + Text(verbatim: ", ") + Text($0) } ?? Text(title))
+        .accessibilityLabel(caption.map { Text("\(Text(title)), \(Text($0))") } ?? Text(title))
         .accessibilityValue(spoken ?? value ?? String(localized: "pas encore mesuré"))
     }
 
@@ -348,7 +377,7 @@ struct DeviceList: View {
                     .font(.subheadline.monospacedDigit())
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("SolarFlow \(index + 1)")
-                    .accessibilityValue("Solaire \(Spoken.power(device.solar)), batterie \(Spoken.level(device.soc))")
+                    .accessibilityValue("Solaire \(Spoken.power(device.solar)), batterie : \(Spoken.level(device.soc))")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

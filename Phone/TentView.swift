@@ -21,7 +21,7 @@ struct TentView: View {
             .frame(width: 170, height: 170)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Batterie")
-            .accessibilityValue(Spoken.level(now?.soc))
+            .accessibilityValue(now.map { Spoken.level($0.soc) } ?? Self.notYetMeasured)
 
             VStack(alignment: .leading, spacing: 14) {
                 figure("Solaire", "sun.max.fill", Palette.solar, now?.solar)
@@ -50,6 +50,10 @@ struct TentView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(watts.map { Spoken.power($0) } ?? String(localized: "non mesuré"))
+        .accessibilityValue(watts.map { Spoken.power($0) }
+                            ?? (now == nil ? Self.notYetMeasured : String(localized: "non mesuré")))
     }
+
+    /// Avant le premier relevé (comme les tuiles de « Maintenant »).
+    private static var notYetMeasured: String { String(localized: "pas encore mesuré") }
 }

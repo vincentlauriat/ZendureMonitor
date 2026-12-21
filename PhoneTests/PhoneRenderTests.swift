@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+import ZendureCore
 @testable import ZendureMonitorPhone
 
 /// Rendus hors écran des sections, écrits dans TEST_RUNNER_RENDER_DIR quand il
@@ -30,6 +31,29 @@ final class PhoneRenderTests: XCTestCase {
     func testRenderMeasuresWeek() throws {
         try render(PeriodBars(rows: DemoData.totals(days: (1...7).map { "2026-12-1\($0)" }))
             .padding(), size: CGSize(width: 382, height: 320), name: "measures-week")
+    }
+
+    /// Dates sous les bâtons : ni répétées (un ou deux jours) ni coupées (mois).
+    func testRenderMeasuresByNumberOfDays() throws {
+        for count in [1, 2, 31] {
+            let days = (1...count).map { String(format: "2026-12-%02d", $0) }
+            try render(PeriodBars(rows: DemoData.totals(days: days)).padding(),
+                       size: CGSize(width: 382, height: 320), name: "measures-\(count)-days")
+        }
+    }
+
+    /// Jour passé, avec un trou de deux heures : la ligne s'y coupe.
+    func testRenderPastDay() throws {
+        var curves = DayCurves(day: "2026-12-14")
+        for minute in stride(from: 0, to: 24 * 60, by: 5) where !(600..<720).contains(minute) {
+            let solar = max(0, sin((Double(minute) / 60 - 8) / 9 * .pi)) * 1800
+            curves.ingest(.init(solar: solar, home: 420, battery: 0, gridToHome: max(0, 420 - solar)),
+                          at: Date(timeIntervalSince1970: Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
+        }
+        try render(DayChart(curves: curves, height: 240, isToday: false).padding(),
+                   size: CGSize(width: 382, height: 380), name: "day-chart-past")
+        try render(DayChart(curves: nil, height: 240, isToday: false).padding(),
+                   size: CGSize(width: 382, height: 240), name: "day-chart-past-empty")
     }
 
     func testRenderTent() async throws {
@@ -85,7 +109,7 @@ final class PhoneRenderTests: XCTestCase {
 
     func testRenderProjectionsAtAccessibilitySize() async throws {
         let (_, model) = await ProjectionsModelTests.demoModels()
-        let size = CGSize(width: 382, height: 1500)
+        let size = CGSize(width: 382, height: 1660)
         try render(ProjectionsContent(model: model, size: size, scrolls: false)
             .environment(\.dynamicTypeSize, .accessibility3), size: size, name: "projections-ax3")
     }

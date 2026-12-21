@@ -80,9 +80,13 @@ struct MeasuresScreen: View {
                     .pickerStyle(.segmented)
                     navigator
                     if let failure {
-                        Label(failure, systemImage: "wifi.exclamationmark")
-                            .font(.footnote).foregroundStyle(.orange)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Label {
+                            Text(failure)
+                        } icon: {
+                            Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+                        }
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if let kind {
                         let totals = shown?.totals ?? [:]
@@ -91,7 +95,7 @@ struct MeasuresScreen: View {
                             summary(PeriodCalendar.summary(kind, containing: anchor, totals: totals, today: today))
                         }
                     } else {
-                        DayChart(curves: shown?.curves, height: 240)
+                        DayChart(curves: shown?.curves, height: 240, isToday: days.first == today)
                         if let curves = shown?.curves {
                             let day = DayTotals(curves: curves)
                             summary(PeriodSummary(day))
@@ -199,6 +203,7 @@ struct MeasuresScreen: View {
                  spoken: totals.gridWh.map { Spoken.energy($0) },
                  symbol: "bolt.horizontal.fill", color: Palette.grid)
             Tile(title: "Autosuffisance", value: totals.selfSufficiency.map { Format.percent($0) },
+                 spoken: totals.selfSufficiency.map { Format.percent($0) } ?? String(localized: "non mesurée"),
                  symbol: "leaf.fill", color: .green)
         }
     }
@@ -238,7 +243,8 @@ struct PeriodBars: View {
                 ])
                 .chartYAxisLabel("kWh")
                 .chartXAxis {
-                    AxisMarks { _ in
+                    // `.aligned` : dates centrées sous leur jour, la dernière comprise.
+                    AxisMarks(preset: .aligned, values: Self.ticks(rows)) { _ in
                         AxisGridLine()
                         // Texte agrandi : le quantième seul, sinon le mois est coupé.
                         AxisValueLabel(format: typeSize.stacks ? .dateTime.day()
@@ -260,25 +266,38 @@ struct PeriodBars: View {
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
     }
 
+    /// Graduations posées sur les jours mesurés, au milieu de leur bâton : cinq
+    /// au plus, jamais deux fois la même date (graduations automatiques d'un
+    /// ou deux jours).
+    static func ticks(_ rows: [DayTotals]) -> [Date] {
+        let dates = rows.compactMap { DayKey.date(from: $0.day)?.addingTimeInterval(12 * 3600) }
+        let step = max(1, Int((Double(dates.count) / 5).rounded(.up)))
+        return stride(from: 0, to: dates.count, by: step).map { dates[$0] }
+    }
+
     private var descriptor: ChartDescriptor {
         func points(_ energy: KeyPath<DayTotals, Double>) -> [(x: String, y: Double)] {
             rows.map { (Self.dayName($0.day), $0[keyPath: energy] / 1000) }
         }
         return ChartDescriptor(
             title: String(localized: "Production et consommation par jour"), summary: Self.summary(rows),
-            xTitle: String(localized: "Jour"), unit: "kWh",
+            xTitle: String(localized: "Jour"), unit: String(localized: "kilowatt-heures"),
             series: [
                 .init(name: String(localized: "Produit"), points: points(\.solarWh), isContinuous: false),
                 .init(name: String(localized: "Consommé"), points: points(\.homeWh), isContinuous: false),
-            ])
+            ],
+            spokenValue: { Spoken.energy($0 * 1000) })
     }
 
     /// Extrêmes de la période : « Produit : de 3,1 kilowatt-heures (lundi 14
-    /// décembre) à … ».
+    /// décembre) à … » ; un seul jour mesuré : sa valeur et sa date.
     static func summary(_ rows: [DayTotals]) -> String {
         func line(_ name: String, _ energy: KeyPath<DayTotals, Double>) -> String? {
             guard let low = rows.min(by: { $0[keyPath: energy] < $1[keyPath: energy] }),
                   let high = rows.max(by: { $0[keyPath: energy] < $1[keyPath: energy] }) else { return nil }
+            if rows.count == 1 {
+                return String(localized: "\(name) : \(Spoken.energy(low[keyPath: energy])) (\(dayName(low.day))).")
+            }
             return String(localized: "\(name) : de \(Spoken.energy(low[keyPath: energy])) (\(dayName(low.day))) à \(Spoken.energy(high[keyPath: energy])) (\(dayName(high.day))).")
         }
         return [line(String(localized: "Produit"), \.solarWh), line(String(localized: "Consommé"), \.homeWh)]

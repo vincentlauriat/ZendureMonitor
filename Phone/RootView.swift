@@ -48,7 +48,9 @@ struct RootView: View {
                         .onTapGesture { tentDismissed = true }
                         // Un seul élément, qui porte l'action de sortie.
                         .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.updatesFrequently)
+                        .accessibilityAddTraits([.updatesFrequently, .isModal])
+                        .accessibilityHint("Touche deux fois pour quitter l'afficheur")
+                        .accessibilityAction { tentDismissed = true }
                         .accessibilityAction(named: "Quitter l'afficheur") { tentDismissed = true }
                         .accessibilityAction(.escape) { tentDismissed = true }
                 }
@@ -64,9 +66,16 @@ struct RootView: View {
             announcer = StatusAnnouncer()
         }
         .onChange(of: model.status) { _, status in
-            if let text = announcer.announcement(for: status) {
+            if let text = announcer.update(status) {
                 AccessibilityNotification.Announcement(text).post()
             }
+        }
+        // Annulée si le relevé revient ou si l'app quitte le premier plan.
+        .task(id: scenePhase == .active && announcer.isWaiting) {
+            guard scenePhase == .active, announcer.isWaiting,
+                  (try? await Task.sleep(for: StatusAnnouncer.delay)) != nil,
+                  let text = announcer.outageAnnouncement() else { return }
+            AccessibilityNotification.Announcement(text).post()
         }
         .task(id: scenePhase == .active ? model.server : nil) {
             guard scenePhase == .active else { return }

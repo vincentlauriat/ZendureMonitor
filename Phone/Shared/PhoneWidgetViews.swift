@@ -65,7 +65,7 @@ struct PhoneWidgetView: View {
                                                : PhoneWidgetBattery.symbol(sample.soc))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Batterie \(Spoken.level(sample.soc)), solaire \(Spoken.power(sample.solar)), \(sample.stale ? "dernière mesure connue" : "mesure") \(time)")
+            .accessibilityLabel("Batterie : \(Spoken.level(sample.soc)), solaire \(Spoken.power(sample.solar, digits: 1)), \(sample.stale ? "dernière mesure connue" : "mesure") \(time)")
         case .accessoryRectangular:
             rectangular(sample, time: time)
         case .systemMedium:
@@ -167,7 +167,7 @@ struct PhoneWidgetView: View {
             .font(.body.monospacedDigit())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Production solaire"))
-            .accessibilityValue(Text(verbatim: Spoken.power(sample.solar)))
+            .accessibilityValue(Text(verbatim: Spoken.power(sample.solar, digits: 1)))
             Label {
                 Text(verbatim: time)
             } icon: {
@@ -311,7 +311,7 @@ private struct PowerValue: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(verbatim: Spoken.power(watts)))
+        .accessibilityValue(Text(verbatim: Spoken.power(watts, digits: 1)))
     }
 }
 
@@ -343,11 +343,12 @@ private struct Row: View {
         .font(.subheadline)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(watts.map { Spoken.power($0) } ?? String(localized: "non mesuré"))
+        .accessibilityValue(watts.map { Spoken.power($0, digits: 1) } ?? String(localized: "non mesuré"))
     }
 }
 
-/// Heure de la mesure ; en orange, avec une horloge barrée, quand elle est ancienne.
+/// Heure de la mesure ; ancienne, en texte plein avec une horloge d'alerte orange
+/// (l'orange se lit mal en petit texte).
 private struct MeasureTime: View {
     var text: String
     var stale: Bool
@@ -357,9 +358,10 @@ private struct MeasureTime: View {
             Text(verbatim: text)
         } icon: {
             Image(systemName: stale ? "clock.badge.exclamationmark" : "clock")
+                .foregroundStyle(stale ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
         }
         .font(.caption)
-        .foregroundStyle(stale ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+        .foregroundStyle(stale ? .primary : .secondary)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityElement(children: .ignore)
