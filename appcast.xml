@@ -6,42 +6,37 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.3.0</title>
-      <pubDate>Sun, 20 Dec 2026 20:38:13 +0100</pubDate>
+      <title>v3.4.0</title>
+      <pubDate>Mon, 21 Dec 2026 09:08:56 +0100</pubDate>
       
-      <sparkle:version>40</sparkle:version>
-      <sparkle:shortVersionString>3.3.0</sparkle:shortVersionString>
+      <sparkle:version>41</sparkle:version>
+      <sparkle:shortVersionString>3.4.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.3.0</h1>
+<h1>Zendure Monitor 3.4.0</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
-<h2>Self-sufficiency</h2>
+<h2>Preparing the iPhone app</h2>
 <ul>
-<li><b>Now</b> shows the share of today's consumption covered <b>without the grid</b>, above the Today chart.</li>
-<li><b>Measurements</b> charts it through the day, then as one bar per day or month in <i>Week</i>, <i>Month</i> and <i>Year</i>. Days you have already recorded are included.</li>
-<li>A <b>Smart CT</b> is required. Only the moments when it answers count, and a day it covered for less than half of the time shows no rate.</li>
+<li>The Mac now shares your installation with the <b>24/7 collector</b> — location rounded to about 1 km, panel arrays (without their names or exact placement) and the learnt solar correction, building shade included — so the upcoming iPhone app can compute the <b>same projections</b> as the Mac.</li>
+<li>It is sent while the app runs, only when something changed (the learnt correction alone at most every 15 min). Nothing is shared without a collector.</li>
 </ul>
-<h2>Today, complete</h2>
+<h2>Projections without a weather forecast</h2>
 <ul>
-<li>With a <b>24/7 collector</b>, the Today chart in <b>Now</b>, the daily grid total and the widget curves now include what it measured while this Mac was off or asleep. They previously showed this Mac's measurements only.</li>
+<li>When the forecast is loading or unavailable, <b>Projections</b> now simulates a <b>clear sky</b> and says so, instead of showing nothing. The Sun timeline keeps showing only the real forecast.</li>
 </ul>
-<h2>Settings</h2>
+<h2>24/7 collector</h2>
 <ul>
-<li>The <b>Connection</b> pane is shorter: fallback host, 24/7 collector and refresh interval are grouped under <i>Advanced options</i>, with a one-line summary when closed.</li>
-</ul>
-<h2>Fixed</h2>
-<ul>
-<li>In the day curves, home and grid values are now taken from the same source when this Mac's measurements are combined with the collector's.</li>
-<li>Curves and period totals from a previous collector no longer stay on screen after its address is changed.</li>
+<li><b>Collector token</b>: <i>Settings → Connection → Advanced options</i> takes the token set as <code>COLLECTOR_TOKEN</code> on the collector. It is kept in the Keychain and sent as a Bearer header over your local network (plain HTTP: use your LAN or a VPN), never after a redirect. <b>Devices</b> shows « token refused » when the collector rejects it.</li>
+<li>The collector no longer counts power exported to the grid as home consumption (days already recorded are unchanged).</li>
 </ul>
 <h2>If you use the 24/7 collector</h2>
 <ul>
-<li>Update it with <code>Scripts/collector/deploy-raspberry.sh</code> to get the self-sufficiency of past days measured by the collector alone, then relaunch the app. An older collector keeps working, without those rates.</li>
+<li>Update it with <code>Scripts/collector/deploy-raspberry.sh</code> to share the installation with the iPhone and to get the export fix. An older collector keeps working; the Mac simply retries the sharing later. The deploy script now installs <code>/etc/zendure-collector.env</code> readable by root only, since it can hold the token.</li>
 </ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.3.0/ZendureMonitor-3.3.0.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.4.0/ZendureMonitor-3.4.0.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="KprsiDMzB0FhSVvU+o2OR6+76ZCKfP8mDpQD8fWrxAX1jPRA/0daaQhEQhhpsPpFXiSdajqhxZ09tKaaB//UDA==" length="8534368" />
+        sparkle:edSignature="ZikZQFmiyXOSFnjTdin+dhsp4DrGZCGmrdBt99vfDqpsvouf4LYatW9DrJqVHdbbiwGdXE5dsDzGpxUiH24ABA==" length="8845129" />
     </item>
 
   </channel>
