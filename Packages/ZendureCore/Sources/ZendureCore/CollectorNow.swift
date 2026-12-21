@@ -13,9 +13,17 @@ public struct CollectorNow: Codable, Equatable, Sendable {
         public var packOut: Double
         public var soc: Double?
         public var packs: Int
+        /// Réglages de la batterie (projections) : réserve et plafond en %,
+        /// limite de sortie en W. Absents d'un collecteur plus ancien.
+        public var socMin: Double?
+        public var socMax: Double?
+        public var outputLimit: Double?
+        /// Type de chaque pack (capacité, `BatteryPack`) ; vide d'un collecteur plus ancien.
+        public var packTypes: [Int?]
 
         public init(solar: Double, outputHome: Double, gridIn: Double, packIn: Double,
-                    packOut: Double, soc: Double?, packs: Int) {
+                    packOut: Double, soc: Double?, packs: Int, socMin: Double? = nil,
+                    socMax: Double? = nil, outputLimit: Double? = nil, packTypes: [Int?] = []) {
             self.solar = solar
             self.outputHome = outputHome
             self.gridIn = gridIn
@@ -23,6 +31,29 @@ public struct CollectorNow: Codable, Equatable, Sendable {
             self.packOut = packOut
             self.soc = soc
             self.packs = packs
+            self.socMin = socMin
+            self.socMax = socMax
+            self.outputLimit = outputLimit
+            self.packTypes = packTypes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case solar, outputHome, gridIn, packIn, packOut, soc, packs, socMin, socMax, outputLimit, packTypes
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            solar = try container.decode(Double.self, forKey: .solar)
+            outputHome = try container.decode(Double.self, forKey: .outputHome)
+            gridIn = try container.decode(Double.self, forKey: .gridIn)
+            packIn = try container.decode(Double.self, forKey: .packIn)
+            packOut = try container.decode(Double.self, forKey: .packOut)
+            soc = try container.decodeIfPresent(Double.self, forKey: .soc)
+            packs = try container.decode(Int.self, forKey: .packs)
+            socMin = try container.decodeIfPresent(Double.self, forKey: .socMin)
+            socMax = try container.decodeIfPresent(Double.self, forKey: .socMax)
+            outputLimit = try container.decodeIfPresent(Double.self, forKey: .outputLimit)
+            packTypes = try container.decodeIfPresent([Int?].self, forKey: .packTypes) ?? []
         }
     }
 

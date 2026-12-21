@@ -21,6 +21,22 @@ public struct BatteryReading: Equatable {
         self.outputLimit = outputLimit
         self.batteryCapacityWh = batteryCapacityWh
     }
+
+    /// Lecture du collecteur (`/now`), avec la même règle que l'agrégat du Mac
+    /// (`DeviceState.combine`) : un seul appareil garde ses réglages ; plusieurs
+    /// donnent le niveau moyen pondéré (`soc` du collecteur), la capacité de
+    /// tous les packs et aucun réglage (ceux d'un appareil ne valent pas pour
+    /// l'ensemble). Nil sans appareil.
+    public init?(collector now: CollectorNow) {
+        guard let first = now.devices.first else { return nil }
+        let capacity = BatteryPack.totalCapacityWh(packTypes: now.devices.flatMap(\.packTypes))
+        if now.devices.count == 1 {
+            self.init(electricLevel: now.soc, socMin: first.socMin, socMax: first.socMax,
+                      outputLimit: first.outputLimit, batteryCapacityWh: capacity)
+        } else {
+            self.init(electricLevel: now.soc, batteryCapacityWh: capacity)
+        }
+    }
 }
 
 /// Entrées brutes du calcul des projections.

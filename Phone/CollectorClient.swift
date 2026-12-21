@@ -9,6 +9,7 @@ struct CollectorClient: Sendable {
         case badAddress
         case unauthorized
         case noSampleYet
+        case badSettings
         case http(Int)
 
         var errorDescription: String? {
@@ -16,6 +17,8 @@ struct CollectorClient: Sendable {
             case .badAddress: String(localized: "Adresse du collecteur invalide")
             case .unauthorized: String(localized: "Jeton refusé par le collecteur")
             case .noSampleYet: String(localized: "Le collecteur n'a pas encore de mesure.")
+            case .badSettings:
+                String(localized: "Installation illisible : mets à jour l'app iPhone pour lire celle envoyée par le Mac.")
             case .http(let code): String(localized: "Le collecteur a répondu \(code)")
             }
         }
@@ -43,6 +46,20 @@ struct CollectorClient: Sendable {
     /// Totaux par jour entre deux jours inclus (`YYYY-MM-DD`).
     func totals(from: String, to: String) async throws -> [DayTotals] {
         try JSONDecoder().decode([DayTotals].self, from: try await get("/totals?from=\(from)&to=\(to)"))
+    }
+
+    /// Installation publiée par le Mac (`/settings`) ; nil tant qu'il ne l'a pas
+    /// envoyée — ou quand le collecteur ne connaît pas la route (voir
+    /// `CollectorHealth.supportsSettings` pour les distinguer).
+    func settings() async throws -> InstallationSettings? {
+        let data: Data
+        do {
+            data = try await get("/settings")
+        } catch Failure.http(404) {
+            return nil
+        }
+        guard let settings = InstallationSettings.decode(data) else { throw Failure.badSettings }
+        return settings
     }
 
     func health() async throws -> CollectorHealth {
@@ -88,4 +105,9 @@ struct CollectorHealth: Decodable, Equatable {
     var ct: String?
     var lastSample: Int?
     var lastError: String?
+    /// Routes ajoutées depuis la première version (absent d'un collecteur plus ancien).
+    var features: [String]?
+
+    /// Le collecteur connaît `/settings` : sinon il est à mettre à jour.
+    var supportsSettings: Bool { features?.contains("settings") == true }
 }

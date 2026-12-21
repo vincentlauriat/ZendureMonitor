@@ -27,7 +27,8 @@ public enum OpenMeteo {
     /// (`ProjectionService.recentDayCount`) et des 48 h rejouées dans Soleil.
     static let pastDays = 7
 
-    public static func fetch(latitude: Double, longitude: Double) async throws -> Weather {
+    /// `timeout` (s) : délai de la requête ; nil garde celui de `URLSession.shared`.
+    public static func fetch(latitude: Double, longitude: Double, timeout: TimeInterval? = nil) async throws -> Weather {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         components.queryItems = [
             .init(name: "latitude", value: String(format: "%.4f", latitude)),
@@ -56,7 +57,11 @@ public enum OpenMeteo {
             let daily: Daily?
             let hourly: Hourly?
         }
-        let (data, response) = try await URLSession.shared.data(from: components.url!)
+        let (data, response) = if let timeout {
+            try await URLSession.shared.data(for: URLRequest(url: components.url!, timeoutInterval: timeout))
+        } else {
+            try await URLSession.shared.data(from: components.url!)
+        }
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw URLError(.badServerResponse)
         }
