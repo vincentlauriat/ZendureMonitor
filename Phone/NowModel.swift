@@ -1,6 +1,21 @@
 import Foundation
 import Observation
+import WidgetKit
 import ZendureCore
+
+/// Jeton du collecteur : le trousseau partagé dans l'app, un stockage en
+/// mémoire dans les tests (qui ne touchent jamais au vrai jeton).
+struct TokenStore {
+    var read: () -> Keychain.ReadResult
+    var save: (String) -> Bool
+    var delete: () -> Void
+
+    static var keychain: TokenStore {
+        TokenStore(read: { Keychain.read(Keychain.collectorTokenAccount) },
+                   save: { Keychain.save($0, Keychain.collectorTokenAccount) },
+                   delete: { Keychain.delete(Keychain.collectorTokenAccount) })
+    }
+}
 
 /// État de « Maintenant » : dernier échantillon du collecteur et courbes du jour.
 /// Relevé seulement au premier plan (iOS ne permet pas de relevé continu en
@@ -19,14 +34,17 @@ final class NowModel {
     }
 
     /// Adresse spéciale : données fictives, sans réseau (captures, démonstration).
-    static let demoServer = "demo"
+    static let demoServer = SharedStore.demoServer
 
     /// Adresse du collecteur. En changer efface l'état affiché (rien d'un autre
     /// collecteur ne reste à l'écran) et le jeton, qui appartenait à l'ancien hôte.
+    /// Rangée dans l'App Group, où le widget la lit.
     var server: String {
         didSet {
             guard server != oldValue else { return }
-            defaults.set(server, forKey: "collectorServer")
+            defaults.set(server, forKey: SharedStore.serverKey)
+            SharedStore.clearLastSample(in: defaults)
+            WidgetCenter.shared.reloadAllTimelines()
             now = nil
             curves = nil
             updatedAt = nil
@@ -44,16 +62,18 @@ final class NowModel {
     var session: URLSession = CollectorClient.session
 
     private let defaults: UserDefaults
+    private let tokens: TokenStore
     private var token: String?
     private var lastCurvesFetch: Date = .distantPast
 
-    init(defaults: UserDefaults = .standard) {
+    /// `defaults` : ceux de l'App Group. `SharedStore.migrateAddress` y a rangé
+    /// au lancement l'adresse de l'argument `-collectorServer` ; dans l'app, le
+    /// domaine des arguments l'emporte de toute façon à la lecture.
+    init(defaults: UserDefaults = SharedStore.defaults, tokens: TokenStore = .keychain) {
         self.defaults = defaults
-        let address = defaults.string(forKey: "collectorServer") ?? ""
-        server = address
-        // Une adresse passée au lancement (-collectorServer) est gardée ensuite.
-        if !address.isEmpty { defaults.set(address, forKey: "collectorServer") }
-        let saved = Keychain.read(Keychain.collectorTokenAccount)
+        self.tokens = tokens
+        server = defaults.string(forKey: SharedStore.serverKey) ?? ""
+        let saved = tokens.read().value
         token = saved
         hasToken = saved != nil
     }
@@ -74,13 +94,14 @@ final class NowModel {
     func saveToken(_ value: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            Keychain.delete(Keychain.collectorTokenAccount)
+            tokens.delete()
             token = nil
-        } else if Keychain.save(trimmed, Keychain.collectorTokenAccount) {
+        } else if tokens.save(trimmed) {
             token = trimmed
         }
         hasToken = token != nil
         lastCurvesFetch = .distantPast
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// Boucle de relevé ; annulée quand la vue quitte l'écran ou l'app le premier plan.

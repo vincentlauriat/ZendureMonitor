@@ -58,6 +58,8 @@ struct RootView: View {
             await model.run()
         }
         .onAppear { if !model.isConfigured { showingSettings = true } }
+        // Le widget ouvre « Maintenant » (zendure-monitor://dashboard).
+        .onOpenURL { url in if DeepLink.parse(url) == .dashboard { section = .now } }
     }
 
     /// iPhone Duo fermé (ou iPhone) posé en paysage : vue large et basse.

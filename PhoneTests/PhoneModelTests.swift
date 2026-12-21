@@ -20,20 +20,20 @@ final class PhoneModelTests: XCTestCase {
     }
 
     func testEmptyAddressIsNotConfigured() {
-        let model = NowModel(defaults: defaults())
+        let model = NowModel(defaults: defaults(), tokens: MemoryTokens().store)
         XCTAssertFalse(model.isConfigured)
         XCTAssertNil(model.client)
     }
 
     func testDemoHasNoClient() {
-        let model = NowModel(defaults: defaults())
+        let model = NowModel(defaults: defaults(), tokens: MemoryTokens().store)
         model.server = NowModel.demoServer
         XCTAssertTrue(model.isDemo)
         XCTAssertNil(model.client)
     }
 
     func testChangingAddressClearsShownData() async {
-        let model = NowModel(defaults: defaults())
+        let model = NowModel(defaults: defaults(), tokens: MemoryTokens().store)
         model.server = NowModel.demoServer
         await model.refresh()
         XCTAssertNotNil(model.now)
@@ -45,9 +45,9 @@ final class PhoneModelTests: XCTestCase {
 
     func testAddressIsPersisted() {
         let store = defaults()
-        let model = NowModel(defaults: store)
+        let model = NowModel(defaults: store, tokens: MemoryTokens().store)
         model.server = "pi.local:8897"
-        XCTAssertEqual(NowModel(defaults: store).server, "pi.local:8897")
+        XCTAssertEqual(NowModel(defaults: store, tokens: MemoryTokens().store).server, "pi.local:8897")
     }
 }
 
