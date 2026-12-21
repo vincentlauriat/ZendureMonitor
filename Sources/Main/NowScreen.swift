@@ -168,7 +168,7 @@ private struct NowTiles: View {
                        tint: EnergyPalette.battery,
                        value: state.electricLevel.map { "\(Int($0)) %" } ?? "—",
                        caption: batteryCaption) {
-            VStack(spacing: 6) {
+            VStack(spacing: 3) {
                 ReserveRing(soc: soc, reserve: state.socMin)
                     .frame(width: 56, height: 56)
                 // Raccourci vers la feuille de l'écran Appareils ; en Cloud elle
