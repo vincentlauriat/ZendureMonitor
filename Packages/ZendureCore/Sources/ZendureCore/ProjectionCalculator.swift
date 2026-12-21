@@ -10,15 +10,18 @@ public struct BatteryReading: Equatable {
     public var socMax: Double?
     /// W — plafond de sortie.
     public var outputLimit: Double?
+    /// W — plafond de charge AC (charge depuis le réseau).
+    public var inputLimit: Double?
     /// Capacité totale des packs (Wh), nil si un modèle est inconnu.
     public var batteryCapacityWh: Double?
 
     public init(electricLevel: Double? = nil, socMin: Double? = nil, socMax: Double? = nil,
-                outputLimit: Double? = nil, batteryCapacityWh: Double? = nil) {
+                outputLimit: Double? = nil, inputLimit: Double? = nil, batteryCapacityWh: Double? = nil) {
         self.electricLevel = electricLevel
         self.socMin = socMin
         self.socMax = socMax
         self.outputLimit = outputLimit
+        self.inputLimit = inputLimit
         self.batteryCapacityWh = batteryCapacityWh
     }
 
@@ -155,7 +158,8 @@ public enum ProjectionCalculator {
         if let level = state?.electricLevel {
             current = CurrentBattery(
                 level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
-                outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil })
+                outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil },
+                inputLimit: state?.inputLimit.flatMap { $0 > 0 ? $0 : nil })
         }
         return ProjectionInputs(
             start: start, horizonHours: hours, hasSite: hasSite, hasPanelArrays: !source.arrays.isEmpty,

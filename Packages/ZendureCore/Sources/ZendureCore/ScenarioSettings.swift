@@ -44,6 +44,9 @@ public struct ScenarioSettings: Equatable {
     public var floor: Double?
     public var ceiling: Double?
     public var outputLimit: Double?
+    /// Charge depuis le réseau en heures creuses (simulation seulement).
+    public var gridCharging = false
+    public var gridChargeTarget = 80.0
 
     public init() {}
 
@@ -54,8 +57,13 @@ public struct ScenarioSettings: Equatable {
         return neutral
     }
 
-    /// Le scénario diffère de la situation actuelle (l'horizon n'est pas une hypothèse).
-    public var isModified: Bool { self != neutral }
+    /// Le scénario diffère de la situation actuelle (l'horizon n'est pas une
+    /// hypothèse, le niveau visé non plus tant que la charge réseau est coupée).
+    public var isModified: Bool {
+        var compared = self
+        if !compared.gridCharging { compared.gridChargeTarget = neutral.gridChargeTarget }
+        return compared != neutral
+    }
 
     public mutating func reset() { self = neutral }
 
@@ -67,6 +75,13 @@ public struct ScenarioSettings: Equatable {
                 .init(watts: applianceWatts, start: start.addingTimeInterval(applianceStartHours * 3600),
                       duration: applianceHours * 3600),
             ])
+    }
+
+    /// Charge en heures creuses du scénario : nil sans l'option, sans heures
+    /// creuses configurées ou sans plafond de charge AC connu.
+    public func gridCharging(tariff: Tariff, current: CurrentBattery) -> EnergyForecast.GridCharging? {
+        guard gridCharging, tariff.hasOffPeak, let watts = current.inputLimit else { return nil }
+        return EnergyForecast.GridCharging(tariff: tariff, targetLevel: gridChargeTarget, watts: watts)
     }
 
     public func battery(current: CurrentBattery) -> EnergyForecast.Battery {
@@ -104,18 +119,24 @@ public struct Outcome {
     public let steps: [EnergyForecast.Step]
     public let balance: EnergyForecast.Balance
     public let storage: Storage
+    /// Coût de l'énergie prise au réseau (maison et charge de la batterie),
+    /// au prix de l'heure de chaque pas.
+    public let gridCost: Double
 
-    public static func pair(inputs: ProjectionInputs, settings: ScenarioSettings) -> Pair? {
+    /// Sans `tariff` (iPhone, bande Soleil), seuls les flux comptent : `gridCost` vaut 0.
+    public static func pair(inputs: ProjectionInputs, settings: ScenarioSettings,
+                            tariff: Tariff = .single(0)) -> Pair? {
         guard let current = inputs.current, let calibration = inputs.calibration, inputs.hasConsumption,
               let solar = inputs.solar[settings.effectiveSky(inputs)], !solar.isEmpty
         else { return nil }
         let calendar = Calendar.current
         let profile = inputs.loadProfile
         let base: (Date) -> Double? = { EnergyForecast.value(of: profile, at: $0, calendar: calendar) }
-        let hypotheses = settings.scenario(start: inputs.start)
+        var hypotheses = settings.scenario(start: inputs.start)
+        hypotheses.gridCharging = settings.gridCharging(tariff: tariff, current: current)
         let scenario = make(solar: hypotheses.solar(solar), load: hypotheses.load(base, shape: inputs.loadShape),
-                            battery: settings.battery(current: current),
-                            calibration: calibration, inputs: inputs)
+                            battery: settings.battery(current: current), gridCharging: hypotheses.gridCharging,
+                            calibration: calibration, tariff: tariff, calendar: calendar, inputs: inputs)
         // Référence : réglages actuels, prévision météo ou, sans elle, ciel
         // clair comme le scénario neutre. Sans aucune courbe, le scénario sert
         // de référence.
@@ -123,21 +144,25 @@ public struct Outcome {
         let reference = neutralSolar.isEmpty
             ? scenario
             : make(solar: neutralSolar, load: base, battery: settings.neutral.battery(current: current),
-                   calibration: calibration, inputs: inputs)
+                   gridCharging: nil, calibration: calibration, tariff: tariff, calendar: calendar,
+                   inputs: inputs)
         return Pair(scenario: scenario, reference: reference)
     }
 
     private static func make(solar: [SolarForecast.Point], load: @escaping (Date) -> Double?,
-                             battery: EnergyForecast.Battery, calibration: EnergyForecast.Calibration,
+                             battery: EnergyForecast.Battery, gridCharging: EnergyForecast.GridCharging?,
+                             calibration: EnergyForecast.Calibration, tariff: Tariff, calendar: Calendar,
                              inputs: ProjectionInputs) -> Outcome {
-        let steps = EnergyForecast.simulate(battery: battery, calibration: calibration, solar: solar, load: load)
+        let steps = EnergyForecast.simulate(battery: battery, calibration: calibration, solar: solar, load: load,
+                                            gridCharging: gridCharging, calendar: calendar)
         let summary = EnergyForecast.storage(steps: steps, battery: battery, calibration: calibration,
                                              start: inputs.start, load: load)
         let levels = [ChartPoint(date: inputs.start, value: battery.level)]
             + steps.map { ChartPoint(date: $0.date.addingTimeInterval(900), value: $0.level) }
         return Outcome(steps: steps, balance: EnergyForecast.balance(steps),
                        storage: Storage(summary: summary, floor: battery.floor, ceiling: battery.ceiling,
-                                        levels: levels, truncated: summary.simulatedUntil < inputs.end))
+                                        levels: levels, truncated: summary.simulatedUntil < inputs.end),
+                       gridCost: tariff.cost(steps.map { ($0.date, $0.gridImportWatts) }, calendar: calendar))
     }
 }
 

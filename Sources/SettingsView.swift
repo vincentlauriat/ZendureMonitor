@@ -66,15 +66,113 @@ private struct GeneralSettingsPane: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section("Économies") {
-                TextField("Prix du kWh (€)", value: $monitor.kwhPrice, format: .number.precision(.fractionLength(0...4)))
+                if monitor.offPeakEnabled {
+                    TextField("Prix heures pleines (€/kWh)", value: $monitor.kwhPrice,
+                              format: .number.precision(.fractionLength(0...4)))
+                } else {
+                    TextField("Prix du kWh (€)", value: $monitor.kwhPrice, format: .number.precision(.fractionLength(0...4)))
+                }
                 TextField("Facteur CO₂ (g/kWh)", value: $monitor.co2Factor, format: .number)
                 Text("Servent aux estimations « € économisés » et « CO₂ évité » du tableau de bord.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            OffPeakSection()
             PermissionsSection()
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Heures creuses
+
+/// Heures pleines / heures creuses : un prix pour les heures creuses et une
+/// ou deux plages horaires. Désactivé, le prix du kWh reste unique.
+private struct OffPeakSection: View {
+    @EnvironmentObject var monitor: Monitor
+
+    var body: some View {
+        Section("Heures creuses") {
+            Toggle("Tarif heures pleines / heures creuses", isOn: $monitor.offPeakEnabled)
+            if monitor.offPeakEnabled {
+                TextField("Prix heures creuses (€/kWh)", value: $monitor.offPeakPrice,
+                          format: .number.precision(.fractionLength(0...4)))
+                ForEach(monitor.offPeakRanges.indices, id: \.self) { index in
+                    rangeRow(index)
+                }
+                if monitor.offPeakRanges.count < 2 {
+                    Button("Ajouter une deuxième plage") {
+                        monitor.offPeakRanges.append(Self.secondRange(after: monitor.offPeakRanges[0]))
+                    }
+                }
+                Text("Le prix du kWh ci-dessus devient celui des heures pleines. Les projections comptent l'énergie prise au réseau au prix de son heure ; les économies du jour restent au prix des heures pleines.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func rangeRow(_ index: Int) -> some View {
+        HStack {
+            Text("Plage \(index + 1)")
+            Spacer()
+            quarterPicker("De", index, \.startMinute)
+            quarterPicker("à", index, \.endMinute)
+            if index > 0 {
+                Button {
+                    monitor.offPeakRanges.remove(at: index)
+                } label: {
+                    Image(systemName: "minus.circle")
+                }
+                .buttonStyle(.borderless)
+                .help(Text("Supprimer la plage"))
+                .accessibilityLabel(Text("Supprimer la plage"))
+            }
+        }
+    }
+
+    /// Heures au quart d'heure : la granularité des projections et des
+    /// contrats heures creuses.
+    static let quarters = Array(stride(from: 0, to: 1440, by: 15))
+
+    private func quarterPicker(_ label: LocalizedStringKey, _ index: Int,
+                               _ keyPath: WritableKeyPath<Tariff.TimeRange, Int>) -> some View {
+        // Libellé à part : dans un formulaire groupé, celui du `Picker` élargit la
+        // ligne au-delà de la fenêtre.
+        HStack(spacing: 4) {
+            Text(label)
+            Picker(label, selection: Binding(
+                get: {
+                    guard monitor.offPeakRanges.indices.contains(index) else { return 0 }
+                    let minute = monitor.offPeakRanges[index][keyPath: keyPath]
+                    return Int((Double(minute) / 15).rounded()) * 15 % 1440
+                },
+                set: { minute in
+                    guard monitor.offPeakRanges.indices.contains(index) else { return }
+                    monitor.offPeakRanges[index][keyPath: keyPath] = minute
+                })) {
+                ForEach(Self.quarters, id: \.self) { minute in
+                    Text(verbatim: String(format: "%02d:%02d", minute / 60, minute % 60)).tag(minute)
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+    }
+
+    /// Deuxième plage proposée : en soirée (20:00–22:00, soleil couché ou
+    /// bas), sinon tôt le matin, sinon en pleine nuit — la première qui ne
+    /// chevauche pas la plage déjà saisie. Une plage de midi chevaucherait la
+    /// production solaire : la charge réseau y serait peu utile. C'est un
+    /// point de départ, à remplacer par les horaires du contrat.
+    static func secondRange(after first: Tariff.TimeRange) -> Tariff.TimeRange {
+        let candidates = [Tariff.TimeRange(start: (20, 0), end: (22, 0)),
+                          Tariff.TimeRange(start: (6, 0), end: (8, 0)),
+                          Tariff.TimeRange(start: (2, 0), end: (4, 0))]
+        return candidates.first { candidate in
+            !quarters.contains { candidate.contains(minuteOfDay: $0) && first.contains(minuteOfDay: $0) }
+        } ?? candidates[0]
     }
 }
 

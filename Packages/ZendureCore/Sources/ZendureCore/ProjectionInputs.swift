@@ -51,12 +51,17 @@ public struct CurrentBattery: Equatable {
     public let knownCeiling: Double?
     /// Nil quand l'appareil ne la donne pas ou qu'elle vaut 0 (mode piloté).
     public let outputLimit: Double?
+    /// Plafond de charge AC (charge depuis le réseau), nil quand l'appareil
+    /// ne le donne pas ou qu'il vaut 0.
+    public let inputLimit: Double?
 
-    public init(level: Double, knownFloor: Double?, knownCeiling: Double?, outputLimit: Double?) {
+    public init(level: Double, knownFloor: Double?, knownCeiling: Double?, outputLimit: Double?,
+                inputLimit: Double? = nil) {
         self.level = level
         self.knownFloor = knownFloor
         self.knownCeiling = knownCeiling
         self.outputLimit = outputLimit
+        self.inputLimit = inputLimit
     }
 
     public var floor: Double { knownFloor ?? Self.assumedFloor }

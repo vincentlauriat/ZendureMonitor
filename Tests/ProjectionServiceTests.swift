@@ -80,6 +80,24 @@ final class ProjectionServiceTests: XCTestCase {
             cloudCover: s.hourlyCloud, fullLevel: (s.battery?.socMax ?? 100) - 3, calendar: paris) ?? 1)
     }
 
+    /// Le plafond de charge AC de l'appareil arrive jusqu'au scénario ; 0 ou
+    /// absent veut dire inconnu, et l'option heures creuses ne simule rien.
+    func testInputLimitReachesGridChargingScenario() throws {
+        let tariff = Tariff(peakPrice: 0.27, offPeakPrice: 0.20,
+                            offPeakRanges: [.init(start: (22, 0), end: (6, 0))])
+        var settings = ScenarioSettings()
+        settings.gridCharging = true
+        for (limit, expected) in [(800.0, 800.0), (0, nil), (nil, nil)] as [(Double?, Double?)] {
+            var state = device(level: 20)
+            state.inputLimit = limit
+            let inputs = ProjectionService.snapshot(source(now: date(20), state: state)).inputs[24]!
+            XCTAssertEqual(inputs.current?.inputLimit, expected)
+            let pair = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings, tariff: tariff))
+            XCTAssertEqual(pair.scenario.balance.gridToBatteryWh > 0, expected != nil)
+            XCTAssertEqual(pair.reference.balance.gridToBatteryWh, 0)
+        }
+    }
+
     // MARK: - Oracles : l'ancien code des vues
 
     /// `ProjectionsView.refreshInputs` d'avant le service.
@@ -345,6 +363,24 @@ final class ProjectionServiceTests: XCTestCase {
         let today = service.currentSource().todayCurves
         XCTAssertEqual(today.solar.means[12], 500)
         XCTAssertEqual(today.solar.means, monitor.mergedTodayCurves.solar.means)
+    }
+
+    /// Avec deux SolarFlow, l'agrégat n'a pas de limite de charge : les
+    /// projections additionnent celles des appareils, sauf si l'une manque.
+    func testInputLimitAddsUpSeveralDevices() {
+        let (service, monitor, _) = makeService()
+        func reading(_ id: String, _ limit: Double?) -> DeviceReading {
+            var state = device()
+            state.inputLimit = limit
+            return DeviceReading(id: id, name: id, state: state)
+        }
+        for (limits, expected) in [([800, 1200], 2000), ([800, nil], nil), ([800, 0], nil), ([800], 800)]
+            as [([Double?], Double?)] {
+            let devices = limits.enumerated().map { reading("SN\($0.offset)", $0.element) }
+            monitor.devices = devices
+            monitor.state = DeviceState.combine(devices.compactMap(\.state))
+            XCTAssertEqual(service.currentSource().battery?.inputLimit, expected)
+        }
     }
 
     func testNoSnapshotBeforeRecentDaysAreLoaded() async {

@@ -54,6 +54,16 @@ struct ProjectionsView: View {
         .onChange(of: projections.snapshot?.generation, initial: true) { applyInputs() }
         .onChange(of: settings.horizonHours) { applyInputs() }
         .onChange(of: settings) { recompute() }
+        .onChange(of: monitor.tariff) {
+            // Sans heures creuses, l'option n'a plus d'objet : elle ne laisse
+            // pas le scénario marqué comme modifié.
+            if !monitor.tariff.hasOffPeak { settings.gridCharging = false }
+            recompute()
+        }
+        // Plafond de charge perdu : même chose, l'option n'a plus d'objet.
+        .onChange(of: inputs?.current?.inputLimit) { _, limit in
+            if limit == nil { settings.gridCharging = false }
+        }
     }
 
     // MARK: - Entrées
@@ -73,7 +83,7 @@ struct ProjectionsView: View {
 
     private func recompute() {
         guard let inputs else { result = nil; return }
-        result = Outcome.pair(inputs: inputs, settings: settings)
+        result = Outcome.pair(inputs: inputs, settings: settings, tariff: monitor.tariff)
     }
 
     // MARK: - Scénario
@@ -296,8 +306,45 @@ struct ProjectionsView: View {
                    text: limit >= ScenarioSettings.unlimitedOutput
                        ? String(localized: "sans limite") : Format.watts(limit),
                    isDefault: settings.outputLimit == nil)
+            gridChargingControls(inputs)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Charge depuis le réseau en heures creuses : absente sans tarif heures
+    /// creuses (rien ne change à l'écran tant qu'il n'est pas activé),
+    /// grisée sans plafond de charge AC connu.
+    @ViewBuilder
+    private func gridChargingControls(_ inputs: ProjectionInputs) -> some View {
+        if monitor.tariff.hasOffPeak {
+            let battery = inputs.current.map { settings.battery(current: $0) }
+            gridChargingOptions(inputLimit: inputs.current?.inputLimit,
+                                floor: battery?.floor ?? 0, ceiling: battery?.ceiling ?? 100)
+        }
+    }
+
+    /// Le niveau visé est affiché tel que la simulation l'applique : entre la
+    /// réserve et le plafond effectifs.
+    @ViewBuilder
+    private func gridChargingOptions(inputLimit: Double?, floor: Double, ceiling: Double) -> some View {
+        let upper = max(ceiling, 20)
+        let target = min(max(settings.gridChargeTarget, floor), upper)
+        Toggle("Charger depuis le réseau en heures creuses", isOn: $settings.gridCharging)
+            .font(.caption)
+            .disabled(inputLimit == nil)
+        if let inputLimit {
+            slider("Niveau visé", value: Binding(get: { target }, set: { settings.gridChargeTarget = $0 }),
+                   in: 10...upper, step: 5,
+                   text: "\(Int(target.rounded())) %", isDefault: !settings.gridCharging)
+                .disabled(!settings.gridCharging)
+            Text("Pendant les heures creuses, la batterie charge depuis le réseau à \(Format.watts(inputLimit)) (limite de charge de l'installation) jusqu'au niveau visé. Simulation seulement : rien n'est envoyé à l'appareil.")
+                .font(.caption2).foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text("La limite de charge de l'appareil n'est pas connue : la charge depuis le réseau ne peut pas être simulée.")
+                .font(.caption2).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// « 10 % », « 10 % (supposé) » quand l'appareil ne donne pas la valeur.
@@ -366,7 +413,7 @@ struct ProjectionsView: View {
         return MetricCard(title: settings.isModified ? "Votre scénario" : "Les \(inputs.horizonHours) prochaines heures",
                           systemImage: "battery.75percent") {
             VStack(alignment: .leading, spacing: 14) {
-                Text(verbatim: Self.verdict(storage: storage, balance: balance, price: monitor.kwhPrice,
+                Text(verbatim: Self.verdict(storage: storage, balance: balance, cost: scenario.gridCost,
                                             horizonHours: inputs.horizonHours, start: start))
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
@@ -375,10 +422,10 @@ struct ProjectionsView: View {
                 }
                 HStack(alignment: .top, spacing: 20) {
                     autonomyTile(storage, reference: reference?.storage, inputs: inputs)
-                    summaryTile("Réseau", value: Format.kilowattHours(balance.gridWh),
-                                detail: Format.currency(balance.gridWh / 1000 * monitor.kwhPrice),
+                    summaryTile("Réseau", value: Format.kilowattHours(balance.gridImportWh),
+                                detail: Self.gridDetail(balance, cost: scenario.gridCost),
                                 delta: reference.flatMap {
-                                    Self.energyDelta(balance.gridWh - $0.balance.gridWh, lowerIsBetter: true)
+                                    Self.energyDelta(balance.gridImportWh - $0.balance.gridImportWh, lowerIsBetter: true)
                                 })
                     gaugeTile("Autosuffisance", value: balance.selfSufficiency, tint: EnergyPalette.battery,
                               detail: "de la consommation sans le réseau",
@@ -425,7 +472,8 @@ struct ProjectionsView: View {
     }
 
     /// « La batterie tient jusqu'à 20:10. Le réseau fournira 10,5 kWh (2,10 €). »
-    static func verdict(storage: Outcome.Storage, balance: EnergyForecast.Balance, price: Double,
+    /// `cost` : le coût de l'énergie prise au réseau, au prix de son heure.
+    static func verdict(storage: Outcome.Storage, balance: EnergyForecast.Balance, cost: Double,
                         horizonHours: Int, start: Date) -> String {
         let summary = storage.summary
         let battery: String = if summary.startsAtReserve {
@@ -437,10 +485,16 @@ struct ProjectionsView: View {
         } else {
             String(localized: "La batterie tient les \(horizonHours) heures.")
         }
-        let grid: String = balance.gridWh >= 50
-            ? String(localized: "Le réseau fournira \(Format.kilowattHours(balance.gridWh)) (\(Format.currency(balance.gridWh / 1000 * price))).")
+        let grid: String = balance.gridImportWh >= 50
+            ? String(localized: "Le réseau fournira \(Format.kilowattHours(balance.gridImportWh)) (\(Format.currency(cost))).")
             : String(localized: "Aucun recours au réseau.")
         return "\(battery) \(grid)"
+    }
+
+    /// « 2,10 € », et la part prise pour charger la batterie quand il y en a.
+    static func gridDetail(_ balance: EnergyForecast.Balance, cost: Double) -> String {
+        guard balance.gridToBatteryWh >= 50 else { return Format.currency(cost) }
+        return String(localized: "\(Format.currency(cost)) · dont \(Format.kilowattHours(balance.gridToBatteryWh)) pour charger la batterie")
     }
 
     private func swatch<Fill: View>(_ label: LocalizedStringKey, systemImage: String, tint: Color,
@@ -557,6 +611,12 @@ struct ProjectionsView: View {
                 Text("Bilan sur \(inputs.horizonHours) h").font(.caption.weight(.semibold))
                 BalanceBars(balance: balance)
                     .equatable()
+                if balance.gridToBatteryWh >= 50 {
+                    // Les barres ne montrent que ce qui alimente la maison.
+                    Text("En plus : \(Format.kilowattHours(balance.gridToBatteryWh)) du réseau vers la batterie (heures creuses).")
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -704,7 +764,13 @@ struct ProjectionsView: View {
     private var methodNote: some View {
         Group {
             if let inputs, inputs.calibrated, let calibration = inputs.calibration {
-                Text("Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (\(Int(calibration.whPerPointDischarging.rounded())) Wh par point de niveau en décharge, \(Int(calibration.whPerPointCharging.rounded())) en charge). La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau sous la réserve n'est pas modélisée.")
+                if monitor.tariff.hasOffPeak {
+                    Text("Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (\(Int(calibration.whPerPointDischarging.rounded())) Wh par point de niveau en décharge, \(Int(calibration.whPerPointCharging.rounded())) en charge). La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau n'est modélisée que par l'option heures creuses des réglages avancés.")
+                } else {
+                    Text("Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie, calibrée sur vos mesures (\(Int(calibration.whPerPointDischarging.rounded())) Wh par point de niveau en décharge, \(Int(calibration.whPerPointCharging.rounded())) en charge). La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau sous la réserve n'est pas modélisée.")
+                }
+            } else if monitor.tariff.hasOffPeak {
+                Text("Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie. La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau n'est modélisée que par l'option heures creuses des réglages avancés.")
             } else {
                 Text("Estimation au quart d'heure : la batterie charge le surplus solaire et couvre le déficit dans la limite de sortie. La consommation type est la moyenne des 7 derniers jours. La charge depuis le réseau sous la réserve n'est pas modélisée.")
             }
