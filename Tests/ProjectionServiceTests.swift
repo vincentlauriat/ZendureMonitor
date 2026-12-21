@@ -330,6 +330,23 @@ final class ProjectionServiceTests: XCTestCase {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
+    /// Aujourd'hui comprend les heures mesurées par le collecteur pendant
+    /// que le Mac dormait, comme sur l'iPhone.
+    func testTodayIncludesCollectorMeasurements() async throws {
+        let (service, monitor, _) = makeService()
+        let day = monitor.todayCurves.day
+        var remote = DayCurves(day: day)
+        remote.ingest(.init(solar: 500, home: 400, battery: 0, gridToHome: 100),
+                      at: Date(), minuteOfDay: 60, maxDt: 60)
+        transport.set("http://collector:1/curves?day=\(day)",
+                      json: String(decoding: try JSONEncoder().encode(remote), as: UTF8.self))
+        await monitor.loadServerCurves(day: day, force: true)
+        XCTAssertTrue(monitor.todayCurves.solar.isEmpty, "rien mesuré par ce Mac")
+        let today = service.currentSource().todayCurves
+        XCTAssertEqual(today.solar.means[12], 500)
+        XCTAssertEqual(today.solar.means, monitor.mergedTodayCurves.solar.means)
+    }
+
     func testNoSnapshotBeforeRecentDaysAreLoaded() async {
         let (service, _, _) = makeService()
         service.refresh()

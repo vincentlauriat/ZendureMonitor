@@ -144,12 +144,8 @@ final class ProjectionService: ObservableObject {
     func refresh(now: Date = .now) {
         guard recentDaysLoaded else { return }
         generation += 1
-        let arrays = PanelArrayStore.load(from: defaults)
-        let source = Source(now: now, latitude: location.lat, longitude: location.lon,
-                            arrays: arrays, hourlyCloud: weather.weather?.hourlyCloud ?? [],
-                            weatherError: weather.lastError, recentDays: recentDays,
-                            todayCurves: monitor.todayCurves, battery: monitor.state.map { BatteryReading($0) },
-                            shading: shadingProfiles(for: arrays), previousGain: storedGain(for: arrays))
+        let source = currentSource(now: now)
+        let arrays = source.arrays
         let result = Self.snapshot(source, generation: generation)
         if let gain = result.learntGain { store(gain, for: arrays) }
         snapshot = result
@@ -163,6 +159,18 @@ final class ProjectionService: ObservableObject {
         let settings = InstallationSettings(latitude: location.lat, longitude: location.lon, arrays: arrays,
                                             correction: correction, updatedAt: now)
         Task { [monitor] in await monitor.pushInstallationSettings(settings) }
+    }
+
+    /// Entrées du calcul à cet instant. Aujourd'hui comprend les mesures du
+    /// collecteur 24/7 (heures où le Mac dormait), comme les jours précédents
+    /// et comme l'app iPhone, qui lit le même collecteur.
+    func currentSource(now: Date = .now) -> Source {
+        let arrays = PanelArrayStore.load(from: defaults)
+        return Source(now: now, latitude: location.lat, longitude: location.lon,
+                      arrays: arrays, hourlyCloud: weather.weather?.hourlyCloud ?? [],
+                      weatherError: weather.lastError, recentDays: recentDays,
+                      todayCurves: monitor.mergedTodayCurves, battery: monitor.state.map { BatteryReading($0) },
+                      shading: shadingProfiles(for: arrays), previousGain: storedGain(for: arrays))
     }
 
     /// Le quartier vient d'être (re)chargé, ou la maison désignée : l'ombre est à refaire.
