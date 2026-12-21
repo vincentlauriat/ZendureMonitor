@@ -1570,6 +1570,12 @@
     "Chargement de la prévision météo…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Loading the weather forecast…" } } }
     },
+    "Prévision météo indisponible (%@) : projection par ciel clair." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Weather forecast unavailable (%@): clear-sky projection." } } }
+    },
+    "Prévision météo en attente : projection par ciel clair." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for the weather forecast: clear-sky projection." } } }
+    },
     "Production attendue dans les prochaines 24 h" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production over the next 24 h" } } }
     },

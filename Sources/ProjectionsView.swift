@@ -363,7 +363,7 @@ struct ProjectionsView: View {
                                             horizonHours: inputs.horizonHours, start: start))
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                if settings.sky == .forecast, inputs.solar[.forecast]?.isEmpty != false {
+                if settings.effectiveSky(inputs) != settings.sky {
                     weatherNotice(inputs)
                 }
                 HStack(alignment: .top, spacing: 20) {
@@ -559,9 +559,9 @@ struct ProjectionsView: View {
             if inputs.weatherError == nil { ProgressView().controlSize(.small) }
             Group {
                 if let error = inputs.weatherError {
-                    Text("Prévision météo indisponible : \(error)")
+                    Text("Prévision météo indisponible (\(error)) : projection par ciel clair.")
                 } else {
-                    Text("Chargement de la prévision météo…")
+                    Text("Prévision météo en attente : projection par ciel clair.")
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -601,8 +601,6 @@ struct ProjectionsView: View {
                     Text("Renseignez la position de l'installation (Réglages → Installation) pour obtenir une prévision.")
                 } else if !inputs.hasPanelArrays {
                     Text("Renseignez vos champs de panneaux (Réglages → Installation) pour obtenir une prévision.")
-                } else if settings.sky == .forecast, inputs.solar[.forecast]?.isEmpty != false {
-                    weatherNotice(inputs)
                 } else if !inputs.hasConsumption {
                     Text("La projection attend quelques jours de mesures de consommation.")
                 } else if inputs.current == nil {
