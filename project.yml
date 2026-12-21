@@ -214,6 +214,8 @@ targets:
         CFBundleDisplayName: Zendure
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # HTTPS et trousseau d'iOS seulement : pas de chiffrement à déclarer.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         # Toucher le widget ouvre « Maintenant » (zendure-monitor://dashboard, comme sur Mac).
         CFBundleURLTypes:
@@ -277,6 +279,8 @@ targets:
         # Même version que l'app qui l'embarque (groupe phoneVersion).
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # HTTPS et trousseau d'iOS seulement : pas de chiffrement à déclarer.
+        ITSAppUsesNonExemptEncryption: false
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         NSLocalNetworkUsageDescription: Zendure lit le collecteur de votre installation solaire sur le réseau local.
