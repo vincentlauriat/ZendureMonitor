@@ -133,7 +133,6 @@ targets:
       # Rendu hors écran des courbes de Projections.
       - path: Sources/ProjectionsView.swift
       - path: Sources/ProjectionService.swift
-      - path: Sources/ProjectionInputs.swift
       - path: Sources/ProjectionCharts.swift
       - path: Sources/WeatherService.swift
       - path: Sources/Components/MetricCard.swift

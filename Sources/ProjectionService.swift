@@ -18,35 +18,8 @@ import ZendureCore
 /// (`snapshot(_:generation:)`), testable sans `Monitor` ni `UserDefaults`.
 @MainActor
 final class ProjectionService: ObservableObject {
-    /// Entrées brutes du calcul — tout ce que lisaient les vues autrefois.
-    struct Source {
-        var now: Date
-        var calendar: Calendar = .current
-        var latitude: Double
-        var longitude: Double
-        var arrays: [PanelArray]
-        var weather: WeatherService.Weather?
-        var weatherError: String?
-        /// Jours mesurés qui précèdent aujourd'hui (profil de consommation, calibration).
-        var recentDays: [DayCurves]
-        var todayCurves: DayCurves
-        var state: DeviceState?
-        /// Ombre des bâtiments sur chaque champ placé dans la scène Soleil.
-        var shading: [UUID: Shading.Profile] = [:]
-        /// Dernier calage appris avec ces mêmes champs, pour les semaines
-        /// sans ciel dégagé.
-        var previousGain: Double?
-
-        /// Calage appris sur les mesures ; nil sans assez de ciel dégagé.
-        var learntGain: Double? {
-            guard latitude != 0 || longitude != 0 else { return nil }
-            return SolarGain.estimate(days: recentDays + [todayCurves], arrays: arrays,
-                                      latitude: latitude, longitude: longitude,
-                                      cloudCover: weather?.hourlyCloud ?? [], shading: shading,
-                                      fullLevel: (state?.socMax ?? 100) - 3,
-                                      calendar: calendar)
-        }
-    }
+    /// Entrées brutes du calcul (voir `ProjectionSource`, dans ZendureCore).
+    typealias Source = ProjectionSource
 
     /// Résultat d'un calcul.
     struct Snapshot {
@@ -64,7 +37,7 @@ final class ProjectionService: ObservableObject {
     }
 
     /// Horizons calculés, en heures.
-    static let horizons = [24, 48]
+    static let horizons = ProjectionCalculator.horizons
     /// Jours de mesure pris pour le profil de consommation et la calibration.
     static let recentDayCount = 7
 
@@ -173,9 +146,9 @@ final class ProjectionService: ObservableObject {
         generation += 1
         let arrays = PanelArrayStore.load(from: defaults)
         let source = Source(now: now, latitude: location.lat, longitude: location.lon,
-                            arrays: arrays, weather: weather.weather,
+                            arrays: arrays, hourlyCloud: weather.weather?.hourlyCloud ?? [],
                             weatherError: weather.lastError, recentDays: recentDays,
-                            todayCurves: monitor.todayCurves, state: monitor.state,
+                            todayCurves: monitor.todayCurves, battery: monitor.state.map { BatteryReading($0) },
                             shading: shadingProfiles(for: arrays), previousGain: storedGain(for: arrays))
         let result = Self.snapshot(source, generation: generation)
         if let gain = result.learntGain { store(gain, for: arrays) }
@@ -266,63 +239,18 @@ final class ProjectionService: ObservableObject {
 
     // MARK: - Calcul pur
 
-    /// Tout le calcul, sans `Monitor` ni préférences : mêmes entrées, mêmes chiffres.
+    /// Tout le calcul (`ProjectionCalculator`), sans `Monitor` ni préférences : mêmes entrées, mêmes chiffres.
     static func snapshot(_ source: Source, generation: Int = 0) -> Snapshot {
-        let loadProfile = EnergyForecast.loadProfile(source.recentDays)
-        let learnt = EnergyForecast.calibrate(source.recentDays + [source.todayCurves])
-        let learntGain = source.learntGain
-        let correction = SolarCorrection(gain: learntGain ?? source.previousGain ?? 1, shading: source.shading)
-        var inputs: [Int: ProjectionInputs] = [:]
-        for hours in horizons {
-            inputs[hours] = Self.inputs(source, hours: hours, loadProfile: loadProfile, learnt: learnt,
-                                         correction: correction)
-        }
-        let calibration = learnt ?? source.state?.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
-        return Snapshot(generation: generation, now: source.now, inputs: inputs,
-                        today: TodayForecast.make(source, loadProfile: loadProfile, calibration: calibration,
-                                                  correction: correction),
-                        correction: correction, learntGain: learntGain)
+        let result = ProjectionCalculator.result(source)
+        return Snapshot(generation: generation, now: source.now, inputs: result.inputs, today: result.today,
+                        correction: result.correction, learntGain: result.learntGain)
     }
+}
 
-    /// Entrées de Projections pour un horizon : courbes solaires par ciel au
-    /// quart d'heure depuis `now`, profil, calibration, valeurs de la batterie.
-    static func inputs(_ source: Source, hours: Int, loadProfile: [Double?],
-                       learnt: EnergyForecast.Calibration?,
-                       correction: SolarCorrection = .none) -> ProjectionInputs {
-        let start = Date(timeIntervalSince1970: (source.now.timeIntervalSince1970 / 900).rounded(.down) * 900)
-        let hasSite = source.latitude != 0 || source.longitude != 0
-        var solar: [ScenarioSettings.Sky: [SolarForecast.Point]] = [:]
-        if hasSite, !source.arrays.isEmpty {
-            // Ciels de référence : une nébulosité constante sur tout l'horizon.
-            let firstHour = Date(timeIntervalSince1970: (start.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
-            func constant(_ percent: Double) -> [SolarForecast.CloudCover] {
-                (0...hours).map { .init(hourStart: firstHour.addingTimeInterval(Double($0) * 3600), percent: percent) }
-            }
-            for sky in ScenarioSettings.Sky.allCases {
-                let cover: [SolarForecast.CloudCover] = switch sky {
-                case .forecast: source.weather?.hourlyCloud ?? []
-                case .clear: constant(0)
-                case .overcast: constant(100)
-                }
-                solar[sky] = SolarForecast.curve(calendar: source.calendar, arrays: source.arrays,
-                                                 latitude: source.latitude, longitude: source.longitude,
-                                                 from: start, hours: Double(hours), cloudCover: cover,
-                                                 correction: correction)
-            }
-        }
-        let state = source.state
-        var current: CurrentBattery?
-        if let level = state?.electricLevel {
-            current = CurrentBattery(
-                level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
-                outputLimit: state?.outputLimit.flatMap { $0 > 0 ? $0 : nil })
-        }
-        return ProjectionInputs(
-            start: start, horizonHours: hours, hasSite: hasSite, hasPanelArrays: !source.arrays.isEmpty,
-            weatherError: source.weatherError, solar: solar, loadProfile: loadProfile,
-            loadShape: EnergyForecast.loadShape(loadProfile),
-            hasConsumption: loadProfile.contains { $0 != nil },
-            calibration: learnt ?? state?.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:)),
-            calibrated: learnt != nil, current: current)
+extension BatteryReading {
+    /// Les valeurs de l'appareil que lit le calcul des projections.
+    init(_ state: DeviceState) {
+        self.init(electricLevel: state.electricLevel, socMin: state.socMin, socMax: state.socMax,
+                  outputLimit: state.outputLimit, batteryCapacityWh: state.batteryCapacityWh)
     }
 }

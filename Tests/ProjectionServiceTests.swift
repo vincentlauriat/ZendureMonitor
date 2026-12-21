@@ -58,9 +58,9 @@ final class ProjectionServiceTests: XCTestCase {
                         arrays: [PanelArray]? = nil) -> ProjectionService.Source {
         ProjectionService.Source(
             now: now, calendar: paris, latitude: lat, longitude: lon, arrays: arrays ?? self.arrays,
-            weather: weather ?? self.weather(from: date(0), hours: 72), weatherError: nil,
+            hourlyCloud: (weather ?? self.weather(from: date(0), hours: 72)).hourlyCloud, weatherError: nil,
             recentDays: recent ?? (1...7).map { measuredDay("2026-06-\(String(format: "%02d", 20 - $0))") },
-            todayCurves: measuredDay("2026-06-21"), state: state)
+            todayCurves: measuredDay("2026-06-21"), battery: state.map { BatteryReading($0) })
     }
 
     private func device(level: Double? = 62, floor: Double? = 15, ceiling: Double? = nil,
@@ -77,7 +77,7 @@ final class ProjectionServiceTests: XCTestCase {
     private func correction(_ s: ProjectionService.Source) -> SolarCorrection {
         SolarCorrection(gain: SolarGain.estimate(
             days: s.recentDays + [s.todayCurves], arrays: s.arrays, latitude: s.latitude, longitude: s.longitude,
-            cloudCover: s.weather?.hourlyCloud ?? [], fullLevel: (s.state?.socMax ?? 100) - 3, calendar: paris) ?? 1)
+            cloudCover: s.hourlyCloud, fullLevel: (s.battery?.socMax ?? 100) - 3, calendar: paris) ?? 1)
     }
 
     // MARK: - Oracles : l'ancien code des vues
@@ -94,7 +94,7 @@ final class ProjectionServiceTests: XCTestCase {
             }
             for sky in ScenarioSettings.Sky.allCases {
                 let cover: [SolarForecast.CloudCover] = switch sky {
-                case .forecast: s.weather?.hourlyCloud ?? []
+                case .forecast: s.hourlyCloud
                 case .clear: constant(0)
                 case .overcast: constant(100)
                 }
@@ -105,7 +105,7 @@ final class ProjectionServiceTests: XCTestCase {
         }
         let loadProfile = EnergyForecast.loadProfile(s.recentDays)
         let learnt = EnergyForecast.calibrate(s.recentDays + [s.todayCurves])
-        let state = s.state
+        let state = s.battery
         var current: CurrentBattery?
         if let level = state?.electricLevel {
             current = .init(level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
@@ -127,7 +127,7 @@ final class ProjectionServiceTests: XCTestCase {
         let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight)!
         let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 900).rounded(.down) * 900)
         let hasSite = s.latitude != 0 || s.longitude != 0
-        let cloud = s.weather?.hourlyCloud ?? []
+        let cloud = s.hourlyCloud
         func curve(from: Date, to: Date) -> [SolarForecast.Point] {
             guard hasSite, to > from else { return [] }
             return SolarForecast.curve(calendar: calendar, arrays: s.arrays, latitude: s.latitude,
@@ -149,7 +149,7 @@ final class ProjectionServiceTests: XCTestCase {
         }
         var steps: [EnergyForecast.Step] = []
         var startLevel: Double?
-        if let state = s.state, let level = state.electricLevel, !upcoming.isEmpty {
+        if let state = s.battery, let level = state.electricLevel, !upcoming.isEmpty {
             let profile = EnergyForecast.loadProfile(s.recentDays)
             let calibration = EnergyForecast.calibrate(s.recentDays + [s.todayCurves])
                 ?? state.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
@@ -237,8 +237,8 @@ final class ProjectionServiceTests: XCTestCase {
     func testMatchesWithoutWeatherOrDevice() {
         let noWeather = ProjectionService.Source(
             now: date(10, 7), calendar: paris, latitude: lat, longitude: lon, arrays: arrays,
-            weather: nil, weatherError: "offline", recentDays: [], todayCurves: DayCurves(day: "2026-06-21"),
-            state: nil)
+            hourlyCloud: [], weatherError: "offline", recentDays: [], todayCurves: DayCurves(day: "2026-06-21"),
+            battery: nil)
         let snapshot = ProjectionService.snapshot(noWeather)
         assertSame(snapshot.inputs[24]!, oldInputs(noWeather, hours: 24))
         assertSame(snapshot.today, oldToday(noWeather))
