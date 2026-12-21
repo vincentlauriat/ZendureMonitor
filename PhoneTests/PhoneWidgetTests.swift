@@ -243,7 +243,8 @@ final class PhoneWidgetTests: XCTestCase {
 
     // MARK: - Rendus hors écran (TEST_RUNNER_RENDER_DIR)
 
-    private func render(_ entry: PhoneWidgetEntry, family: WidgetFamily, size: CGSize, name: String) throws {
+    private func render(_ entry: PhoneWidgetEntry, family: WidgetFamily, size: CGSize, name: String,
+                        typeSize: DynamicTypeSize = .large) throws {
         guard let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] else {
             throw XCTSkip("RENDER_DIR non défini")
         }
@@ -256,6 +257,7 @@ final class PhoneWidgetTests: XCTestCase {
                         in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(12)
             .background(Color(uiColor: .systemBackground))
+            .environment(\.dynamicTypeSize, typeSize)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         let data = try XCTUnwrap(renderer.uiImage?.pngData())
@@ -290,6 +292,23 @@ final class PhoneWidgetTests: XCTestCase {
                    name: "widget-inline")
         try render(liveEntry(stale: true), family: .accessoryInline, size: CGSize(width: 260, height: 24),
                    name: "widget-inline-stale")
+    }
+
+    /// Texte très agrandi : rien de coupé dans un cadre qui, lui, ne grandit pas.
+    func testRenderWidgetsAtAccessibilitySize() throws {
+        let small = CGSize(width: 170, height: 170)
+        let medium = CGSize(width: 364, height: 170)
+        for (suffix, size) in [("xxl", DynamicTypeSize.xxLarge), ("ax3", .accessibility3)] {
+            try render(liveEntry(), family: .systemSmall, size: small, name: "widget-small-\(suffix)", typeSize: size)
+            try render(liveEntry(stale: true, export: true), family: .systemMedium, size: medium,
+                       name: "widget-medium-stale-export-\(suffix)", typeSize: size)
+        }
+        try render(PhoneWidgetEntry(date: date, content: .notConfigured), family: .systemSmall, size: small,
+                   name: "widget-small-not-configured-ax3", typeSize: .accessibility3)
+        try render(liveEntry(), family: .accessoryRectangular, size: CGSize(width: 172, height: 76),
+                   name: "widget-rectangular-ax3", typeSize: .accessibility3)
+        try render(liveEntry(stale: true), family: .accessoryCircular, size: CGSize(width: 76, height: 76),
+                   name: "widget-circular-stale-ax3", typeSize: .accessibility3)
     }
 }
 

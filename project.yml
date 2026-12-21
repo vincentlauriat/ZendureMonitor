@@ -199,6 +199,8 @@ targets:
       - path: Phone
         excludes:
           - "**/*.entitlements"
+      # Description VoiceOver des graphiques, commune avec le Mac.
+      - path: Sources/Components/ChartDescriptor.swift
       - EnergyPalette.xcassets
       - ZendureMonitor.icon
     dependencies:

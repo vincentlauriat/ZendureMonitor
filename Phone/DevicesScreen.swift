@@ -14,12 +14,12 @@ struct DevicesScreen: View {
                 if let devices = model.now?.devices, !devices.isEmpty {
                     ForEach(Array(devices.enumerated()), id: \.offset) { index, device in
                         Section("SolarFlow \(index + 1)") {
-                            row("Batterie", device.soc.map { "\(Int($0.rounded())) %" } ?? "—")
+                            row("Batterie", device.soc.map { "\(Int($0.rounded())) %" } ?? "—", spoken: Spoken.level(device.soc))
                             row("Packs", "\(device.packs)")
-                            row("Solaire", Format.watts(device.solar))
-                            row("Vers la maison", Format.watts(device.outputHome))
-                            row(batteryLabel(device), Format.watts(abs(device.packIn - device.packOut)))
-                            if device.gridIn > 0 { row("Charge secteur", Format.watts(device.gridIn)) }
+                            powerRow("Solaire", device.solar)
+                            powerRow("Vers la maison", device.outputHome)
+                            powerRow(batteryLabel(device), abs(device.packIn - device.packOut))
+                            if device.gridIn > 0 { powerRow("Charge secteur", device.gridIn) }
                         }
                     }
                 } else {
@@ -27,7 +27,7 @@ struct DevicesScreen: View {
                 }
                 Section("Smart CT") {
                     if let ct = model.now?.ct {
-                        row(ct < 0 ? "Injection" : "Soutirage", Format.watts(abs(ct)))
+                        powerRow(ct < 0 ? "Injection" : "Soutirage", abs(ct))
                     } else {
                         Text("Non mesuré").foregroundStyle(.secondary)
                     }
@@ -36,7 +36,11 @@ struct DevicesScreen: View {
                     if model.isDemo {
                         Text("Installation fictive (démonstration)").foregroundStyle(.secondary)
                     } else if let healthError {
-                        Label(healthError, systemImage: "wifi.exclamationmark").foregroundStyle(.orange)
+                        Label {
+                            Text(healthError)
+                        } icon: {
+                            Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+                        }
                     } else if model.client == nil {
                         Text("Collecteur non configuré").foregroundStyle(.secondary)
                     } else if let health {
@@ -47,11 +51,15 @@ struct DevicesScreen: View {
                                 .formatted(date: .omitted, time: .standard))
                         }
                         if let error = health.lastError {
-                            Label(error, systemImage: "exclamationmark.triangle")
-                                .font(.footnote).foregroundStyle(.orange)
+                            Label {
+                                Text(error)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                            }
+                            .font(.footnote)
                         }
                     } else {
-                        ProgressView()
+                        ProgressView().accessibilityLabel("Lecture de l'état du collecteur")
                     }
                 }
             }
@@ -66,8 +74,15 @@ struct DevicesScreen: View {
         device.packIn > device.packOut ? "Décharge" : "Charge"
     }
 
-    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
+    private func row(_ title: LocalizedStringKey, _ value: String, spoken: String? = nil) -> some View {
         LabeledContent(title) { Text(value).monospacedDigit() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(spoken ?? value)
+    }
+
+    private func powerRow(_ title: LocalizedStringKey, _ watts: Double) -> some View {
+        row(title, Format.watts(watts), spoken: Spoken.power(watts))
     }
 
     private func loadHealth() async {
