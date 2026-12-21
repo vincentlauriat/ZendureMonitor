@@ -245,6 +245,35 @@ final class ProjectionServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.today.status, .weatherError("offline"))
     }
 
+    /// Sans prévision météo, « Prévision » est simulée par ciel clair (et
+    /// l'écran le dit) ; les autres ciels ne changent pas.
+    func testMissingForecastFallsBackToClearSky() throws {
+        let empty = WeatherService.Weather(temperature: 20, cloudCover: 40, weatherCode: 2,
+                                           sunshineForecastSec: nil, hourlyCloud: [], fetchedAt: date(10))
+        let snapshot = ProjectionService.snapshot(source(now: date(9), state: device(), weather: empty))
+        let inputs = try XCTUnwrap(snapshot.inputs[24])
+        XCTAssertTrue(inputs.forecastMissing)
+        var settings = ScenarioSettings()
+        XCTAssertEqual(settings.effectiveSky(inputs), .clear)
+        let fallback = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings))
+        settings.sky = .clear
+        let clear = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings))
+        XCTAssertEqual(fallback.scenario.balance.solarWh, clear.scenario.balance.solarWh)
+        XCTAssertGreaterThan(fallback.scenario.balance.solarWh, 0)
+        settings.sky = .overcast
+        XCTAssertEqual(settings.effectiveSky(inputs), .overcast)
+        // La référence reste la situation actuelle par ciel clair : un ciel
+        // couvert s'en distingue, les écarts affichés ne sont pas nuls.
+        let overcast = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings))
+        XCTAssertEqual(overcast.reference.balance.solarWh, clear.scenario.balance.solarWh)
+        XCTAssertLessThan(overcast.scenario.balance.solarWh, overcast.reference.balance.solarWh)
+        XCTAssertGreaterThan(ProjectionsView.sunniestStart(inputs: inputs, hours: 2), 0)
+
+        let withWeather = try XCTUnwrap(ProjectionService.snapshot(source(now: date(9), state: device())).inputs[24])
+        XCTAssertFalse(withWeather.forecastMissing)
+        XCTAssertEqual(ScenarioSettings().effectiveSky(withWeather), .forecast)
+    }
+
     func testMatchesWithoutSiteOrPanelArrays() {
         var noSite = source(now: date(10, 7), state: device())
         noSite.latitude = 0

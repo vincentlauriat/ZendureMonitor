@@ -107,7 +107,7 @@ public struct Outcome {
 
     public static func pair(inputs: ProjectionInputs, settings: ScenarioSettings) -> Pair? {
         guard let current = inputs.current, let calibration = inputs.calibration, inputs.hasConsumption,
-              let solar = inputs.solar[settings.sky], !solar.isEmpty
+              let solar = inputs.solar[settings.effectiveSky(inputs)], !solar.isEmpty
         else { return nil }
         let calendar = Calendar.current
         let profile = inputs.loadProfile
@@ -116,12 +116,13 @@ public struct Outcome {
         let scenario = make(solar: hypotheses.solar(solar), load: hypotheses.load(base, shape: inputs.loadShape),
                             battery: settings.battery(current: current),
                             calibration: calibration, inputs: inputs)
-        // Référence : prévision météo et réglages actuels. Sans météo, il n'y
-        // a pas de référence à comparer : le scénario sert de référence.
-        let forecast = inputs.solar[.forecast] ?? []
-        let reference = forecast.isEmpty
+        // Référence : réglages actuels, prévision météo ou, sans elle, ciel
+        // clair comme le scénario neutre. Sans aucune courbe, le scénario sert
+        // de référence.
+        let neutralSolar = inputs.solar[settings.neutral.effectiveSky(inputs)] ?? []
+        let reference = neutralSolar.isEmpty
             ? scenario
-            : make(solar: forecast, load: base, battery: settings.neutral.battery(current: current),
+            : make(solar: neutralSolar, load: base, battery: settings.neutral.battery(current: current),
                    calibration: calibration, inputs: inputs)
         return Pair(scenario: scenario, reference: reference)
     }
@@ -137,5 +138,20 @@ public struct Outcome {
         return Outcome(steps: steps, balance: EnergyForecast.balance(steps),
                        storage: Storage(summary: summary, floor: battery.floor, ceiling: battery.ceiling,
                                         levels: levels, truncated: summary.simulatedUntil < inputs.end))
+    }
+}
+
+extension ProjectionInputs {
+    /// Site et champs connus, mais pas (encore) de prévision météo.
+    public var forecastMissing: Bool {
+        hasSite && hasPanelArrays && (solar[.forecast]?.isEmpty ?? true)
+    }
+}
+
+extension ScenarioSettings {
+    /// Ciel réellement simulé : sans prévision météo, « Prévision » est
+    /// simulée par ciel clair (l'écran doit le dire), plutôt que rien.
+    public func effectiveSky(_ inputs: ProjectionInputs) -> Sky {
+        sky == .forecast && inputs.forecastMissing ? .clear : sky
     }
 }

@@ -210,7 +210,11 @@ struct SunRoadView: View {
     /// Hors de `body` : une fois par minute, par projection ou par changement de fenêtre.
     private func rebuildTimeline() {
         let inputs = projections.snapshot?.inputs[48]
-        let steps = inputs.flatMap { Outcome.pair(inputs: $0, settings: ScenarioSettings())?.reference.steps } ?? []
+        // La frise montre la prévision : sans météo, pas de simulation par
+        // ciel clair (Projections la signale, la frise ne le pourrait pas).
+        let steps = inputs.flatMap { inputs in
+            inputs.forecastMissing ? nil : Outcome.pair(inputs: inputs, settings: ScenarioSettings())?.reference.steps
+        } ?? []
         timeline = SunTimeline(now: now, window: window, days: pastDays + (todayCurves.map { [$0] } ?? []),
                                steps: steps, solarForecast: inputs?.solar[.forecast] ?? [])
     }

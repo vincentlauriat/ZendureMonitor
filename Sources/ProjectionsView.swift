@@ -96,7 +96,14 @@ struct ProjectionsView: View {
                         .labelsHidden()
                         .controlSize(.large)
                         .fixedSize()
-                        Text(settings.sky.label).font(.caption2).foregroundStyle(.secondary)
+                        Group {
+                            if settings.effectiveSky(inputs) != settings.sky {
+                                Text("Prévision indisponible : ciel clair")
+                            } else {
+                                Text(settings.sky.label)
+                            }
+                        }
+                        .font(.caption2).foregroundStyle(.secondary)
                     }
                     control("Maison") {
                         houseControl(inputs)
@@ -195,7 +202,7 @@ struct ProjectionsView: View {
 
     /// Départ (heures après le début) qui centre l'appareil sur le pic solaire prévu.
     static func sunniestStart(inputs: ProjectionInputs, hours: Double) -> Double {
-        let solar = (inputs.solar[.forecast] ?? []).prefix(96)
+        let solar = (inputs.solar[ScenarioSettings().effectiveSky(inputs)] ?? []).prefix(96)
         guard let peak = solar.max(by: { $0.watts < $1.watts }), peak.watts > 0 else { return 2 }
         let offset = peak.date.timeIntervalSince(inputs.start) / 3600 - hours / 2
         return min(max((offset * 4).rounded() / 4, 0), Double(inputs.horizonHours - 1))
@@ -363,7 +370,7 @@ struct ProjectionsView: View {
                                             horizonHours: inputs.horizonHours, start: start))
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                if settings.sky == .forecast, inputs.solar[.forecast]?.isEmpty != false {
+                if settings.effectiveSky(inputs) != settings.sky {
                     weatherNotice(inputs)
                 }
                 HStack(alignment: .top, spacing: 20) {
@@ -559,9 +566,9 @@ struct ProjectionsView: View {
             if inputs.weatherError == nil { ProgressView().controlSize(.small) }
             Group {
                 if let error = inputs.weatherError {
-                    Text("Prévision météo indisponible : \(error)")
+                    Text("Prévision météo indisponible (\(error)) : projection par ciel clair.")
                 } else {
-                    Text("Chargement de la prévision météo…")
+                    Text("Prévision météo en attente : projection par ciel clair.")
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -601,8 +608,6 @@ struct ProjectionsView: View {
                     Text("Renseignez la position de l'installation (Réglages → Installation) pour obtenir une prévision.")
                 } else if !inputs.hasPanelArrays {
                     Text("Renseignez vos champs de panneaux (Réglages → Installation) pour obtenir une prévision.")
-                } else if settings.sky == .forecast, inputs.solar[.forecast]?.isEmpty != false {
-                    weatherNotice(inputs)
                 } else if !inputs.hasConsumption {
                     Text("La projection attend quelques jours de mesures de consommation.")
                 } else if inputs.current == nil {
