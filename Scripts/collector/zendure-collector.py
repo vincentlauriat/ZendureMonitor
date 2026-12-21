@@ -8,7 +8,7 @@ and, optionally, a Zendure Smart CT meter, then records into SQLite:
 - 5-minute curves (sum and sample count per slot), the same model as the app's
   `DayCurves`, so the app's "Day" tab stays complete while the Mac is off.
 
-It serves a tiny read-only JSON API for ZendureMonitor:
+It serves a tiny JSON API for ZendureMonitor (read-only but for /settings):
 
     GET /health            -> {"ok": true, "devices": [...], "lastSample": ts}
     GET /today             -> {"day": "2026-08-04", "wh": 5123}
@@ -18,6 +18,9 @@ It serves a tiny read-only JSON API for ZendureMonitor:
                               lastError); 503 before the first sample
     GET /days              -> ["2026-11-29", "2026-11-30"] days with curves
     GET /curves?day=YYYY-MM-DD -> DayCurves JSON (404 if nothing recorded)
+    GET /settings          -> installation settings pushed by the Mac app (opaque
+                              JSON object with a "version"); 404 until pushed
+    PUT /settings          <- same object, at most 64 KiB; replaces the stored one
     GET /totals?from=YYYY-MM-DD&to=YYYY-MM-DD
                            -> [{"day", solarWh, homeWh, chargedWh, dischargedWh,
                                gridToHomeWh, homeSlots, gridSamples}, ...] oldest first;
@@ -70,6 +73,7 @@ BUCKET_MINUTES = 5
 BUCKET_COUNT = 24 * 60 // BUCKET_MINUTES
 SERIES = ("solar", "home", "battery", "soc", "grid")
 TOTALS = ("solarWh", "homeWh", "chargedWh", "dischargedWh", "gridToHomeWh")
+SETTINGS_MAX_BYTES = 64 * 1024
 
 _lock = threading.Lock()
 _status = {"lastSample": None, "lastError": None}
@@ -89,12 +93,19 @@ def _num(value):
         return None
 
 
+def _int(value):
+    number = _num(value)
+    return int(number) if number is not None else None
+
+
 def parse_device(payload):
     """Champs utiles d'un rapport SolarFlow (mêmes clés que DeviceState.swift)."""
     props = payload.get("properties", payload)
     level = _num(props.get("electricLevel"))
     if level is None:
         level = _num(props.get("socLevel"))
+    soc_min = _num(props.get("minSoc"))
+    soc_max = _num(props.get("socSet"))
     return {
         "solar": _num(props.get("solarInputPower")) or 0.0,
         "outputHome": _num(props.get("outputHomePower")) or 0.0,
@@ -103,6 +114,13 @@ def parse_device(payload):
         "packOut": _num(props.get("outputPackPower")) or 0.0,
         "soc": level,
         "packs": len(payload.get("packData") or []),
+        # Réglages de la batterie, pour les projections de l'iPhone : réserve
+        # et plafond en %, (minSoc et socSet sont en 0,1 %), limite de sortie
+        # en W, type de chaque pack (capacité, cf. BatteryPack.swift).
+        "socMin": soc_min / 10 if soc_min is not None else None,
+        "socMax": soc_max / 10 if soc_max is not None else None,
+        "outputLimit": _num(props.get("outputLimit")),
+        "packTypes": [_int(p.get("packType")) for p in payload.get("packData") or []],
     }
 
 
@@ -194,7 +212,34 @@ def db():
         "CREATE TABLE IF NOT EXISTS totals (day TEXT PRIMARY KEY, solarWh REAL DEFAULT 0,"
         " homeWh REAL DEFAULT 0, chargedWh REAL DEFAULT 0, dischargedWh REAL DEFAULT 0,"
         " gridToHomeWh REAL DEFAULT 0)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)")
     return conn
+
+
+def parse_settings(body):
+    """Objet JSON des réglages poussés par le Mac, ou ValueError. Le collecteur
+    ne l'interprète pas : il vérifie seulement qu'il est lisible et versionné."""
+    try:
+        settings = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise ValueError("invalid JSON")
+    if not isinstance(settings, dict):
+        raise ValueError("settings must be a JSON object")
+    version = settings.get("version")
+    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        raise ValueError("settings need an integer version")
+    return settings
+
+
+def store_settings(conn, settings):
+    conn.execute("INSERT INTO settings (id, json) VALUES (1, ?)"
+                 " ON CONFLICT(id) DO UPDATE SET json = excluded.json", (json.dumps(settings),))
+
+
+def load_settings(conn):
+    row = conn.execute("SELECT json FROM settings WHERE id = 1").fetchone()
+    return json.loads(row[0]) if row else None
 
 
 def record(conn, sample, moment, dt):
@@ -341,17 +386,60 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _refuse_unauthorized(self):
+        """Répond 401 et renvoie vrai quand le jeton manque ou ne correspond pas."""
+        if authorized(self.headers.get("Authorization"), TOKEN):
+            return False
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", "Bearer")
+        body = b'{"error": "unauthorized"}'
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return True
+
+    def do_PUT(self):
+        parsed = urlparse(self.path)
+        if self._refuse_unauthorized():
+            return
+        if parsed.path != "/settings":
+            self._json({"error": "not found"}, 404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            self._json({"error": "Content-Length required"}, 411)
+            return
+        if length < 0 or length > SETTINGS_MAX_BYTES:
+            self.close_connection = True  # corps non lu : la connexion ne peut pas resservir
+            self._json({"error": "settings too large"}, 413)
+            return
+        try:
+            settings = parse_settings(self.rfile.read(length))
+        except ValueError as exc:
+            self._json({"error": str(exc)}, 400)
+            return
+        _last_request.update(lastRequestAt=int(time.time()),
+                             lastRequestFrom=self.client_address[0],
+                             lastRequestPath=parsed.path)
+        try:
+            with _lock:
+                conn = db()
+                try:
+                    store_settings(conn, settings)
+                    conn.commit()
+                finally:
+                    conn.close()
+        except Exception as exc:
+            self._json({"error": repr(exc)}, 500)
+            return
+        self._json({"ok": True})
+
     def do_GET(self):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
-        if not authorized(self.headers.get("Authorization"), TOKEN):
-            self.send_response(401)
-            self.send_header("WWW-Authenticate", "Bearer")
-            body = b'{"error": "unauthorized"}'
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+        if self._refuse_unauthorized():
             return
         if parsed.path != "/health":
             _last_request.update(lastRequestAt=int(time.time()),
@@ -391,6 +479,12 @@ class Handler(BaseHTTPRequestHandler):
                         start = query.get("from", [today])[0]
                         end = query.get("to", [today])[0]
                         self._json(period_totals(conn, start, end))
+                    elif parsed.path == "/settings":
+                        settings = load_settings(conn)
+                        if settings is None:
+                            self._json({"error": "no settings"}, 404)
+                        else:
+                            self._json(settings)
                     elif parsed.path == "/curves":
                         day = query.get("day", [datetime.now().strftime("%Y-%m-%d")])[0]
                         result = curves(conn, day)

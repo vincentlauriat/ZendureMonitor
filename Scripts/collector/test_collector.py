@@ -187,6 +187,41 @@ class NowTests(unittest.TestCase):
         self.assertEqual(payload["lastError"], "boom")
 
 
+class BatterySettingsTests(unittest.TestCase):
+    def test_device_carries_floor_ceiling_limit_and_pack_types(self):
+        parsed = collector.parse_device({
+            "properties": {"minSoc": 100, "socSet": 950, "outputLimit": 800},
+            "packData": [{"packType": 350}, {"packType": "500"}, {}]})
+        self.assertEqual(parsed["socMin"], 10)
+        self.assertEqual(parsed["socMax"], 95)
+        self.assertEqual(parsed["outputLimit"], 800)
+        self.assertEqual(parsed["packTypes"], [350, 500, None])
+
+    def test_missing_battery_settings_are_null(self):
+        parsed = collector.parse_device({"properties": {}})
+        self.assertIsNone(parsed["socMin"])
+        self.assertIsNone(parsed["socMax"])
+        self.assertIsNone(parsed["outputLimit"])
+        self.assertEqual(parsed["packTypes"], [])
+
+
+class SettingsTests(unittest.TestCase):
+    def test_settings_need_a_versioned_object(self):
+        self.assertEqual(collector.parse_settings(b'{"version": 1, "arrays": []}')["version"], 1)
+        for body in (b"nope", b"[1]", b"{}", b'{"version": "1"}', b'{"version": 0}',
+                     b'{"version": true}', b"\xff"):
+            with self.assertRaises(ValueError, msg=body):
+                collector.parse_settings(body)
+
+    def test_store_replaces_previous_settings(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)")
+        self.assertIsNone(collector.load_settings(conn))
+        collector.store_settings(conn, {"version": 1, "a": 1})
+        collector.store_settings(conn, {"version": 2, "a": 2})
+        self.assertEqual(collector.load_settings(conn), {"version": 2, "a": 2})
+
+
 class AuthTests(unittest.TestCase):
     def test_no_token_configured_accepts_everything(self):
         self.assertTrue(collector.authorized(None, ""))
@@ -228,7 +263,45 @@ class HTTPTests(unittest.TestCase):
             with urllib.request.urlopen(request, timeout=5) as resp:
                 return resp.status, json.load(resp)
         except urllib.error.HTTPError as err:
-            return err.code, json.load(err)
+            with err:
+                return err.code, json.load(err)
+
+    def put(self, path, body, token=None):
+        request = urllib.request.Request(self.base + path, data=body, method="PUT")
+        request.add_header("Content-Type", "application/json")
+        if token:
+            request.add_header("Authorization", "Bearer " + token)
+        try:
+            with urllib.request.urlopen(request, timeout=5) as resp:
+                return resp.status, json.load(resp)
+        except urllib.error.HTTPError as err:
+            with err:
+                return err.code, json.load(err)
+
+    def test_settings_are_404_until_pushed_then_served(self):
+        collector.TOKEN = ""
+        self.assertEqual(self.get("/settings")[0], 404)
+        settings = {"version": 1, "latitude": 1.23, "arrays": [{"peakWatts": 400}]}
+        self.assertEqual(self.put("/settings", json.dumps(settings).encode())[0], 200)
+        self.assertEqual(self.get("/settings"), (200, settings))
+
+    def test_settings_put_rejects_bad_or_large_bodies(self):
+        collector.TOKEN = ""
+        self.assertEqual(self.put("/settings", b"not json")[0], 400)
+        self.assertEqual(self.put("/settings", b'{"no": "version"}')[0], 400)
+        large = json.dumps({"version": 1, "pad": "x" * collector.SETTINGS_MAX_BYTES}).encode()
+        self.assertEqual(self.put("/settings", large)[0], 413)
+        self.assertEqual(self.put("/now", b'{"version": 1}')[0], 404)
+        self.assertEqual(self.get("/settings")[0], 404)
+
+    def test_token_protects_settings_both_ways(self):
+        collector.TOKEN = "s3cret"
+        body = b'{"version": 1}'
+        self.assertEqual(self.put("/settings", body)[0], 401)
+        self.assertEqual(self.put("/settings", body, "bad")[0], 401)
+        self.assertEqual(self.put("/settings", body, "s3cret")[0], 200)
+        self.assertEqual(self.get("/settings")[0], 401)
+        self.assertEqual(self.get("/settings", "s3cret"), (200, {"version": 1}))
 
     def test_open_collector_serves_health(self):
         collector.TOKEN = ""
