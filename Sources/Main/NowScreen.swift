@@ -29,6 +29,7 @@ struct NowContent: View {
     var body: some View {
         let status = ConnectionStatus(monitor: monitor)
         VStack(alignment: .leading, spacing: 16) {
+            if status.isCloud { CloudReadOnlyBadge() }
             banners(status)
             if let state = monitor.state {
                 Group {
@@ -132,6 +133,7 @@ struct NowContent: View {
 private struct NowTiles: View {
     @EnvironmentObject private var monitor: Monitor
     let state: DeviceState
+    @State private var showingLimits = false
 
     var body: some View {
         // Quatre tuiles sur une ligne quand la place le permet, sinon 2 × 2 —
@@ -148,6 +150,10 @@ private struct NowTiles: View {
                 GridRow { homeTile; gridTile }
             }
         }
+        .sheet(isPresented: $showingLimits) {
+            AdjustLimitsSheet()
+                .environmentObject(monitor)
+        }
     }
 
     private var solarTile: some View {
@@ -162,9 +168,22 @@ private struct NowTiles: View {
                        tint: EnergyPalette.battery,
                        value: state.electricLevel.map { "\(Int($0)) %" } ?? "—",
                        caption: batteryCaption) {
-            ReserveRing(soc: soc, reserve: state.socMin)
-                .frame(width: 56, height: 56)
+            VStack(spacing: 3) {
+                ReserveRing(soc: soc, reserve: state.socMin)
+                    .frame(width: 56, height: 56)
+                // Raccourci vers la feuille de l'écran Appareils ; en Cloud elle
+                // reste ouverte, en lecture seule.
+                Button {
+                    showingLimits = true
+                } label: {
+                    Label("Ajuster les limites…", systemImage: "slider.horizontal.3")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.borderless)
+                .help(Text("Réserve, charge maximale, injection, mode AC et limites de puissance"))
+            }
         }
+        .accessibilityAction(named: Text("Ajuster les limites…")) { showingLimits = true }
     }
 
     private var batteryCaption: String {
