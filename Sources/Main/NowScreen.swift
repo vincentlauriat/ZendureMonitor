@@ -29,7 +29,7 @@ struct NowContent: View {
     var body: some View {
         let status = ConnectionStatus(monitor: monitor)
         VStack(alignment: .leading, spacing: 16) {
-            if status.isCloud { CloudReadOnlyBadge(autoSwitched: monitor.autoSwitchedToCloud) }
+            if status.isCloud { CloudReadOnlyBadge() }
             banners(status)
             if let state = monitor.state {
                 Group {

@@ -141,8 +141,7 @@ struct ConnectionStatusPill: View {
 /// Appareils quand la source est le Cloud. Le sens passe par le cadenas et le
 /// texte, pas par la teinte seule ; le popover dit ce que le Cloud fait perdre.
 struct CloudReadOnlyBadge: View {
-    /// Vrai quand l'app est passée en Cloud toute seule (Mac hors du réseau) : le retour en local est alors automatique.
-    var autoSwitched = false
+    @EnvironmentObject private var monitor: Monitor
     @State private var showsDetails = false
 
     var body: some View {
@@ -162,12 +161,16 @@ struct CloudReadOnlyBadge: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Cloud : lecture seule", systemImage: "lock.fill")
                     .font(.headline)
-                if autoSwitched {
+                // Avec la bascule automatique, l'app sonde le réseau local et y revient seule.
+                if monitor.autoSwitchMode, !monitor.configuredHosts.isEmpty {
                     Text("Le cloud Zendure refuse les écritures : les limites de la batterie se consultent, mais ne se modifient pas. Le retour en local se fera automatiquement sur le réseau domestique.")
                 } else {
                     Text("Le cloud Zendure refuse les écritures : les limites de la batterie se consultent, mais ne se modifient pas. Repassez en mode local pour les régler.")
                 }
-                Text("Le Smart CT se lit uniquement sur le réseau local : hors de chez vous, les échanges avec le réseau (soutirage, injection) ne sont pas mesurés.")
+                // Via Home Assistant, le Smart CT peut rester lisible à distance.
+                if monitor.ctReport == nil {
+                    Text("Le Smart CT se lit uniquement sur le réseau local : hors de chez vous, les échanges avec le réseau (soutirage, injection) ne sont pas mesurés.")
+                }
                 Text("Certains appareils ne remontent ni la réserve ni le plafond de charge en mode Cloud.")
             }
             .font(.callout)
