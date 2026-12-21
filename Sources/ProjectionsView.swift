@@ -771,177 +771,48 @@ struct ProjectionsView: View {
 
 // MARK: - Hypothèses
 
-/// Réglages du scénario. Les réglages de batterie à nil suivent la valeur
-/// actuelle de l'appareil.
-struct ScenarioSettings: Equatable {
-    enum Sky: String, CaseIterable, Hashable {
-        case clear, forecast, overcast
+// Réglages du scénario et calcul des projections : `ScenarioSettings` et
+// `Outcome`, dans ZendureCore. Ici, leurs libellés et symboles.
 
-        var systemImage: String {
-            switch self {
-            case .forecast: "cloud.sun"
-            case .clear: "sun.max"
-            case .overcast: "cloud"
-            }
-        }
-
-        var label: LocalizedStringKey {
-            switch self {
-            case .forecast: "Prévision"
-            case .clear: "Ciel clair"
-            case .overcast: "Couvert"
-            }
+extension ScenarioSettings.Sky {
+    var systemImage: String {
+        switch self {
+        case .forecast: "cloud.sun"
+        case .clear: "sun.max"
+        case .overcast: "cloud"
         }
     }
 
-    enum Appliance: String, CaseIterable, Hashable {
-        case none, washer, oven, dishwasher, car, custom
-
-        /// Les appareils proposés en icônes.
-        static let icons: [Appliance] = [.washer, .dishwasher, .oven, .car]
-
-        var systemImage: String {
-            switch self {
-            case .none: "xmark"
-            case .washer: "washer"
-            case .oven: "oven"
-            case .dishwasher: "dishwasher"
-            case .car: "car.side"
-            case .custom: "powerplug"
-            }
+    var label: LocalizedStringKey {
+        switch self {
+        case .forecast: "Prévision"
+        case .clear: "Ciel clair"
+        case .overcast: "Couvert"
         }
-
-        var label: LocalizedStringKey {
-            switch self {
-            case .none: "Aucun"
-            case .washer: "Lave-linge (2 kW, 2 h)"
-            case .oven: "Four (2,5 kW, 1 h)"
-            case .dishwasher: "Lave-vaisselle (1,8 kW, 1 h 30)"
-            case .car: "Voiture électrique (3,7 kW, 4 h)"
-            case .custom: "Personnalisé"
-            }
-        }
-
-        var preset: (watts: Double, hours: Double)? {
-            switch self {
-            case .none, .custom: nil
-            case .washer: (2000, 2)
-            case .oven: (2500, 1)
-            case .dishwasher: (1800, 1.5)
-            case .car: (3700, 4)
-            }
-        }
-    }
-
-    /// Valeur du curseur de limite de sortie qui veut dire « sans limite ».
-    static let unlimitedOutput = 2400.0
-
-    var horizonHours = 24
-    var sky = Sky.forecast
-    var solarPercent = 100.0
-    /// Consommation visée (kWh par jour), nil = celle mesurée.
-    var targetDailyKWh: Double?
-    /// Talon visé (W), nil = celui mesuré.
-    var baseloadWatts: Double?
-    var appliance = Appliance.none
-    var applianceWatts = 2000.0
-    var applianceHours = 2.0
-    var applianceStartHours = 2.0
-    var level: Double?
-    var floor: Double?
-    var ceiling: Double?
-    var outputLimit: Double?
-
-    /// Réglages neutres (situation actuelle) au même horizon.
-    var neutral: ScenarioSettings {
-        var neutral = ScenarioSettings()
-        neutral.horizonHours = horizonHours
-        return neutral
-    }
-
-    /// Le scénario diffère de la situation actuelle (l'horizon n'est pas une hypothèse).
-    var isModified: Bool { self != neutral }
-
-    mutating func reset() { self = neutral }
-
-    func scenario(start: Date) -> EnergyForecast.Scenario {
-        EnergyForecast.Scenario(
-            solarFactor: solarPercent / 100, targetDailyWh: targetDailyKWh.map { $0 * 1000 },
-            baseloadWatts: baseloadWatts,
-            extraLoads: appliance == .none ? [] : [
-                .init(watts: applianceWatts, start: start.addingTimeInterval(applianceStartHours * 3600),
-                      duration: applianceHours * 3600),
-            ])
-    }
-
-    func battery(current: CurrentBattery) -> EnergyForecast.Battery {
-        let limit: Double? = if let outputLimit {
-            outputLimit >= Self.unlimitedOutput ? nil : outputLimit
-        } else {
-            current.outputLimit
-        }
-        let floor = floor ?? current.floor
-        return EnergyForecast.Battery(level: level ?? current.level, floor: floor,
-                                      ceiling: max(ceiling ?? current.ceiling, floor), outputLimit: limit)
     }
 }
 
-// MARK: - Résultat
-
-/// Une projection calculée : flux au quart d'heure, bilan et repères de stockage.
-struct Outcome {
-    struct Storage {
-        let summary: EnergyForecast.Storage
-        let floor: Double
-        let ceiling: Double
-        /// Niveau projeté (%).
-        let levels: [ChartPoint]
-        /// La simulation s'arrête avant la fin de l'horizon.
-        let truncated: Bool
+extension ScenarioSettings.Appliance {
+    var systemImage: String {
+        switch self {
+        case .none: "xmark"
+        case .washer: "washer"
+        case .oven: "oven"
+        case .dishwasher: "dishwasher"
+        case .car: "car.side"
+        case .custom: "powerplug"
+        }
     }
 
-    /// Le scénario et la situation actuelle, calculés sur les mêmes entrées.
-    struct Pair {
-        let scenario: Outcome
-        let reference: Outcome
-    }
-
-    let steps: [EnergyForecast.Step]
-    let balance: EnergyForecast.Balance
-    let storage: Storage
-
-    static func pair(inputs: ProjectionInputs, settings: ScenarioSettings) -> Pair? {
-        guard let current = inputs.current, let calibration = inputs.calibration, inputs.hasConsumption,
-              let solar = inputs.solar[settings.sky], !solar.isEmpty
-        else { return nil }
-        let calendar = Calendar.current
-        let profile = inputs.loadProfile
-        let base: (Date) -> Double? = { EnergyForecast.value(of: profile, at: $0, calendar: calendar) }
-        let hypotheses = settings.scenario(start: inputs.start)
-        let scenario = make(solar: hypotheses.solar(solar), load: hypotheses.load(base, shape: inputs.loadShape),
-                            battery: settings.battery(current: current),
-                            calibration: calibration, inputs: inputs)
-        // Référence : prévision météo et réglages actuels. Sans météo, il n'y
-        // a pas de référence à comparer : le scénario sert de référence.
-        let forecast = inputs.solar[.forecast] ?? []
-        let reference = forecast.isEmpty
-            ? scenario
-            : make(solar: forecast, load: base, battery: settings.neutral.battery(current: current),
-                   calibration: calibration, inputs: inputs)
-        return Pair(scenario: scenario, reference: reference)
-    }
-
-    private static func make(solar: [SolarForecast.Point], load: @escaping (Date) -> Double?,
-                             battery: EnergyForecast.Battery, calibration: EnergyForecast.Calibration,
-                             inputs: ProjectionInputs) -> Outcome {
-        let steps = EnergyForecast.simulate(battery: battery, calibration: calibration, solar: solar, load: load)
-        let summary = EnergyForecast.storage(steps: steps, battery: battery, calibration: calibration,
-                                             start: inputs.start, load: load)
-        let levels = [ChartPoint(date: inputs.start, value: battery.level)]
-            + steps.map { ChartPoint(date: $0.date.addingTimeInterval(900), value: $0.level) }
-        return Outcome(steps: steps, balance: EnergyForecast.balance(steps),
-                       storage: Storage(summary: summary, floor: battery.floor, ceiling: battery.ceiling,
-                                        levels: levels, truncated: summary.simulatedUntil < inputs.end))
+    var label: LocalizedStringKey {
+        switch self {
+        case .none: "Aucun"
+        case .washer: "Lave-linge (2 kW, 2 h)"
+        case .oven: "Four (2,5 kW, 1 h)"
+        case .dishwasher: "Lave-vaisselle (1,8 kW, 1 h 30)"
+        case .car: "Voiture électrique (3,7 kW, 4 h)"
+        case .custom: "Personnalisé"
+        }
     }
 }
 
