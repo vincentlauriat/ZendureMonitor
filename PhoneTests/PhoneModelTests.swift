@@ -50,3 +50,21 @@ final class PhoneModelTests: XCTestCase {
         XCTAssertEqual(NowModel(defaults: store).server, "pi.local:8897")
     }
 }
+
+final class PhoneLayoutTests: XCTestCase {
+    func testTentOnlyForLowLandscape() {
+        XCTAssertTrue(RootView.isTent(CGSize(width: 644, height: 382)))   // Duo fermé, paysage
+        XCTAssertFalse(RootView.isTent(CGSize(width: 382, height: 644)))  // Duo fermé, portrait
+        XCTAssertFalse(RootView.isTent(CGSize(width: 867, height: 553)))  // Duo ouvert
+    }
+
+    func testCollectorPayloadsDecode() throws {
+        let totals = #"[{"day":"2026-12-20","solarWh":1200.5,"homeWh":5400,"chargedWh":800,"dischargedWh":900,"gridToHomeWh":300,"homeSlots":288,"gridSamples":5000,"matchedHomeWh":5400,"matchedGridWh":300,"matchedSlots":288}]"#
+        let rows = try JSONDecoder().decode([DayTotals].self, from: Data(totals.utf8))
+        XCTAssertEqual(rows.first?.selfSufficiency ?? 0, 1 - 300.0 / 5400, accuracy: 0.001)
+        let health = #"{"ok":true,"devices":["a","b"],"ct":null,"lastSample":1797800000,"lastError":null,"lastRequest":1}"#
+        let decoded = try JSONDecoder().decode(CollectorHealth.self, from: Data(health.utf8))
+        XCTAssertEqual(decoded.devices.count, 2)
+        XCTAssertNil(decoded.ct)
+    }
+}

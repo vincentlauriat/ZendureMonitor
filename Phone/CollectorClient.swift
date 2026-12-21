@@ -5,11 +5,20 @@ import ZendureCore
 /// Le jeton facultatif part en `Bearer` ; aucune redirection n'est suivie
 /// pour qu'il ne parte jamais vers un autre hôte.
 struct CollectorClient: Sendable {
-    enum Failure: Error, Equatable {
+    enum Failure: LocalizedError, Equatable {
         case badAddress
         case unauthorized
         case noSampleYet
         case http(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .badAddress: String(localized: "Adresse du collecteur invalide")
+            case .unauthorized: String(localized: "Jeton refusé par le collecteur")
+            case .noSampleYet: String(localized: "Le collecteur n'a pas encore de mesure.")
+            case .http(let code): String(localized: "Le collecteur a répondu \(code)")
+            }
+        }
     }
 
     let server: String

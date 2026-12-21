@@ -3,7 +3,8 @@ import SwiftUI
 import ZendureCore
 
 /// Mesures : un jour (courbes), une semaine ou un mois (un bâton par jour),
-/// lus sur le collecteur. Seulement ce qui a été mesuré, jamais de prévision.
+/// lus sur le collecteur. Seulement ce qui a été mesuré, jamais de prévision ;
+/// semaines et totaux calculés comme sur le Mac (`PeriodCalendar`).
 struct MeasuresScreen: View {
     enum Period: String, CaseIterable, Identifiable {
         case day, week, month
@@ -18,14 +19,40 @@ struct MeasuresScreen: View {
     }
 
     @Environment(NowModel.self) private var model
-    @State private var period: Period = .day
-    @State private var anchor = Date()
-    @State private var curves: DayCurves?
-    @State private var rows: [DayTotals] = []
+    @Binding var period: Period
+    @Binding var anchor: Date
+    /// Données affichées, avec la requête (période, jours, collecteur) qui les a
+    /// produites : rien d'une autre période ne s'affiche sous le titre courant.
+    @State private var loaded: (key: String, curves: DayCurves?, totals: [String: DayTotals])?
     @State private var loading = false
     @State private var failure: String?
 
-    private var calendar: Calendar { .current }
+    /// Lundi en tête et semaines ISO, quelle que soit la région : comme le Mac.
+    private var calendar: Calendar { PeriodCalendar.calendar }
+    private var today: String { DayKey.string(from: Date()) }
+
+    private var kind: PeriodKind? {
+        switch period {
+        case .day: nil
+        case .week: .week
+        case .month: .month
+        }
+    }
+
+    /// Jours couverts, bornés à aujourd'hui.
+    private var days: [String] {
+        guard let kind else { return [DayKey.string(from: anchor)] }
+        return PeriodCalendar.dayKeys(kind, containing: anchor).filter { $0 <= today }
+    }
+
+    private var requestKey: String {
+        "\(period.rawValue)|\(days.first ?? "")|\(days.last ?? "")|\(model.server)"
+    }
+
+    private var shown: (curves: DayCurves?, totals: [String: DayTotals])? {
+        guard let loaded, loaded.key == requestKey else { return nil }
+        return (loaded.curves, loaded.totals)
+    }
 
     var body: some View {
         NavigationStack {
@@ -41,20 +68,26 @@ struct MeasuresScreen: View {
                             .font(.footnote).foregroundStyle(.orange)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if period == .day {
-                        DayChart(curves: curves, height: 240)
-                        if let curves { summary(DayTotals(curves: curves)) }
+                    if let kind {
+                        let totals = shown?.totals ?? [:]
+                        PeriodBars(rows: days.compactMap { totals[$0] })
+                        if shown != nil {
+                            summary(PeriodCalendar.summary(kind, containing: anchor, totals: totals, today: today))
+                        }
                     } else {
-                        PeriodBars(rows: rows)
-                        if !rows.isEmpty { summary(total(rows)) }
+                        DayChart(curves: shown?.curves, height: 240)
+                        if let curves = shown?.curves {
+                            let day = DayTotals(curves: curves)
+                            summary(PeriodSummary(day))
+                        }
                     }
                 }
                 .padding()
             }
-            .overlay { if loading && curves == nil && rows.isEmpty { ProgressView() } }
+            .overlay { if loading && shown == nil { ProgressView() } }
             .navigationTitle("Mesures")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: "\(period.rawValue)-\(range.from)-\(model.server)") { await load() }
+            .task(id: requestKey) { await load() }
             .refreshable { await load() }
         }
     }
@@ -70,7 +103,7 @@ struct MeasuresScreen: View {
             Spacer()
             Button("Suivant", systemImage: "chevron.right") { shift(1) }
                 .labelStyle(.iconOnly)
-                .disabled(range.to >= DayKey.string(from: Date()))
+                .disabled((days.last ?? today) >= today)
         }
         .buttonStyle(.bordered)
     }
@@ -78,54 +111,33 @@ struct MeasuresScreen: View {
     private var title: String {
         switch period {
         case .day: anchor.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        case .week: String(localized: "Semaine du \(start.formatted(.dateTime.day().month()))")
+        case .week:
+            String(localized: "Semaine du \(PeriodCalendar.interval(.week, containing: anchor).start.formatted(.dateTime.day().month()))")
         case .month: anchor.formatted(.dateTime.month(.wide).year())
         }
     }
 
     private func shift(_ step: Int) {
-        let component: Calendar.Component = switch period {
-        case .day: .day
-        case .week: .weekOfYear
-        case .month: .month
+        if let kind {
+            anchor = PeriodCalendar.shift(kind, anchor, by: step)
+        } else {
+            anchor = calendar.date(byAdding: .day, value: step, to: anchor) ?? anchor
         }
-        anchor = calendar.date(byAdding: component, value: step, to: anchor) ?? anchor
-    }
-
-    private var start: Date {
-        switch period {
-        case .day: calendar.startOfDay(for: anchor)
-        case .week: calendar.dateInterval(of: .weekOfYear, for: anchor)?.start ?? anchor
-        case .month: calendar.dateInterval(of: .month, for: anchor)?.start ?? anchor
-        }
-    }
-
-    /// Jours couverts, bornés à aujourd'hui.
-    private var days: [String] {
-        let count = switch period {
-        case .day: 1
-        case .week: 7
-        case .month: calendar.range(of: .day, in: .month, for: anchor)?.count ?? 30
-        }
-        let today = calendar.startOfDay(for: Date())
-        return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
-            .filter { $0 <= today }
-            .map { DayKey.string(from: $0) }
-    }
-
-    private var range: (from: String, to: String) {
-        (days.first ?? DayKey.string(from: start), days.last ?? DayKey.string(from: start))
+        // Jamais au-delà d'aujourd'hui (fin de mois reportée, etc.).
+        if anchor > Date() { anchor = Date() }
     }
 
     // MARK: - Données
 
     private func load() async {
+        let key = requestKey
+        let days = days
         failure = nil
         loading = true
         defer { loading = false }
         if model.isDemo {
-            curves = period == .day ? DemoData.curves() : nil
-            rows = period == .day ? [] : DemoData.totals(days: days)
+            loaded = (key, kind == nil ? DemoData.curves() : nil,
+                      Dictionary(uniqueKeysWithValues: DemoData.totals(days: days).map { ($0.day, $0) }))
             return
         }
         guard let client = model.client else {
@@ -133,39 +145,29 @@ struct MeasuresScreen: View {
             return
         }
         do {
-            if period == .day {
-                rows = []
-                curves = try await client.curves(day: range.from)
+            if kind == nil {
+                let curves: DayCurves?
+                do {
+                    curves = try await client.curves(day: days[0])
+                } catch CollectorClient.Failure.http(404) {
+                    curves = nil
+                }
+                guard key == requestKey, !Task.isCancelled else { return }
+                loaded = (key, curves, [:])
             } else {
-                curves = nil
-                rows = try await client.totals(from: range.from, to: range.to)
+                let rows = try await client.totals(from: days.first ?? today, to: days.last ?? today)
+                guard key == requestKey, !Task.isCancelled else { return }
+                loaded = (key, nil, Dictionary(rows.map { ($0.day, $0) }, uniquingKeysWith: { $0.merging($1) }))
             }
-        } catch CollectorClient.Failure.http(404) {
-            curves = nil
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
+            guard key == requestKey else { return }
             failure = error.localizedDescription
         }
     }
 
-    /// Somme d'une période ; l'autosuffisance pondérée par l'énergie des
-    /// tranches où le Smart CT a répondu (comme sur le Mac).
-    private func total(_ rows: [DayTotals]) -> DayTotals {
-        DayTotals(day: range.from,
-                  solarWh: rows.reduce(0) { $0 + $1.solarWh },
-                  homeWh: rows.reduce(0) { $0 + $1.homeWh },
-                  chargedWh: rows.reduce(0) { $0 + $1.chargedWh },
-                  dischargedWh: rows.reduce(0) { $0 + $1.dischargedWh },
-                  gridToHomeWh: rows.reduce(0) { $0 + $1.gridToHomeWh },
-                  homeSlots: rows.reduce(0) { $0 + $1.homeSlots },
-                  gridSamples: rows.reduce(0) { $0 + $1.gridSamples },
-                  matchedHomeWh: rows.reduce(0) { $0 + ($1.matchedHomeWh ?? 0) },
-                  matchedGridWh: rows.reduce(0) { $0 + ($1.matchedGridWh ?? 0) },
-                  matchedSlots: rows.reduce(0) { $0 + ($1.matchedSlots ?? 0) })
-    }
-
-    private func summary(_ totals: DayTotals) -> some View {
+    private func summary(_ totals: PeriodSummary) -> some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
             Tile(title: "Produit", value: Format.kilowattHours(totals.solarWh),
                  symbol: "sun.max.fill", color: Palette.solar)
@@ -215,5 +217,20 @@ struct PeriodBars: View {
         }
         .padding()
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+extension PeriodSummary {
+    /// Résumé d'un seul jour (vue Jour).
+    init(_ day: DayTotals) {
+        self.init()
+        elapsedDays = 1
+        measuredDays = day.isMeasured ? 1 : 0
+        solarWh = day.solarWh
+        homeWh = day.homeWh
+        chargedWh = day.chargedWh
+        dischargedWh = day.dischargedWh
+        gridWh = day.gridWh
+        selfSufficiency = day.selfSufficiency
     }
 }

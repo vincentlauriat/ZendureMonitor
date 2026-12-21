@@ -35,6 +35,10 @@ struct DevicesScreen: View {
                 Section("Collecteur 24/7") {
                     if model.isDemo {
                         Text("Installation fictive (démonstration)").foregroundStyle(.secondary)
+                    } else if let healthError {
+                        Label(healthError, systemImage: "wifi.exclamationmark").foregroundStyle(.orange)
+                    } else if model.client == nil {
+                        Text("Collecteur non configuré").foregroundStyle(.secondary)
                     } else if let health {
                         row("Appareils relevés", "\(health.devices.count)")
                         row("Compteur", health.ct == nil ? String(localized: "aucun") : String(localized: "configuré"))
@@ -46,8 +50,6 @@ struct DevicesScreen: View {
                             Label(error, systemImage: "exclamationmark.triangle")
                                 .font(.footnote).foregroundStyle(.orange)
                         }
-                    } else if let healthError {
-                        Label(healthError, systemImage: "wifi.exclamationmark").foregroundStyle(.orange)
                     } else {
                         ProgressView()
                     }
@@ -69,13 +71,18 @@ struct DevicesScreen: View {
     }
 
     private func loadHealth() async {
+        let server = model.server
         healthError = nil
+        health = nil
         guard let client = model.client else { return }
         do {
-            health = try await client.health()
+            let result = try await client.health()
+            guard server == model.server, !Task.isCancelled else { return }
+            health = result
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
+            guard server == model.server else { return }
             healthError = error.localizedDescription
         }
     }
