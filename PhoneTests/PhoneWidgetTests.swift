@@ -12,11 +12,18 @@ final class PhoneWidgetTests: XCTestCase {
     /// 2026-12-20 12:00 UTC.
     private let ts = 1_797_768_000
 
-    private func defaults() -> UserDefaults {
+    private func defaults() -> UserDefaults { suite().defaults }
+
+    /// UserDefaults et nom de leur domaine persistant.
+    private func suite() -> (defaults: UserDefaults, name: String) {
         let name = "widget-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
-        return defaults
+        return (defaults, name)
+    }
+
+    private func stored(_ suite: (defaults: UserDefaults, name: String)) -> String? {
+        suite.defaults.persistentDomain(forName: suite.name)?[SharedStore.serverKey] as? String
     }
 
     private func sample(age: Int = 3, soc: Double? = 68, ct: Double? = 150,
@@ -86,6 +93,57 @@ final class PhoneWidgetTests: XCTestCase {
         XCTAssertEqual(entry.content, .unavailable("Jeton refusé par le collecteur"))
     }
 
+    func testRefusedTokenIsShownDespiteLastSample() async {
+        let store = defaults()
+        SharedStore.saveLastSample(sample(), server: server, in: store)
+        let entry = await PhoneWidgetLoader.entry(date: date, address: server, defaults: store) {
+            throw CollectorClient.Failure.unauthorized
+        }
+        XCTAssertEqual(entry.content, .unavailable("Jeton refusé par le collecteur"))
+    }
+
+    func testUnreadableKeychainFallsBackWithoutRefusal() async {
+        let store = defaults()
+        let none = await PhoneWidgetLoader.entry(date: date, address: server, defaults: store) {
+            throw PhoneWidgetLoader.TokenUnavailable()
+        }
+        XCTAssertEqual(none.content, .unavailable("Collecteur injoignable"))
+        SharedStore.saveLastSample(sample(), server: server, in: store)
+        let last = await PhoneWidgetLoader.entry(date: date, address: server, defaults: store) {
+            throw PhoneWidgetLoader.TokenUnavailable()
+        }
+        guard case .sample(let shown) = last.content else { return XCTFail("\(last.content)") }
+        XCTAssertTrue(shown.stale)
+    }
+
+    // MARK: - Timeline
+
+    func testFreshSampleTurnsStaleInTimeline() {
+        let entry = liveEntry()
+        let entries = PhoneWidgetLoader.timeline(for: entry, address: server)
+        XCTAssertEqual(entries.count, 2)
+        XCTAssertEqual(entries.first, entry)
+        // Mesure à ts, entrée à ts + 60 : ancienne à ts + staleAge.
+        XCTAssertEqual(entries.last?.date, Date(timeIntervalSince1970: TimeInterval(ts + PhoneWidgetLoader.staleAge)))
+        guard case .sample(let later) = entries.last?.content else { return XCTFail("\(entries)") }
+        XCTAssertTrue(later.stale)
+        XCTAssertEqual(later.measuredAt, Date(timeIntervalSince1970: TimeInterval(ts)))
+    }
+
+    func testStaleDateNeverBeforeEntry() {
+        // Horloge du collecteur en retard : la mesure semble déjà vieille de 10 min.
+        let late = PhoneWidgetEntry(date: date.addingTimeInterval(600), content: liveEntry().content)
+        let entries = PhoneWidgetLoader.timeline(for: late, address: server)
+        XCTAssertEqual(entries.last?.date, late.date.addingTimeInterval(TimeInterval(PhoneWidgetLoader.staleAge)))
+    }
+
+    func testSingleEntryWhenAlreadyStaleDemoOrMessage() {
+        XCTAssertEqual(PhoneWidgetLoader.timeline(for: liveEntry(stale: true), address: server).count, 1)
+        XCTAssertEqual(PhoneWidgetLoader.timeline(for: PhoneWidgetLoader.demo(date: date), address: " demo ").count, 1)
+        let message = PhoneWidgetEntry(date: date, content: .unavailable("Collecteur injoignable"))
+        XCTAssertEqual(PhoneWidgetLoader.timeline(for: message, address: server), [message])
+    }
+
     func testNoAddressAndDemoDoNotFetch() async {
         let empty = await PhoneWidgetLoader.entry(date: date, address: "  ", defaults: defaults()) {
             XCTFail("fetch sans adresse"); return sample()
@@ -122,27 +180,65 @@ final class PhoneWidgetTests: XCTestCase {
 
     func testChangingAddressClearsLastSample() {
         let store = defaults()
-        let model = NowModel(defaults: store)
+        let tokens = MemoryTokens("secret")
+        let model = NowModel(defaults: store, tokens: tokens.store)
         model.server = server
+        XCTAssertTrue(model.hasToken)
         SharedStore.saveLastSample(sample(), server: server, in: store)
         model.server = "other.example:8897"
         XCTAssertNil(store.data(forKey: SharedStore.lastSampleKey))
         XCTAssertEqual(store.string(forKey: SharedStore.serverKey), "other.example:8897")
+        // Le jeton de l'ancien hôte est effacé, en mémoire seulement.
+        XCTAssertNil(tokens.value)
+        XCTAssertFalse(model.hasToken)
     }
 
     func testAddressMigratesToGroupOnce() {
-        let legacy = defaults()
-        let shared = defaults()
-        legacy.set(server, forKey: SharedStore.serverKey)
-        XCTAssertTrue(SharedStore.migrateAddress(from: legacy, to: shared))
-        XCTAssertEqual(shared.string(forKey: SharedStore.serverKey), server)
-        XCTAssertNil(legacy.string(forKey: SharedStore.serverKey))
-        XCTAssertEqual(NowModel(defaults: shared).server, server)
-        // Une adresse déjà dans le groupe n'est pas écrasée par une ancienne.
-        legacy.set("old.example:8897", forKey: SharedStore.serverKey)
-        XCTAssertFalse(SharedStore.migrateAddress(from: legacy, to: shared))
-        XCTAssertEqual(shared.string(forKey: SharedStore.serverKey), server)
-        XCTAssertFalse(SharedStore.migrateAddress(from: legacy, to: shared))
+        let legacy = suite()
+        let shared = suite()
+        func migrate() -> Bool {
+            SharedStore.migrateAddress(from: legacy.defaults, domain: legacy.name,
+                                       to: shared.defaults, domain: shared.name, argument: nil)
+        }
+        legacy.defaults.set(server, forKey: SharedStore.serverKey)
+        XCTAssertTrue(migrate())
+        XCTAssertEqual(stored(shared), server)
+        XCTAssertNil(stored(legacy))
+        XCTAssertEqual(NowModel(defaults: shared.defaults, tokens: MemoryTokens().store).server, server)
+        // Une adresse déjà dans le groupe n'est pas écrasée par une ancienne,
+        // qui est effacée.
+        legacy.defaults.set("old.example:8897", forKey: SharedStore.serverKey)
+        XCTAssertFalse(migrate())
+        XCTAssertEqual(stored(shared), server)
+        XCTAssertNil(stored(legacy))
+        XCTAssertFalse(migrate())
+    }
+
+    func testLaunchArgumentIsPersistedInGroup() {
+        // `-collectorServer demo` : l'app lirait « demo » partout (domaine des
+        // arguments) ; seul le domaine persistant du groupe compte pour le widget.
+        let legacy = suite()
+        let shared = suite()
+        legacy.defaults.set("old.example:8897", forKey: SharedStore.serverKey)
+        XCTAssertTrue(SharedStore.migrateAddress(from: legacy.defaults, domain: legacy.name,
+                                                 to: shared.defaults, domain: shared.name, argument: "demo"))
+        XCTAssertEqual(stored(shared), "demo")
+        XCTAssertNil(stored(legacy))
+        // Groupe déjà réglé sur un autre collecteur : l'argument l'emporte, une fois.
+        shared.defaults.set(server, forKey: SharedStore.serverKey)
+        XCTAssertTrue(SharedStore.migrateAddress(from: legacy.defaults, domain: legacy.name,
+                                                 to: shared.defaults, domain: shared.name, argument: "demo"))
+        XCTAssertEqual(stored(shared), "demo")
+        XCTAssertFalse(SharedStore.migrateAddress(from: legacy.defaults, domain: legacy.name,
+                                                  to: shared.defaults, domain: shared.name, argument: "demo"))
+    }
+
+    func testNothingMigratesWithoutAddress() {
+        let legacy = suite()
+        let shared = suite()
+        XCTAssertFalse(SharedStore.migrateAddress(from: legacy.defaults, domain: legacy.name,
+                                                  to: shared.defaults, domain: shared.name, argument: nil))
+        XCTAssertNil(stored(shared))
     }
 
     // MARK: - Rendus hors écran (TEST_RUNNER_RENDER_DIR)
@@ -152,6 +248,7 @@ final class PhoneWidgetTests: XCTestCase {
             throw XCTSkip("RENDER_DIR non défini")
         }
         let accessory = family == .accessoryRectangular || family == .accessoryCircular
+            || family == .accessoryInline
         let view = PhoneWidgetView(entry: entry, family: family)
             .padding(accessory ? 0 : 16)
             .frame(width: size.width, height: size.height)
@@ -183,7 +280,28 @@ final class PhoneWidgetTests: XCTestCase {
                    name: "widget-small-not-configured")
         try render(liveEntry(), family: .accessoryRectangular, size: CGSize(width: 172, height: 76),
                    name: "widget-rectangular")
+        try render(liveEntry(stale: true), family: .accessoryRectangular, size: CGSize(width: 172, height: 76),
+                   name: "widget-rectangular-stale")
         try render(liveEntry(), family: .accessoryCircular, size: CGSize(width: 76, height: 76),
                    name: "widget-circular")
+        try render(liveEntry(stale: true), family: .accessoryCircular, size: CGSize(width: 76, height: 76),
+                   name: "widget-circular-stale")
+        try render(liveEntry(), family: .accessoryInline, size: CGSize(width: 260, height: 24),
+                   name: "widget-inline")
+        try render(liveEntry(stale: true), family: .accessoryInline, size: CGSize(width: 260, height: 24),
+                   name: "widget-inline-stale")
+    }
+}
+
+/// Jeton en mémoire : les tests ne lisent ni n'effacent jamais le vrai trousseau.
+final class MemoryTokens {
+    var value: String?
+
+    init(_ value: String? = nil) { self.value = value }
+
+    var store: TokenStore {
+        TokenStore(read: { [self] in value.map { .found($0) } ?? .absent },
+                   save: { [self] in value = $0; return true },
+                   delete: { [self] in value = nil })
     }
 }

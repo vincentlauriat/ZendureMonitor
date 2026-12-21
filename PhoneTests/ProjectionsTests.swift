@@ -112,7 +112,7 @@ final class CollectorProjectionPayloadTests: XCTestCase {
 final class ProjectionsModelTests: XCTestCase {
     static func demoModels() async -> (NowModel, ProjectionsModel) {
         let name = "projections-\(UUID().uuidString)"
-        let source = NowModel(defaults: UserDefaults(suiteName: name)!)
+        let source = NowModel(defaults: UserDefaults(suiteName: name)!, tokens: MemoryTokens().store)
         source.server = NowModel.demoServer
         await source.refresh()
         let model = ProjectionsModel()
@@ -136,7 +136,8 @@ final class ProjectionsModelTests: XCTestCase {
     }
 
     func testWithoutCollectorNothingIsComputed() async {
-        let source = NowModel(defaults: UserDefaults(suiteName: "projections-\(UUID().uuidString)")!)
+        let source = NowModel(defaults: UserDefaults(suiteName: "projections-\(UUID().uuidString)")!,
+                                tokens: MemoryTokens().store)
         let model = ProjectionsModel()
         await model.update(source: source)
         XCTAssertEqual(model.status, .notConfigured)
@@ -184,7 +185,8 @@ final class ProjectionsModelTests: XCTestCase {
             default: return (404, "{}")
             }
         }
-        let source = NowModel(defaults: UserDefaults(suiteName: "projections-\(UUID().uuidString)")!)
+        let source = NowModel(defaults: UserDefaults(suiteName: "projections-\(UUID().uuidString)")!,
+                                tokens: MemoryTokens().store)
         source.session = StubProtocol.session()
         source.server = "collector.test:8897"
         await source.refresh()

@@ -3,6 +3,20 @@ import Observation
 import WidgetKit
 import ZendureCore
 
+/// Jeton du collecteur : le trousseau partagé dans l'app, un stockage en
+/// mémoire dans les tests (qui ne touchent jamais au vrai jeton).
+struct TokenStore {
+    var read: () -> Keychain.ReadResult
+    var save: (String) -> Bool
+    var delete: () -> Void
+
+    static var keychain: TokenStore {
+        TokenStore(read: { Keychain.read(Keychain.collectorTokenAccount) },
+                   save: { Keychain.save($0, Keychain.collectorTokenAccount) },
+                   delete: { Keychain.delete(Keychain.collectorTokenAccount) })
+    }
+}
+
 /// État de « Maintenant » : dernier échantillon du collecteur et courbes du jour.
 /// Relevé seulement au premier plan (iOS ne permet pas de relevé continu en
 /// arrière-plan) : `/now` toutes les 5 s, `/curves` du jour toutes les minutes.
@@ -48,15 +62,18 @@ final class NowModel {
     var session: URLSession = CollectorClient.session
 
     private let defaults: UserDefaults
+    private let tokens: TokenStore
     private var token: String?
     private var lastCurvesFetch: Date = .distantPast
 
-    /// `defaults` : ceux de l'App Group (l'adresse y est recopiée au lancement
-    /// par `SharedStore.migrateAddress`, argument `-collectorServer` compris).
-    init(defaults: UserDefaults = SharedStore.defaults) {
+    /// `defaults` : ceux de l'App Group. `SharedStore.migrateAddress` y a rangé
+    /// au lancement l'adresse de l'argument `-collectorServer` ; dans l'app, le
+    /// domaine des arguments l'emporte de toute façon à la lecture.
+    init(defaults: UserDefaults = SharedStore.defaults, tokens: TokenStore = .keychain) {
         self.defaults = defaults
+        self.tokens = tokens
         server = defaults.string(forKey: SharedStore.serverKey) ?? ""
-        let saved = Keychain.read(Keychain.collectorTokenAccount)
+        let saved = tokens.read().value
         token = saved
         hasToken = saved != nil
     }
@@ -77,9 +94,9 @@ final class NowModel {
     func saveToken(_ value: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            Keychain.delete(Keychain.collectorTokenAccount)
+            tokens.delete()
             token = nil
-        } else if Keychain.save(trimmed, Keychain.collectorTokenAccount) {
+        } else if tokens.save(trimmed) {
             token = trimmed
         }
         hasToken = token != nil

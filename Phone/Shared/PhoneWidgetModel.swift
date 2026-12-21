@@ -67,8 +67,13 @@ enum PhoneWidgetLoader {
         return URLSession(configuration: config)
     }()
 
+    /// Trousseau illisible (téléphone pas encore déverrouillé depuis le
+    /// démarrage) : `/now` n'est pas demandé sans le jeton, qui existe peut-être.
+    struct TokenUnavailable: Error {}
+
     /// Entrée pour `address` : `fetch` lit `/now` ; en cas d'échec, la dernière
-    /// mesure valable du même collecteur est reprise, marquée ancienne.
+    /// mesure valable du même collecteur est reprise, marquée ancienne. Un jeton
+    /// refusé est toujours signalé : la dernière mesure le masquerait.
     static func entry(date: Date, address: String, defaults: UserDefaults,
                       fetch: () async throws -> CollectorNow) async -> PhoneWidgetEntry {
         let server = address.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -78,12 +83,29 @@ enum PhoneWidgetLoader {
             let now = try await fetch()
             SharedStore.saveLastSample(now, server: server, in: defaults)
             return PhoneWidgetEntry(date: date, content: .sample(PhoneWidgetSample(now, stale: now.age > staleAge)))
+        } catch CollectorClient.Failure.unauthorized {
+            return PhoneWidgetEntry(date: date, content: .unavailable(message(for: CollectorClient.Failure.unauthorized)))
         } catch {
             if let last = SharedStore.lastSample(for: server, in: defaults) {
                 return PhoneWidgetEntry(date: date, content: .sample(PhoneWidgetSample(last, stale: true)))
             }
             return PhoneWidgetEntry(date: date, content: .unavailable(message(for: error)))
         }
+    }
+
+    /// Entrées de la timeline : une mesure récente est suivie d'une seconde
+    /// entrée, la même marquée ancienne, quand elle atteint `staleAge` (à défaut,
+    /// `staleAge` après l'entrée : horloges décalées). La démonstration, mesurée
+    /// à l'instant, ne vieillit pas.
+    static func timeline(for entry: PhoneWidgetEntry, address: String) -> [PhoneWidgetEntry] {
+        guard address.trimmingCharacters(in: .whitespacesAndNewlines) != SharedStore.demoServer,
+              case .sample(let sample) = entry.content, !sample.stale else { return [entry] }
+        let age = TimeInterval(staleAge)
+        var staleAt = sample.measuredAt.addingTimeInterval(age)
+        if staleAt <= entry.date { staleAt = entry.date.addingTimeInterval(age) }
+        var old = sample
+        old.stale = true
+        return [entry, PhoneWidgetEntry(date: staleAt, content: .sample(old))]
     }
 
     /// Installation fictive, mesurée à l'instant.

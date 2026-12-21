@@ -9,9 +9,9 @@ struct ZendureWidgetPhoneBundle: WidgetBundle {
     }
 }
 
-/// Lit `/now` sur le collecteur à chaque rafraîchissement (une entrée, environ
-/// toutes les 15 min selon le budget d'iOS). Adresse dans l'App Group, jeton
-/// dans le trousseau partagé ; il n'est jamais journalisé.
+/// Lit `/now` sur le collecteur à chaque rafraîchissement (environ toutes les
+/// 15 min selon le budget d'iOS ; la mesure passe « ancienne » entre-temps).
+/// Adresse dans l'App Group, jeton dans le trousseau partagé ; il n'est jamais journalisé.
 struct PhoneNowProvider: TimelineProvider {
     func placeholder(in context: Context) -> PhoneWidgetEntry {
         PhoneWidgetLoader.demo(date: .now)
@@ -22,22 +22,30 @@ struct PhoneNowProvider: TimelineProvider {
             completion(PhoneWidgetLoader.demo(date: .now))
             return
         }
-        Task { completion(await Self.load()) }
+        Task { completion(await Self.load(address: Self.address)) }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PhoneWidgetEntry>) -> Void) {
         Task {
-            let entry = await Self.load()
-            completion(Timeline(entries: [entry],
+            let address = Self.address
+            let entry = await Self.load(address: address)
+            completion(Timeline(entries: PhoneWidgetLoader.timeline(for: entry, address: address),
                                 policy: .after(entry.date.addingTimeInterval(PhoneWidgetLoader.refreshInterval))))
         }
     }
 
-    private static func load() async -> PhoneWidgetEntry {
-        let defaults = SharedStore.defaults
-        let address = defaults.string(forKey: SharedStore.serverKey) ?? ""
-        return await PhoneWidgetLoader.entry(date: .now, address: address, defaults: defaults) {
-            let token = Keychain.read(Keychain.collectorTokenAccount)
+    private static var address: String {
+        SharedStore.defaults.string(forKey: SharedStore.serverKey) ?? ""
+    }
+
+    private static func load(address: String) async -> PhoneWidgetEntry {
+        await PhoneWidgetLoader.entry(date: .now, address: address, defaults: SharedStore.defaults) {
+            let token: String?
+            switch Keychain.read(Keychain.collectorTokenAccount) {
+            case .found(let value): token = value
+            case .absent: token = nil
+            case .unavailable: throw PhoneWidgetLoader.TokenUnavailable()
+            }
             let client = CollectorClient(server: address.trimmingCharacters(in: .whitespacesAndNewlines),
                                          token: token, session: PhoneWidgetLoader.session)
             return try await client.now()

@@ -21,7 +21,7 @@ final class PhoneRenderTests: XCTestCase {
 
     private func demoModel() async -> NowModel {
         let name = "render-\(UUID().uuidString)"
-        let model = NowModel(defaults: UserDefaults(suiteName: name)!)
+        let model = NowModel(defaults: UserDefaults(suiteName: name)!, tokens: MemoryTokens().store)
         model.server = NowModel.demoServer
         await model.refresh()
         return model

@@ -11,25 +11,44 @@ enum SharedStore {
     /// Adresse spéciale : données fictives, sans réseau (captures, démonstration).
     static let demoServer = "demo"
 
-    /// UserDefaults du groupe ; ceux de l'app quand le groupe manque (build non signé).
+    /// UserDefaults du groupe. `UserDefaults(suiteName:)` ne rend nil que pour un
+    /// nom réservé (identifiant de l'app, NSGlobalDomain) : le repli ne sert pas.
+    /// Sans l'entitlement App Group (build non signé), le domaine obtenu est
+    /// privé à l'app : elle fonctionne, mais le widget n'y lit rien.
     static let defaults: UserDefaults = UserDefaults(suiteName: appGroup) ?? .standard
 
-    /// Recopie dans le groupe l'adresse que les versions précédentes rangeaient
-    /// dans les UserDefaults de l'app, puis l'y efface. Une adresse passée au
-    /// lancement (`-collectorServer demo`, domaine des arguments) l'emporte.
-    /// Vrai si l'adresse partagée a changé.
+    /// Adresse passée au lancement (`-collectorServer demo`), lue dans le seul
+    /// domaine des arguments.
+    static var launchArgumentAddress: String? {
+        UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[serverKey] as? String
+    }
+
+    /// Range dans le domaine persistant du groupe l'adresse passée au lancement,
+    /// sinon celle que les versions précédentes gardaient dans les UserDefaults
+    /// de l'app (`legacyDomain`), quand le groupe n'en a pas encore. Chaque
+    /// valeur est lue dans son domaine : `string(forKey:)` verrait aussi le
+    /// domaine des arguments, qui masquerait ce que le groupe contient vraiment.
+    /// L'ancienne adresse n'est effacée qu'une fois le groupe pourvu.
+    /// Vrai si l'adresse enregistrée dans le groupe a changé.
     @discardableResult
-    static func migrateAddress(from legacy: UserDefaults, to shared: UserDefaults) -> Bool {
-        guard legacy !== shared,
-              let address = legacy.string(forKey: serverKey), !address.isEmpty else { return false }
-        let fromArgument = legacy.volatileDomain(forName: UserDefaults.argumentDomain)[serverKey] != nil
+    static func migrateAddress(from legacy: UserDefaults, domain legacyDomain: String,
+                               to shared: UserDefaults, domain sharedDomain: String,
+                               argument: String?) -> Bool {
+        guard legacy !== shared, legacyDomain != sharedDomain else { return false }
+        func stored() -> String {
+            (shared.persistentDomain(forName: sharedDomain)?[serverKey] as? String) ?? ""
+        }
+        let old = (legacy.persistentDomain(forName: legacyDomain)?[serverKey] as? String) ?? ""
+        let launch = argument ?? ""
+        let target = !launch.isEmpty ? launch : (stored().isEmpty && !old.isEmpty ? old : nil)
         var changed = false
-        if fromArgument || (shared.string(forKey: serverKey) ?? "").isEmpty,
-           shared.string(forKey: serverKey) != address {
-            shared.set(address, forKey: serverKey)
+        if let target, target != stored() {
+            shared.set(target, forKey: serverKey)
             changed = true
         }
-        legacy.removeObject(forKey: serverKey)
+        if !old.isEmpty, !stored().isEmpty {
+            legacy.removeObject(forKey: serverKey)
+        }
         return changed
     }
 

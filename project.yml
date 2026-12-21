@@ -16,6 +16,12 @@ settings:
     MARKETING_VERSION: "3.4.0"
     CURRENT_PROJECT_VERSION: 41
     SWIFT_VERSION: "5.9"
+# Version de l'app iPhone et de son widget, distincte de celle du Mac
+# (settings.base) : les deux cibles reprennent ce groupe.
+settingGroups:
+  phoneVersion:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: 1
 targets:
   ZendureMonitor:
     type: application
@@ -204,8 +210,8 @@ targets:
       properties:
         CFBundleDevelopmentRegion: fr
         CFBundleDisplayName: Zendure
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         # Toucher le widget ouvre « Maintenant » (zendure-monitor://dashboard, comme sur Mac).
         CFBundleURLTypes:
@@ -228,6 +234,7 @@ targets:
               NSIncludesSubdomains: true
               NSExceptionAllowsInsecureHTTPLoads: true
     settings:
+      groups: [phoneVersion]
       base:
         PRODUCT_NAME: ZendureMonitorPhone
         PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitor.phone
@@ -265,9 +272,9 @@ targets:
       properties:
         CFBundleDevelopmentRegion: fr
         CFBundleDisplayName: Zendure
-        # Même version que l'app qui l'embarque.
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        # Même version que l'app qui l'embarque (groupe phoneVersion).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         NSLocalNetworkUsageDescription: Zendure lit le collecteur de votre installation solaire sur le réseau local.
@@ -279,6 +286,7 @@ targets:
               NSIncludesSubdomains: true
               NSExceptionAllowsInsecureHTTPLoads: true
     settings:
+      groups: [phoneVersion]
       base:
         PRODUCT_NAME: ZendureWidgetPhone
         PRODUCT_BUNDLE_IDENTIFIER: fr.lauriat.ZendureMonitor.phone.widget

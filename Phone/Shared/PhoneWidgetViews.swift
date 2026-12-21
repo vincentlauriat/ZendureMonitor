@@ -24,20 +24,29 @@ struct PhoneWidgetView: View {
         let time = PhoneWidgetFormat.measureTime(sample.measuredAt, now: entry.date)
         switch family {
         case .accessoryCircular:
+            // Ancienne : jauge estompée, horloge sous le pourcentage.
             Gauge(value: min(max(sample.soc ?? 0, 0), 100), in: 0...100) {
                 Image(systemName: PhoneWidgetBattery.symbol(sample.soc))
             } currentValueLabel: {
-                Text(verbatim: sample.soc.map { "\(Int($0.rounded()))" } ?? "–")
+                VStack(spacing: 0) {
+                    Text(verbatim: sample.soc.map { "\(Int($0.rounded()))" } ?? "–")
+                    if sample.stale {
+                        Image(systemName: "clock.badge.exclamationmark")
+                            .font(.system(size: 9))
+                    }
+                }
             }
             .gaugeStyle(.accessoryCircularCapacity)
             .widgetAccentable()
-            .accessibilityLabel(Text("Batterie"))
+            .opacity(sample.stale ? 0.6 : 1)
+            .accessibilityLabel(sample.stale ? Text("Batterie, dernière mesure connue \(time)") : Text("Batterie"))
             .accessibilityValue(Text(verbatim: PhoneWidgetFormat.percent(sample.soc)))
         case .accessoryInline:
             Label {
                 Text(verbatim: "\(PhoneWidgetFormat.percent(sample.soc)) · \(Format.wattsCompact(sample.solar)) \(time)")
             } icon: {
-                Image(systemName: PhoneWidgetBattery.symbol(sample.soc))
+                Image(systemName: sample.stale ? "clock.badge.exclamationmark"
+                                               : PhoneWidgetBattery.symbol(sample.soc))
             }
         case .accessoryRectangular:
             rectangular(sample, time: time)
