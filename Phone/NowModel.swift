@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 import ZendureCore
 
 /// État de « Maintenant » : dernier échantillon du collecteur et courbes du jour.
@@ -19,14 +20,17 @@ final class NowModel {
     }
 
     /// Adresse spéciale : données fictives, sans réseau (captures, démonstration).
-    static let demoServer = "demo"
+    static let demoServer = SharedStore.demoServer
 
     /// Adresse du collecteur. En changer efface l'état affiché (rien d'un autre
     /// collecteur ne reste à l'écran) et le jeton, qui appartenait à l'ancien hôte.
+    /// Rangée dans l'App Group, où le widget la lit.
     var server: String {
         didSet {
             guard server != oldValue else { return }
-            defaults.set(server, forKey: "collectorServer")
+            defaults.set(server, forKey: SharedStore.serverKey)
+            SharedStore.clearLastSample(in: defaults)
+            WidgetCenter.shared.reloadAllTimelines()
             now = nil
             curves = nil
             updatedAt = nil
@@ -47,12 +51,11 @@ final class NowModel {
     private var token: String?
     private var lastCurvesFetch: Date = .distantPast
 
-    init(defaults: UserDefaults = .standard) {
+    /// `defaults` : ceux de l'App Group (l'adresse y est recopiée au lancement
+    /// par `SharedStore.migrateAddress`, argument `-collectorServer` compris).
+    init(defaults: UserDefaults = SharedStore.defaults) {
         self.defaults = defaults
-        let address = defaults.string(forKey: "collectorServer") ?? ""
-        server = address
-        // Une adresse passée au lancement (-collectorServer) est gardée ensuite.
-        if !address.isEmpty { defaults.set(address, forKey: "collectorServer") }
+        server = defaults.string(forKey: SharedStore.serverKey) ?? ""
         let saved = Keychain.read(Keychain.collectorTokenAccount)
         token = saved
         hasToken = saved != nil
@@ -81,6 +84,7 @@ final class NowModel {
         }
         hasToken = token != nil
         lastCurvesFetch = .distantPast
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// Boucle de relevé ; annulée quand la vue quitte l'écran ou l'app le premier plan.

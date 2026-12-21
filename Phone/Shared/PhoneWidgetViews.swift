@@ -1,0 +1,303 @@
+import SwiftUI
+import WidgetKit
+import ZendureCore
+
+/// Vue du widget iPhone. La famille est passée explicitement (rendus hors
+/// écran des tests) ; dans le widget, c'est `\.widgetFamily`.
+struct PhoneWidgetView: View {
+    var entry: PhoneWidgetEntry
+    var family: WidgetFamily
+
+    var body: some View {
+        switch entry.content {
+        case .sample(let sample):
+            content(sample)
+        case .notConfigured:
+            message(Text("Ouvre Zendure pour choisir le collecteur"), short: "À régler", symbol: "gearshape")
+        case .unavailable(let reason):
+            message(Text(verbatim: reason), short: "Injoignable", symbol: "wifi.exclamationmark")
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ sample: PhoneWidgetSample) -> some View {
+        let time = PhoneWidgetFormat.measureTime(sample.measuredAt, now: entry.date)
+        switch family {
+        case .accessoryCircular:
+            Gauge(value: min(max(sample.soc ?? 0, 0), 100), in: 0...100) {
+                Image(systemName: PhoneWidgetBattery.symbol(sample.soc))
+            } currentValueLabel: {
+                Text(verbatim: sample.soc.map { "\(Int($0.rounded()))" } ?? "–")
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
+            .widgetAccentable()
+            .accessibilityLabel(Text("Batterie"))
+            .accessibilityValue(Text(verbatim: PhoneWidgetFormat.percent(sample.soc)))
+        case .accessoryInline:
+            Label {
+                Text(verbatim: "\(PhoneWidgetFormat.percent(sample.soc)) · \(Format.wattsCompact(sample.solar)) \(time)")
+            } icon: {
+                Image(systemName: PhoneWidgetBattery.symbol(sample.soc))
+            }
+        case .accessoryRectangular:
+            rectangular(sample, time: time)
+        case .systemMedium:
+            medium(sample, time: time)
+        default:
+            small(sample, time: time)
+        }
+    }
+
+    // MARK: - Petit : l'anneau de charge, la production et la maison
+
+    private func small(_ sample: PhoneWidgetSample, time: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 4) {
+                PhoneSocRing(soc: sample.soc, lineWidth: 7)
+                    .frame(width: 62, height: 62)
+                Spacer(minLength: 0)
+                PowerValue(watts: sample.solar, symbol: "sun.max.fill", color: Palette.solar,
+                           label: "Production solaire")
+                PowerValue(watts: sample.home, symbol: "house.fill", color: Palette.home,
+                           label: "Maison")
+            }
+            .opacity(sample.stale ? 0.55 : 1)
+            MeasureTime(text: time, stale: sample.stale)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: - Moyen : batterie, puis solaire / maison / réseau
+
+    private func medium(_ sample: PhoneWidgetSample, time: String) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(spacing: 6) {
+                PhoneSocRing(soc: sample.soc, lineWidth: 10)
+                    .frame(width: 92, height: 92)
+                Text("Batterie")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .opacity(sample.stale ? 0.55 : 1)
+            VStack(alignment: .leading, spacing: 10) {
+                Group {
+                    Row(title: "Solaire", value: Format.wattsCompact(sample.solar),
+                        symbol: "sun.max.fill", color: Palette.solar)
+                    Row(title: "Maison", value: Format.wattsCompact(sample.home),
+                        symbol: "house.fill", color: Palette.home)
+                    gridRow(sample.grid)
+                }
+                .opacity(sample.stale ? 0.55 : 1)
+                Spacer(minLength: 0)
+                HStack {
+                    Spacer(minLength: 0)
+                    MeasureTime(text: time, stale: sample.stale)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    @ViewBuilder
+    private func gridRow(_ grid: PhoneWidgetSample.Grid) -> some View {
+        switch grid {
+        case .fromGrid(let watts):
+            Row(title: "Du réseau", value: Format.wattsCompact(watts),
+                symbol: "bolt.horizontal.fill", color: Palette.grid)
+        case .toGrid(let watts):
+            Row(title: "Vers le réseau", value: Format.wattsCompact(watts),
+                symbol: "bolt.horizontal.fill", color: Palette.grid)
+        case .unmeasured:
+            Row(title: "Réseau", value: String(localized: "non mesuré"),
+                symbol: "bolt.horizontal.fill", color: Palette.grid)
+        }
+    }
+
+    // MARK: - Écran verrouillé
+
+    private func rectangular(_ sample: PhoneWidgetSample, time: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Label {
+                Text(verbatim: PhoneWidgetFormat.percent(sample.soc))
+            } icon: {
+                Image(systemName: PhoneWidgetBattery.symbol(sample.soc))
+            }
+            .font(.headline.monospacedDigit())
+            .widgetAccentable()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Batterie"))
+            .accessibilityValue(Text(verbatim: PhoneWidgetFormat.percent(sample.soc)))
+            Label {
+                Text(verbatim: Format.wattsCompact(sample.solar))
+            } icon: {
+                Image(systemName: "sun.max.fill")
+            }
+            .font(.body.monospacedDigit())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Production solaire"))
+            .accessibilityValue(Text(verbatim: Format.wattsCompact(sample.solar)))
+            Label {
+                Text(verbatim: time)
+            } icon: {
+                Image(systemName: sample.stale ? "clock.badge.exclamationmark" : "clock")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Messages (pas de mesure à montrer)
+
+    @ViewBuilder
+    private func message(_ text: Text, short: LocalizedStringKey, symbol: String) -> some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: symbol).font(.title3)
+            }
+            .accessibilityLabel(text)
+        case .accessoryInline:
+            Label { Text(short) } icon: { Image(systemName: symbol) }
+        case .accessoryRectangular:
+            Label { text.font(.caption) } icon: { Image(systemName: symbol) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            VStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                text
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// Glyphe de niveau de charge : mêmes seuils que le widget Mac (BatteryLevel).
+enum PhoneWidgetBattery {
+    static func symbol(_ soc: Double?) -> String {
+        guard let soc else { return "battery.100percent" }
+        switch BatteryLevel.severity(soc) {
+        case .low: return "battery.0percent"
+        case .warning: return "battery.25percent"
+        case .normal: return "battery.100percent"
+        }
+    }
+
+    /// Rouge (faible) et orange (à surveiller) sont des couleurs d'état,
+    /// doublées par le pourcentage ; au-delà, la teinte batterie.
+    static func color(_ soc: Double?) -> Color {
+        switch soc.map(BatteryLevel.severity) {
+        case .low: .red
+        case .warning: .orange
+        default: Palette.battery
+        }
+    }
+}
+
+/// Anneau de charge 0–100 % avec le pourcentage au centre ; primaire en rendu teinté.
+private struct PhoneSocRing: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    var soc: Double?
+    var lineWidth: CGFloat
+
+    var body: some View {
+        let tint = renderingMode == .fullColor ? PhoneWidgetBattery.color(soc) : Color.primary
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.15), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: CGFloat(min(max(soc ?? 0, 0), 100) / 100))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+            Text(verbatim: PhoneWidgetFormat.percent(soc))
+                .font(.system(.title3, design: .rounded).weight(.semibold))
+                .monospacedDigit()
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .padding(lineWidth)
+        }
+        .padding(lineWidth / 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Batterie"))
+        .accessibilityValue(Text(verbatim: PhoneWidgetFormat.percent(soc)))
+    }
+}
+
+/// Puissance avec son glyphe dans la teinte du rôle (petit widget).
+private struct PowerValue: View {
+    var watts: Double
+    var symbol: String
+    var color: Color
+    var label: LocalizedStringKey
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+                .frame(width: 18)
+            Text(verbatim: Format.wattsCompact(watts))
+                .font(.system(.headline, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(verbatim: Format.wattsCompact(watts)))
+    }
+}
+
+/// Ligne « glyphe, rôle … valeur » du widget moyen.
+private struct Row: View {
+    var title: LocalizedStringKey
+    var value: String
+    var symbol: String
+    var color: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+                .frame(width: 20)
+            Text(title)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Text(verbatim: value)
+                .font(.system(.headline, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Heure de la mesure ; en orange, avec une horloge barrée, quand elle est ancienne.
+private struct MeasureTime: View {
+    var text: String
+    var stale: Bool
+
+    var body: some View {
+        Label {
+            Text(verbatim: text)
+        } icon: {
+            Image(systemName: stale ? "clock.badge.exclamationmark" : "clock")
+        }
+        .font(.caption)
+        .foregroundStyle(stale ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(stale ? Text("Dernière mesure connue, \(text)") : Text("Mesure \(text)"))
+    }
+}
