@@ -60,6 +60,11 @@ final class MonitorBehaviourTests: XCTestCase {
         func data(for request: URLRequest) async throws -> (Data, URLResponse) {
             try respond(request)
         }
+        private(set) var withoutRedirects = 0
+        func dataWithoutRedirects(for request: URLRequest) async throws -> (Data, URLResponse) {
+            lock.withLock { withoutRedirects += 1 }
+            return try respond(request)
+        }
         private func respond(_ request: URLRequest) throws -> (Data, URLResponse) {
             let url = request.url!
             let route: Result<(Data, Int), Error>? = lock.withLock {
@@ -798,6 +803,122 @@ final class MonitorBehaviourTests: XCTestCase {
         monitor.saveCollectorToken("")
         XCTAssertFalse(monitor.hasCollectorToken)
         XCTAssertNil(credentials.items[KeychainHelper.collectorTokenAccount])
+    }
+
+    // MARK: - Réglages d'installation pour l'iPhone
+
+    private func installation(gain: Double = 1.2, peak: Double = 1800) -> InstallationSettings {
+        InstallationSettings(latitude: 0.5, longitude: 0.5,
+                             arrays: [PanelArray(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000AA")!, peakWatts: peak)],
+                             correction: SolarCorrection(gain: gain),
+                             updatedAt: clock.now)
+    }
+
+    private func settingsPuts() -> [URLRequest] {
+        transport.requests.filter { $0.url?.absoluteString == "http://srv/settings" }
+    }
+
+    /// Envoi en PUT avec le JSON ; le même contenu n'est pas renvoyé.
+    func testInstallationSettingsArePutOnceUntilTheyChange() async throws {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        let sent = await monitor.pushInstallationSettings(installation())
+        XCTAssertTrue(sent)
+        let put = try XCTUnwrap(settingsPuts().first)
+        XCTAssertEqual(put.httpMethod, "PUT")
+        XCTAssertEqual(put.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(InstallationSettings.decode(try XCTUnwrap(put.httpBody)), installation())
+
+        clock.advance(60)
+        let again = await monitor.pushInstallationSettings(installation())
+        XCTAssertFalse(again)
+        XCTAssertEqual(settingsPuts().count, 1)
+
+        let changed = await monitor.pushInstallationSettings(installation(peak: 2400))
+        XCTAssertTrue(changed)
+        XCTAssertEqual(settingsPuts().count, 2)
+    }
+
+    /// Un calage seul attend 15 min entre deux envois.
+    func testGainOnlyChangeIsThrottled() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation(gain: 1.2))
+        clock.advance(60)
+        await monitor.pushInstallationSettings(installation(gain: 1.25))
+        XCTAssertEqual(settingsPuts().count, 1)
+        clock.advance(Monitor.gainOnlyPushInterval)
+        await monitor.pushInstallationSettings(installation(gain: 1.25))
+        XCTAssertEqual(settingsPuts().count, 2)
+    }
+
+    /// Un collecteur ancien (404) n'est pas relancé à chaque calcul ; un
+    /// autre contenu, ou le délai écoulé, relance l'envoi.
+    func testOldCollectorIsNotHammered() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"error":"not found"}"#, status: 404)
+        let sent = await monitor.pushInstallationSettings(installation())
+        XCTAssertFalse(sent)
+        clock.advance(Monitor.settingsRetryDelay)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(settingsPuts().count, 1)
+        clock.advance(Monitor.settingsUnsupportedDelay)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(settingsPuts().count, 2)
+        await monitor.pushInstallationSettings(installation(peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 3)
+    }
+
+    /// Un calage qui bouge ne relance pas un envoi en échec avant le délai.
+    func testDriftingGainDoesNotBypassRetryDelay() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"error":"not found"}"#, status: 404)
+        await monitor.pushInstallationSettings(installation(gain: 1.2))
+        for step in 1...5 {
+            clock.advance(60)
+            await monitor.pushInstallationSettings(installation(gain: 1.2 + Double(step) / 1000))
+        }
+        XCTAssertEqual(settingsPuts().count, 1)
+        transport.fail("http://srv/settings")
+        await monitor.pushInstallationSettings(installation(peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 2)
+        clock.advance(60)
+        await monitor.pushInstallationSettings(installation(gain: 1.3, peak: 2400))
+        XCTAssertEqual(settingsPuts().count, 2)
+    }
+
+    /// Sans jeton non plus, l'envoi ne suit pas de redirection.
+    func testSettingsPutNeverFollowsRedirects() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(transport.withoutRedirects, 1)
+    }
+
+    /// Avec un jeton, l'envoi porte `Bearer` ; sans collecteur, rien ne part.
+    func testInstallationSettingsCarryTokenAndNeedACollector() async {
+        let monitor = makeCollectorMonitor { _ in }
+        monitor.saveCollectorToken("s3cret")
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation())
+        XCTAssertEqual(settingsPuts().last?.value(forHTTPHeaderField: "Authorization"), "Bearer s3cret")
+
+        let local = makeMonitor { _ in }
+        let sent = await local.pushInstallationSettings(installation())
+        XCTAssertFalse(sent)
+        XCTAssertTrue(settingsPuts().isEmpty)
+    }
+
+    /// Changer de collecteur oublie ce qui a été envoyé à l'ancien.
+    func testNewCollectorReceivesTheSettingsAgain() async {
+        let monitor = makeCollectorMonitor { _ in }
+        transport.set("http://srv/settings", json: #"{"ok":true}"#)
+        transport.set("http://other/settings", json: #"{"ok":true}"#)
+        await monitor.pushInstallationSettings(installation())
+        monitor.historyServer = "other"
+        let sent = await monitor.pushInstallationSettings(installation())
+        XCTAssertTrue(sent)
+        XCTAssertEqual(transport.count("http://other/settings"), 1)
     }
 
     /// Un 401 du collecteur se distingue d'un collecteur injoignable.

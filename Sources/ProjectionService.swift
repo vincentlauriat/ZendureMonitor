@@ -153,6 +153,16 @@ final class ProjectionService: ObservableObject {
         let result = Self.snapshot(source, generation: generation)
         if let gain = result.learntGain { store(gain, for: arrays) }
         snapshot = result
+        publishSettings(arrays: arrays, correction: result.correction, now: now)
+    }
+
+    /// L'app iPhone lit l'installation sur le collecteur : position, champs et
+    /// correction solaire de ce calcul. Rien n'est publié sans position ni champ.
+    private func publishSettings(arrays: [PanelArray], correction: SolarCorrection, now: Date) {
+        guard location.lat != 0 || location.lon != 0, !arrays.isEmpty else { return }
+        let settings = InstallationSettings(latitude: location.lat, longitude: location.lon, arrays: arrays,
+                                            correction: correction, updatedAt: now)
+        Task { [monitor] in await monitor.pushInstallationSettings(settings) }
     }
 
     /// Le quartier vient d'être (re)chargé, ou la maison désignée : l'ombre est à refaire.
