@@ -32,9 +32,6 @@ final class ProjectionsModel {
 
     /// Ciels proposés, dans l'ordre affiché.
     static let skies: [ScenarioSettings.Sky] = [.forecast, .clear, .overcast]
-    /// Repli quand la prévision météo manque : le ciel le plus favorable,
-    /// annoncé comme tel à l'écran.
-    static let fallbackSky = ScenarioSettings.Sky.clear
 
     var horizonHours = 24 { didSet { if horizonHours != oldValue { updatePair() } } }
     var sky = ScenarioSettings.Sky.forecast { didSet { if sky != oldValue { updatePair() } } }
@@ -78,14 +75,15 @@ final class ProjectionsModel {
 
     /// La prévision météo manque (chargement ou erreur) alors qu'une
     /// installation est connue : le ciel « Prévision » n'a pas de courbe.
-    var forecastMissing: Bool {
-        guard let inputs, inputs.hasSite, inputs.hasPanelArrays else { return false }
-        return inputs.solar[.forecast]?.isEmpty != false
-    }
+    var forecastMissing: Bool { inputs?.forecastMissing ?? false }
 
-    /// Ciel réellement calculé : « Prévision » sans météo passe au repli.
+    /// Ciel réellement calculé : « Prévision » sans météo passe au ciel
+    /// clair, la même règle que sur le Mac (ZendureCore).
     var effectiveSky: ScenarioSettings.Sky {
-        sky == .forecast && forecastMissing ? Self.fallbackSky : sky
+        guard let inputs else { return sky }
+        var settings = ScenarioSettings()
+        settings.sky = sky
+        return settings.effectiveSky(inputs)
     }
 
     /// Batterie d'un relevé en direct et récent ; nil sinon.
@@ -280,7 +278,7 @@ final class ProjectionsModel {
     private func updatePair() {
         var scenario = ScenarioSettings()
         scenario.horizonHours = horizonHours
-        scenario.sky = effectiveSky
+        scenario.sky = sky
         pair = inputs.flatMap { Outcome.pair(inputs: $0, settings: scenario) }
     }
 

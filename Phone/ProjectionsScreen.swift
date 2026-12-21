@@ -197,9 +197,8 @@ struct ProjectionsContent: View {
             Text("Niveau de la batterie").font(.headline)
             if let pair = model.pair, let inputs = model.inputs {
                 ProjectionChart(storage: pair.scenario.storage,
-                                // Sans prévision, la référence est la courbe elle-même : rien à comparer.
-                                reference: model.forecastMissing || model.effectiveSky == .forecast
-                                    ? [] : pair.reference.storage.levels,
+                                // Avec le ciel neutre, la référence est la courbe elle-même.
+                                reference: model.sky == .forecast ? [] : pair.reference.storage.levels,
                                 domain: inputs.start...inputs.end, axisHours: inputs.horizonHours > 24 ? 12 : 6)
                     .frame(height: height)
                 Text("Réserve \(Int(pair.scenario.storage.floor.rounded())) % · plafond \(Int(pair.scenario.storage.ceiling.rounded())) %")
