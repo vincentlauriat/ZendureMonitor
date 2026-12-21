@@ -17,6 +17,7 @@ struct RootView: View {
     @State private var projections = ProjectionsModel()
     /// Tente quittée d'un toucher ; revient au prochain passage en paysage.
     @State private var tentDismissed = false
+    @State private var announcer = StatusAnnouncer()
 
     var body: some View {
         GeometryReader { proxy in
@@ -37,13 +38,19 @@ struct RootView: View {
                     }
                 }
                 .tabViewStyle(.sidebarAdaptable)
+                // Recouverts par l'afficheur : VoiceOver ne doit pas les atteindre.
+                .accessibilityHidden(tent && !tentDismissed)
 
                 if tent && !tentDismissed {
                     TentView(now: model.now, status: model.status)
                         .background(Color(uiColor: .systemBackground))
                         .contentShape(Rectangle())
                         .onTapGesture { tentDismissed = true }
+                        // Un seul élément, qui porte l'action de sortie.
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.updatesFrequently)
                         .accessibilityAction(named: "Quitter l'afficheur") { tentDismissed = true }
+                        .accessibilityAction(.escape) { tentDismissed = true }
                 }
             }
             .onChange(of: tent) { _, isTent in if !isTent { tentDismissed = false } }
@@ -52,7 +59,15 @@ struct RootView: View {
             SettingsSheet().environment(model)
         }
         // Un autre collecteur : la projection de l'ancien disparaît, onglet affiché ou non.
-        .onChange(of: model.server) { projections.sourceChanged(model) }
+        .onChange(of: model.server) {
+            projections.sourceChanged(model)
+            announcer = StatusAnnouncer()
+        }
+        .onChange(of: model.status) { _, status in
+            if let text = announcer.announcement(for: status) {
+                AccessibilityNotification.Announcement(text).post()
+            }
+        }
         .task(id: scenePhase == .active ? model.server : nil) {
             guard scenePhase == .active else { return }
             await model.run()

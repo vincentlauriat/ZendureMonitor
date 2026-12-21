@@ -68,32 +68,49 @@ struct NowScreen: View {
     }
 
     private var figures: some View {
+        NowFigures(now: model.now, status: model.status, updatedAt: model.updatedAt,
+                   selfSufficiency: model.selfSufficiency)
+    }
+}
+
+/// Relevé, batterie et tuiles de « Maintenant », sans défilement (rendu hors
+/// écran dans les tests).
+struct NowFigures: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let now: CollectorNow?
+    let status: NowModel.Status
+    let updatedAt: Date?
+    let selfSufficiency: Double?
+
+    var body: some View {
         VStack(spacing: 14) {
-            StatusPill(status: model.status, updatedAt: model.updatedAt)
-            BatteryHero(now: model.now)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                Tile(title: "Solaire", value: model.now.map { Format.watts($0.solar) },
+            StatusPill(status: status, updatedAt: updatedAt)
+            BatteryHero(now: now)
+            LazyVGrid(columns: Tile.columns(typeSize), spacing: 12) {
+                Tile(title: "Solaire", value: now.map { Format.watts($0.solar) },
+                     spoken: now.map { Spoken.power($0.solar) },
                      symbol: "sun.max.fill", color: Palette.solar)
-                Tile(title: "Maison", value: model.now.map { Format.watts($0.home) },
+                Tile(title: "Maison", value: now.map { Format.watts($0.home) },
+                     spoken: now.map { Spoken.power($0.home) },
                      symbol: "house.fill", color: Palette.home)
-                Tile(title: gridTitle, value: gridValue, symbol: "bolt.horizontal.fill",
-                     color: Palette.grid)
-                Tile(title: "Autosuffisance", value: model.selfSufficiency.map { Format.percent($0) },
+                Tile(title: gridTitle, value: gridValue(Format.watts), spoken: gridValue(Spoken.power),
+                     symbol: "bolt.horizontal.fill", color: Palette.grid)
+                Tile(title: "Autosuffisance", value: selfSufficiency.map { Format.percent($0) },
                      symbol: "leaf.fill", color: .green, caption: "depuis minuit")
             }
         }
     }
 
     private var gridTitle: LocalizedStringKey {
-        guard let now = model.now else { return "Réseau" }
+        guard let now else { return "Réseau" }
         if let export = now.exportToGrid, export > 1 { return "Vers le réseau" }
         return now.gridToHome == nil ? "Réseau" : "Du réseau"
     }
 
-    private var gridValue: String? {
-        guard let now = model.now else { return nil }
-        if let export = now.exportToGrid, export > 1 { return Format.watts(export) }
-        return now.gridToHome.map { Format.watts($0) } ?? String(localized: "non mesuré")
+    private func gridValue(_ format: (Double) -> String) -> String? {
+        guard let now else { return nil }
+        if let export = now.exportToGrid, export > 1 { return format(export) }
+        return now.gridToHome.map(format) ?? String(localized: "non mesuré")
     }
 }
 
@@ -110,7 +127,8 @@ struct StatusPill: View {
 
     var body: some View {
         Label {
-            Text(text)
+            // Texte neutre : l'orange et le vert sur leur propre teinte se lisent mal.
+            Text(text).foregroundStyle(Color.primary)
         } icon: {
             Image(systemName: symbol)
         }
@@ -118,8 +136,13 @@ struct StatusPill: View {
         .foregroundStyle(color)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(color.opacity(0.12), in: Capsule())
+        // Capsule sur une ligne ; coins fixes quand le texte agrandi en prend plusieurs.
+        .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(status.spokenText ?? text)
+        .accessibilityAddTraits(.updatesFrequently)
     }
 
     private var text: String {
@@ -155,12 +178,58 @@ struct StatusPill: View {
     }
 }
 
+extension NowModel.Status {
+    /// Texte dit par VoiceOver quand il diffère du texte affiché (« min » épelé,
+    /// heure qui change toutes les cinq secondes).
+    var spokenText: String? {
+        switch self {
+        case .live: String(localized: "En direct")
+        case .stale(let seconds): String(localized: "Dernière mesure il y a \(Spoken.minutes(seconds / 60))")
+        case .unauthorized: String(localized: "Jeton refusé par le collecteur")
+        case .unreachable(let reason): String(localized: "Collecteur injoignable. \(reason)")
+        case .notConfigured, .loading: nil
+        }
+    }
+}
+
+/// Changements du relevé à annoncer par VoiceOver : une seule fois par panne et
+/// une fois au retour. Le relevé repasse par `.loading` à chaque essai et l'âge
+/// d'une mesure ancienne change sans cesse : ni l'un ni l'autre n'est annoncé.
+struct StatusAnnouncer {
+    private enum Kind { case live, stale, unauthorized, unreachable }
+    private var last = Kind.live
+
+    mutating func announcement(for status: NowModel.Status) -> String? {
+        let kind: Kind
+        switch status {
+        case .notConfigured, .loading: return nil
+        case .live: kind = .live
+        case .stale: kind = .stale
+        case .unauthorized: kind = .unauthorized
+        case .unreachable: kind = .unreachable
+        }
+        guard kind != last else { return nil }
+        last = kind
+        return kind == .live ? String(localized: "Mesures de nouveau en direct") : status.spokenText
+    }
+}
+
+extension DynamicTypeSize {
+    /// Texte assez grand pour empiler ce qui tient d'ordinaire côte à côte.
+    var stacks: Bool { self >= .xxxLarge }
+}
+
 /// Niveau de la batterie et sens du flux, le chiffre le plus regardé.
 struct BatteryHero: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// L'anneau suit la taille du texte qu'il contient.
+    @ScaledMetric(relativeTo: .title2) private var ringSize = 104.0
     let now: CollectorNow?
 
     var body: some View {
-        HStack(spacing: 18) {
+        let layout = typeSize.stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+                                     : AnyLayout(HStackLayout(spacing: 18))
+        layout {
             ZStack {
                 Circle().stroke(Palette.battery.opacity(0.2), lineWidth: 12)
                 Circle()
@@ -169,11 +238,11 @@ struct BatteryHero: View {
                     .rotationEffect(.degrees(-90))
                 Text(now?.soc.map { "\(Int($0.rounded())) %" } ?? "—")
                     .font(.title2.weight(.semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(14)
             }
-            .frame(width: 104, height: 104)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Batterie")
-            .accessibilityValue(now?.soc.map { "\(Int($0.rounded())) %" } ?? "inconnue")
+            .frame(width: min(ringSize, 190), height: min(ringSize, 190))
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Batterie").font(.headline)
@@ -182,23 +251,38 @@ struct BatteryHero: View {
                     Text("\(packs) packs").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding()
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Batterie")
+        .accessibilityValue(Self.spokenValue(now))
     }
 
-    private var flowText: String {
-        guard let battery = now?.battery else { return "—" }
-        if battery > 5 { return String(localized: "Décharge \(Format.watts(battery))") }
-        if battery < -5 { return String(localized: "Charge \(Format.watts(-battery))") }
+    private var flowText: String { now.map { Self.flow($0, power: Format.watts) } ?? "—" }
+
+    private static func flow(_ now: CollectorNow, power: (Double) -> String) -> String {
+        if now.battery > 5 { return String(localized: "Décharge \(power(now.battery))") }
+        if now.battery < -5 { return String(localized: "Charge \(power(-now.battery))") }
         return String(localized: "Au repos")
+    }
+
+    /// « 62 %, Décharge 450 watts, 4 packs ».
+    static func spokenValue(_ now: CollectorNow?) -> String {
+        guard let now else { return Spoken.level(nil) }
+        var parts = [Spoken.level(now.soc), flow(now, power: Spoken.power)]
+        if now.packs > 0 { parts.append(String(localized: "\(now.packs) packs")) }
+        return parts.joined(separator: ", ")
     }
 }
 
 struct Tile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let value: String?
+    /// Valeur dite par VoiceOver, unités en toutes lettres (sinon `value`).
+    var spoken: String?
     let symbol: String
     let color: Color
     var caption: LocalizedStringKey?
@@ -208,7 +292,7 @@ struct Tile: View {
             Label(title, systemImage: symbol)
                 .font(.subheadline)
                 .foregroundStyle(color)
-                .lineLimit(1)
+                .lineLimit(typeSize.stacks ? 2 : 1)
                 .minimumScaleFactor(0.8)
             Text(value ?? "—")
                 .font(.title2.weight(.semibold).monospacedDigit())
@@ -221,30 +305,53 @@ struct Tile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(caption.map { Text(title) + Text(verbatim: ", ") + Text($0) } ?? Text(title))
+        .accessibilityValue(spoken ?? value ?? String(localized: "pas encore mesuré"))
+    }
+
+    /// Deux tuiles de front, une seule quand le texte est très agrandi.
+    static func columns(_ typeSize: DynamicTypeSize) -> [GridItem] {
+        Array(repeating: GridItem(.flexible()), count: typeSize.stacks ? 1 : 2)
     }
 }
 
 /// Détail par SolarFlow (écran ouvert seulement).
 struct DeviceList: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let now: CollectorNow?
 
     var body: some View {
         if let devices = now?.devices, devices.count > 1 {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Appareils").font(.headline)
+                Text("Appareils").font(.headline).accessibilityAddTraits(.isHeader)
                 ForEach(Array(devices.enumerated()), id: \.offset) { index, device in
-                    HStack {
-                        Text("SolarFlow \(index + 1)")
-                        Spacer()
-                        Text(Format.watts(device.solar)).foregroundStyle(Palette.solar)
-                        Text(device.soc.map { "\(Int($0.rounded())) %" } ?? "—")
-                            .foregroundStyle(Palette.battery)
-                            .frame(width: 52, alignment: .trailing)
+                    let name = Text("SolarFlow \(index + 1)")
+                    let solar = Text(Format.watts(device.solar)).foregroundStyle(Palette.solar)
+                    let level = Text(device.soc.map { "\(Int($0.rounded())) %" } ?? "—")
+                        .foregroundStyle(Palette.battery)
+                    Group {
+                        if typeSize.stacks {
+                            VStack(alignment: .leading, spacing: 2) {
+                                name
+                                HStack(spacing: 16) { solar; level }
+                            }
+                        } else {
+                            HStack {
+                                name
+                                Spacer()
+                                solar
+                                level.frame(minWidth: 52, alignment: .trailing)
+                            }
+                        }
                     }
                     .font(.subheadline.monospacedDigit())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("SolarFlow \(index + 1)")
+                    .accessibilityValue("Solaire \(Spoken.power(device.solar)), batterie \(Spoken.level(device.soc))")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
         }

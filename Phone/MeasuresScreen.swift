@@ -16,9 +16,25 @@ struct MeasuresScreen: View {
             case .month: "Mois"
             }
         }
+        /// Ce que font les flèches, dit par VoiceOver.
+        var previous: LocalizedStringKey {
+            switch self {
+            case .day: "Jour précédent"
+            case .week: "Semaine précédente"
+            case .month: "Mois précédent"
+            }
+        }
+        var next: LocalizedStringKey {
+            switch self {
+            case .day: "Jour suivant"
+            case .week: "Semaine suivante"
+            case .month: "Mois suivant"
+            }
+        }
     }
 
     @Environment(NowModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var period: Period
     @Binding var anchor: Date
     /// Données affichées, avec la requête (période, jours, collecteur) qui les a
@@ -84,7 +100,9 @@ struct MeasuresScreen: View {
                 }
                 .padding()
             }
-            .overlay { if loading && shown == nil { ProgressView() } }
+            .overlay {
+                if loading && shown == nil { ProgressView().accessibilityLabel("Chargement des mesures") }
+            }
             .navigationTitle("Mesures")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: requestKey) { await load() }
@@ -98,11 +116,15 @@ struct MeasuresScreen: View {
         HStack {
             Button("Précédent", systemImage: "chevron.left") { shift(-1) }
                 .labelStyle(.iconOnly)
+                .accessibilityLabel(period.previous)
             Spacer()
             Text(title).font(.headline)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Button("Suivant", systemImage: "chevron.right") { shift(1) }
                 .labelStyle(.iconOnly)
+                .accessibilityLabel(period.next)
                 .disabled((days.last ?? today) >= today)
         }
         .buttonStyle(.bordered)
@@ -168,12 +190,13 @@ struct MeasuresScreen: View {
     }
 
     private func summary(_ totals: PeriodSummary) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            Tile(title: "Produit", value: Format.kilowattHours(totals.solarWh),
+        LazyVGrid(columns: Tile.columns(typeSize), spacing: 12) {
+            Tile(title: "Produit", value: Format.kilowattHours(totals.solarWh), spoken: Spoken.energy(totals.solarWh),
                  symbol: "sun.max.fill", color: Palette.solar)
-            Tile(title: "Consommé", value: Format.kilowattHours(totals.homeWh),
+            Tile(title: "Consommé", value: Format.kilowattHours(totals.homeWh), spoken: Spoken.energy(totals.homeWh),
                  symbol: "house.fill", color: Palette.home)
             Tile(title: "Du réseau", value: totals.gridWh.map { Format.kilowattHours($0) } ?? String(localized: "non mesuré"),
+                 spoken: totals.gridWh.map { Spoken.energy($0) },
                  symbol: "bolt.horizontal.fill", color: Palette.grid)
             Tile(title: "Autosuffisance", value: totals.selfSufficiency.map { Format.percent($0) },
                  symbol: "leaf.fill", color: .green)
@@ -183,11 +206,13 @@ struct MeasuresScreen: View {
 
 /// Un bâton par jour : production et consommation côte à côte.
 struct PeriodBars: View {
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @Environment(\.dynamicTypeSize) private var typeSize
     let rows: [DayTotals]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Par jour").font(.headline)
+            Text("Par jour").font(.headline).accessibilityAddTraits(.isHeader)
             if rows.isEmpty {
                 Text("Aucune mesure sur cette période.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -212,11 +237,57 @@ struct PeriodBars: View {
                     String(localized: "Consommé"): Palette.home,
                 ])
                 .chartYAxisLabel("kWh")
-                .frame(height: 220)
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisGridLine()
+                        // Texte agrandi : le quantième seul, sinon le mois est coupé.
+                        AxisValueLabel(format: typeSize.stacks ? .dateTime.day()
+                                                               : .dateTime.day().month(.abbreviated))
+                    }
+                }
+                .frame(height: typeSize.stacks ? 320 : 220)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Production et consommation par jour")
+                .accessibilityValue(Self.summary(rows))
+                .accessibilityChartDescriptor(descriptor)
+                if differentiate {
+                    Text("Pour chaque jour, à gauche le produit, à droite le consommé.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .padding()
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var descriptor: ChartDescriptor {
+        func points(_ energy: KeyPath<DayTotals, Double>) -> [(x: String, y: Double)] {
+            rows.map { (Self.dayName($0.day), $0[keyPath: energy] / 1000) }
+        }
+        return ChartDescriptor(
+            title: String(localized: "Production et consommation par jour"), summary: Self.summary(rows),
+            xTitle: String(localized: "Jour"), unit: "kWh",
+            series: [
+                .init(name: String(localized: "Produit"), points: points(\.solarWh), isContinuous: false),
+                .init(name: String(localized: "Consommé"), points: points(\.homeWh), isContinuous: false),
+            ])
+    }
+
+    /// Extrêmes de la période : « Produit : de 3,1 kilowatt-heures (lundi 14
+    /// décembre) à … ».
+    static func summary(_ rows: [DayTotals]) -> String {
+        func line(_ name: String, _ energy: KeyPath<DayTotals, Double>) -> String? {
+            guard let low = rows.min(by: { $0[keyPath: energy] < $1[keyPath: energy] }),
+                  let high = rows.max(by: { $0[keyPath: energy] < $1[keyPath: energy] }) else { return nil }
+            return String(localized: "\(name) : de \(Spoken.energy(low[keyPath: energy])) (\(dayName(low.day))) à \(Spoken.energy(high[keyPath: energy])) (\(dayName(high.day))).")
+        }
+        return [line(String(localized: "Produit"), \.solarWh), line(String(localized: "Consommé"), \.homeWh)]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
+    private static func dayName(_ day: String) -> String {
+        DayKey.date(from: day)?.formatted(.dateTime.weekday(.wide).day().month(.wide)
+            .locale(Locale(identifier: "fr_FR"))) ?? day
     }
 }
 

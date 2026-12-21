@@ -47,4 +47,53 @@ final class PhoneRenderTests: XCTestCase {
         try render(ProjectionsContent(model: model, size: open, scrolls: false), size: open, name: "projections-open")
     }
 
+    // MARK: - Texte agrandi
+
+    /// « Maintenant » : une tuile par ligne, rien de coupé ; la taille courante
+    /// et le plus grand texte sans tuiles empilées servent de comparaison.
+    func testRenderNowAtAccessibilitySize() async throws {
+        let model = await demoModel()
+        let figures = NowFigures(now: model.now, status: model.status, updatedAt: model.updatedAt,
+                                 selfSufficiency: model.selfSufficiency).padding()
+        try render(figures.environment(\.dynamicTypeSize, .large),
+                   size: CGSize(width: 382, height: 460), name: "now")
+        try render(figures.environment(\.dynamicTypeSize, .xxLarge),
+                   size: CGSize(width: 382, height: 520), name: "now-xxl")
+        try render(figures.environment(\.dynamicTypeSize, .accessibility3),
+                   size: CGSize(width: 382, height: 1150), name: "now-ax3")
+    }
+
+    func testRenderDevicesCardAtAccessibilitySize() async throws {
+        let model = await demoModel()
+        try render(DeviceList(now: model.now).padding().environment(\.dynamicTypeSize, .accessibility3),
+                   size: CGSize(width: 382, height: 420), name: "devices-ax3")
+    }
+
+    func testRenderChartsAtAccessibilitySize() async throws {
+        let model = await demoModel()
+        try render(DayChart(curves: model.curves, height: 180).padding()
+            .environment(\.dynamicTypeSize, .accessibility3),
+                   size: CGSize(width: 382, height: 520), name: "day-chart-ax3")
+        try render(DayChart(curves: model.curves, height: 180).padding()
+            .environment(\._accessibilityDifferentiateWithoutColor, true),
+                   size: CGSize(width: 382, height: 320), name: "day-chart-without-color")
+        try render(PeriodBars(rows: DemoData.totals(days: (1...7).map { "2026-12-1\($0)" })).padding()
+            .environment(\.dynamicTypeSize, .accessibility3)
+            .environment(\._accessibilityDifferentiateWithoutColor, true),
+                   size: CGSize(width: 382, height: 640), name: "measures-week-ax3")
+    }
+
+    func testRenderProjectionsAtAccessibilitySize() async throws {
+        let (_, model) = await ProjectionsModelTests.demoModels()
+        let size = CGSize(width: 382, height: 1500)
+        try render(ProjectionsContent(model: model, size: size, scrolls: false)
+            .environment(\.dynamicTypeSize, .accessibility3), size: size, name: "projections-ax3")
+    }
+
+    func testRenderTentAtAccessibilitySize() async throws {
+        let model = await demoModel()
+        try render(TentView(now: model.now, status: .stale(seconds: 600))
+            .environment(\.dynamicTypeSize, .accessibility3),
+                   size: CGSize(width: 644, height: 382), name: "tent-stale-ax3")
+    }
 }

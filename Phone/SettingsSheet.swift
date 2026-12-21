@@ -18,6 +18,7 @@ struct SettingsSheet: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .onSubmit(applyServer)
+                        .accessibilityLabel("Adresse du collecteur")
                 } header: {
                     Text("Collecteur 24/7")
                 } footer: {
@@ -25,6 +26,7 @@ struct SettingsSheet: View {
                 }
                 Section {
                     SecureField(model.hasToken ? "Enregistré" : "Facultatif", text: $tokenDraft)
+                        .accessibilityLabel(model.hasToken ? "Jeton, déjà enregistré" : "Jeton, facultatif")
                     Button("Enregistrer le jeton") {
                         model.saveToken(tokenDraft)
                         tokenDraft = ""

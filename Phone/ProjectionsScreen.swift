@@ -37,6 +37,7 @@ struct ProjectionsScreen: View {
 
 /// Contenu de Projections, sans navigation (rendu hors écran dans les tests).
 struct ProjectionsContent: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: ProjectionsModel
     let size: CGSize
     var insets = EdgeInsets()
@@ -81,8 +82,8 @@ struct ProjectionsContent: View {
     private var summary: some View {
         VStack(spacing: 14) {
             Picker("Horizon", selection: $model.horizonHours) {
-                Text("24 h").tag(24)
-                Text("48 h").tag(48)
+                Text("24 h").accessibilityLabel("24 heures").tag(24)
+                Text("48 h").accessibilityLabel("48 heures").tag(48)
             }
             .pickerStyle(.segmented)
             Picker("Ciel", selection: $model.sky) {
@@ -112,17 +113,21 @@ struct ProjectionsContent: View {
             .font(.title3.weight(.semibold))
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Self.verdict(storage: outcome.storage, balance: outcome.balance,
+                                             horizonHours: inputs.horizonHours, start: inputs.start,
+                                             energy: Spoken.energy))
             .padding()
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
     }
 
     private func figures(_ balance: EnergyForecast.Balance, hours: Int) -> some View {
-        HStack(spacing: 10) {
-            Figure(title: "Soleil", value: Format.kilowattHours(balance.solarWh), hours: hours,
+        let layout = typeSize.stacks ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            Figure(title: "Soleil", wh: balance.solarWh, hours: hours,
                    symbol: "sun.max.fill", color: Palette.solar)
-            Figure(title: "Maison", value: Format.kilowattHours(balance.homeWh), hours: hours,
+            Figure(title: "Maison", wh: balance.homeWh, hours: hours,
                    symbol: "house.fill", color: Palette.home)
-            Figure(title: "Réseau", value: Format.kilowattHours(balance.gridWh), hours: hours,
+            Figure(title: "Réseau", wh: balance.gridWh, hours: hours,
                    symbol: "bolt.horizontal.fill", color: Palette.grid)
         }
     }
@@ -134,8 +139,9 @@ struct ProjectionsContent: View {
         VStack(spacing: 10) {
             if let symbol {
                 Image(systemName: symbol).font(.title2).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             } else {
-                ProgressView()
+                ProgressView().accessibilityHidden(true)
             }
             Text(text)
                 .font(.callout).foregroundStyle(.secondary)
@@ -194,12 +200,13 @@ struct ProjectionsContent: View {
 
     private func chart(height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Niveau de la batterie").font(.headline)
+            Text("Niveau de la batterie").font(.headline).accessibilityAddTraits(.isHeader)
             if let pair = model.pair, let inputs = model.inputs {
                 ProjectionChart(storage: pair.scenario.storage,
                                 // Avec le ciel neutre, la référence est la courbe elle-même.
                                 reference: model.sky == .forecast ? [] : pair.reference.storage.levels,
-                                domain: inputs.start...inputs.end, axisHours: inputs.horizonHours > 24 ? 12 : 6)
+                                domain: inputs.start...inputs.end,
+                                axisHours: inputs.horizonHours > 24 ? 12 : 6)
                     .frame(height: height)
                 Text("Réserve \(Int(pair.scenario.storage.floor.rounded())) % · plafond \(Int(pair.scenario.storage.ceiling.rounded())) %")
                     .font(.caption).foregroundStyle(.secondary)
@@ -226,7 +233,8 @@ struct ProjectionsContent: View {
     /// « La batterie tient jusqu'à 20:10. Le réseau fournira 10,5 kWh. »
     /// (le verdict du Mac, sans le prix).
     static func verdict(storage: Outcome.Storage, balance: EnergyForecast.Balance,
-                        horizonHours: Int, start: Date) -> String {
+                        horizonHours: Int, start: Date,
+                        energy: (Double) -> String = Format.kilowattHours) -> String {
         let summary = storage.summary
         let battery: String = if summary.startsAtReserve {
             String(localized: "La batterie est à sa réserve : la maison vit du soleil et du réseau.")
@@ -238,7 +246,7 @@ struct ProjectionsContent: View {
             String(localized: "La batterie tient les \(horizonHours) heures.")
         }
         let grid: String = balance.gridWh >= 50
-            ? String(localized: "Le réseau fournira \(Format.kilowattHours(balance.gridWh)).")
+            ? String(localized: "Le réseau fournira \(energy(balance.gridWh)).")
             : String(localized: "Aucun recours au réseau.")
         return "\(battery) \(grid)"
     }
@@ -264,8 +272,9 @@ struct ProjectionsContent: View {
 /// Une énergie sur l'horizon, en tuile de hauteur fixe : trois côte à côte
 /// restent alignées même quand un chiffre doit rétrécir.
 private struct Figure: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
-    let value: String
+    let wh: Double
     let hours: Int
     let symbol: String
     let color: Color
@@ -275,15 +284,18 @@ private struct Figure: View {
             Label(title, systemImage: symbol)
                 .font(.subheadline).foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.8)
-            Text(value)
+            Text(Format.kilowattHours(wh))
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
             Text("sur \(hours) h").font(.caption2).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: typeSize.stacks ? nil : 76, alignment: .topLeading)
         .padding(12)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue("\(Spoken.energy(wh)) sur \(hours) heures")
     }
 }
 
@@ -338,6 +350,29 @@ struct ProjectionChart: View {
                 AxisValueLabel { if let date = value.as(Date.self) { Text("\(Calendar.current.component(.hour, from: date)) h") } }
             }
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Niveau projeté de la batterie")
+        .accessibilityValue(Self.summary(levels: storage.levels, start: domain.lowerBound))
+        .accessibilityChartDescriptor(ChartDescriptor(
+            title: String(localized: "Niveau projeté de la batterie"),
+            summary: Self.summary(levels: storage.levels, start: domain.lowerBound),
+            xTitle: String(localized: "Heure"), unit: "%",
+            series: [.init(name: String(localized: "Niveau"), points: points(storage.levels))]
+                + (reference.isEmpty ? [] : [.init(name: String(localized: "Avec la prévision météo"),
+                                                   points: points(reference))])))
+    }
+
+    private func points(_ levels: [ChartPoint]) -> [(x: String, y: Double)] {
+        levels.map { (ProjectionsContent.clock($0.date, from: domain.lowerBound), $0.value) }
+    }
+
+    /// « Au départ 62 %, minimum 10 % à 04:00 demain, maximum 95 % à 14:00
+    /// demain, à la fin 40 %. »
+    static func summary(levels: [ChartPoint], start: Date) -> String {
+        guard let first = levels.first, let last = levels.last,
+              let low = levels.min(by: { $0.value < $1.value }),
+              let high = levels.max(by: { $0.value < $1.value }) else { return "" }
+        func clock(_ point: ChartPoint) -> String { ProjectionsContent.clock(point.date, from: start) }
+        return String(localized: "Au départ \(Spoken.level(first.value)), minimum \(Spoken.level(low.value)) à \(clock(low)), maximum \(Spoken.level(high.value)) à \(clock(high)), à la fin \(Spoken.level(last.value)).")
     }
 }

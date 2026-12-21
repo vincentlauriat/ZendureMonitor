@@ -5,10 +5,26 @@ import ZendureCore
 /// Vue du widget iPhone. La famille est passée explicitement (rendus hors
 /// écran des tests) ; dans le widget, c'est `\.widgetFamily`.
 struct PhoneWidgetView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var entry: PhoneWidgetEntry
     var family: WidgetFamily
 
     var body: some View {
+        // Le cadre d'un widget ne grandit pas avec le texte : au-delà de ces
+        // tailles, une valeur serait coupée.
+        switch family {
+        case .accessoryCircular, .accessoryInline, .accessoryRectangular:
+            entryView.dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        default:
+            entryView.dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+    }
+
+    /// Texte agrandi : la place de l'anneau revient aux chiffres.
+    private var compact: Bool { typeSize >= .xxLarge }
+
+    @ViewBuilder
+    private var entryView: some View {
         switch entry.content {
         case .sample(let sample):
             content(sample)
@@ -40,7 +56,7 @@ struct PhoneWidgetView: View {
             .widgetAccentable()
             .opacity(sample.stale ? 0.6 : 1)
             .accessibilityLabel(sample.stale ? Text("Batterie, dernière mesure connue \(time)") : Text("Batterie"))
-            .accessibilityValue(Text(verbatim: PhoneWidgetFormat.percent(sample.soc)))
+            .accessibilityValue(Text(verbatim: Spoken.level(sample.soc)))
         case .accessoryInline:
             Label {
                 Text(verbatim: "\(PhoneWidgetFormat.percent(sample.soc)) · \(Format.wattsCompact(sample.solar)) \(time)")
@@ -48,6 +64,8 @@ struct PhoneWidgetView: View {
                 Image(systemName: sample.stale ? "clock.badge.exclamationmark"
                                                : PhoneWidgetBattery.symbol(sample.soc))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Batterie \(Spoken.level(sample.soc)), solaire \(Spoken.power(sample.solar)), \(sample.stale ? "dernière mesure connue" : "mesure") \(time)")
         case .accessoryRectangular:
             rectangular(sample, time: time)
         case .systemMedium:
@@ -61,9 +79,13 @@ struct PhoneWidgetView: View {
 
     private func small(_ sample: PhoneWidgetSample, time: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            VStack(alignment: .leading, spacing: 4) {
-                PhoneSocRing(soc: sample.soc, lineWidth: 7)
-                    .frame(width: 62, height: 62)
+            VStack(alignment: .leading, spacing: compact ? 2 : 4) {
+                if compact {
+                    LevelValue(soc: sample.soc)
+                } else {
+                    PhoneSocRing(soc: sample.soc, lineWidth: 7)
+                        .frame(width: 62, height: 62)
+                }
                 Spacer(minLength: 0)
                 PowerValue(watts: sample.solar, symbol: "sun.max.fill", color: Palette.solar,
                            label: "Production solaire")
@@ -82,18 +104,18 @@ struct PhoneWidgetView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(spacing: 6) {
                 PhoneSocRing(soc: sample.soc, lineWidth: 10)
-                    .frame(width: 92, height: 92)
+                    .frame(width: compact ? 78 : 92, height: compact ? 78 : 92)
                 Text("Batterie")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
             .opacity(sample.stale ? 0.55 : 1)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: compact ? 3 : 10) {
                 Group {
-                    Row(title: "Solaire", value: Format.wattsCompact(sample.solar),
+                    Row(title: "Solaire", watts: sample.solar,
                         symbol: "sun.max.fill", color: Palette.solar)
-                    Row(title: "Maison", value: Format.wattsCompact(sample.home),
+                    Row(title: "Maison", watts: sample.home,
                         symbol: "house.fill", color: Palette.home)
                     gridRow(sample.grid)
                 }
@@ -112,13 +134,13 @@ struct PhoneWidgetView: View {
     private func gridRow(_ grid: PhoneWidgetSample.Grid) -> some View {
         switch grid {
         case .fromGrid(let watts):
-            Row(title: "Du réseau", value: Format.wattsCompact(watts),
+            Row(title: "Du réseau", watts: watts,
                 symbol: "bolt.horizontal.fill", color: Palette.grid)
         case .toGrid(let watts):
-            Row(title: "Vers le réseau", value: Format.wattsCompact(watts),
+            Row(title: "Vers le réseau", watts: watts,
                 symbol: "bolt.horizontal.fill", color: Palette.grid)
         case .unmeasured:
-            Row(title: "Réseau", value: String(localized: "non mesuré"),
+            Row(title: "Réseau", watts: nil,
                 symbol: "bolt.horizontal.fill", color: Palette.grid)
         }
     }
@@ -136,7 +158,7 @@ struct PhoneWidgetView: View {
             .widgetAccentable()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Batterie"))
-            .accessibilityValue(Text(verbatim: PhoneWidgetFormat.percent(sample.soc)))
+            .accessibilityValue(Text(verbatim: Spoken.level(sample.soc)))
             Label {
                 Text(verbatim: Format.wattsCompact(sample.solar))
             } icon: {
@@ -145,7 +167,7 @@ struct PhoneWidgetView: View {
             .font(.body.monospacedDigit())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Production solaire"))
-            .accessibilityValue(Text(verbatim: Format.wattsCompact(sample.solar)))
+            .accessibilityValue(Text(verbatim: Spoken.power(sample.solar)))
             Label {
                 Text(verbatim: time)
             } icon: {
@@ -153,7 +175,11 @@ struct PhoneWidgetView: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(MeasureTime.spoken(time, stale: sample.stale))
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -183,6 +209,7 @@ struct PhoneWidgetView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -236,12 +263,36 @@ private struct PhoneSocRing: View {
         .padding(lineWidth / 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Batterie"))
-        .accessibilityValue(Text(verbatim: PhoneWidgetFormat.percent(soc)))
+        .accessibilityValue(Text(verbatim: Spoken.level(soc)))
+    }
+}
+
+/// Niveau en une ligne, sans anneau (petit widget, texte agrandi).
+private struct LevelValue: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    var soc: Double?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: PhoneWidgetBattery.symbol(soc))
+                .imageScale(.small)
+                .foregroundStyle(renderingMode == .fullColor ? PhoneWidgetBattery.color(soc) : Color.primary)
+                .widgetAccentable()
+            Text(verbatim: PhoneWidgetFormat.percent(soc))
+                .monospacedDigit()
+        }
+        .font(.system(.headline, design: .rounded))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Batterie"))
+        .accessibilityValue(Text(verbatim: Spoken.level(soc)))
     }
 }
 
 /// Puissance avec son glyphe dans la teinte du rôle (petit widget).
 private struct PowerValue: View {
+    @ScaledMetric(relativeTo: .headline) private var glyphWidth = 18.0
     var watts: Double
     var symbol: String
     var color: Color
@@ -251,7 +302,7 @@ private struct PowerValue: View {
         HStack(spacing: 4) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
-                .frame(width: 18)
+                .frame(width: glyphWidth)
             Text(verbatim: Format.wattsCompact(watts))
                 .font(.system(.headline, design: .rounded))
                 .monospacedDigit()
@@ -260,14 +311,16 @@ private struct PowerValue: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(verbatim: Format.wattsCompact(watts)))
+        .accessibilityValue(Text(verbatim: Spoken.power(watts)))
     }
 }
 
 /// Ligne « glyphe, rôle … valeur » du widget moyen.
 private struct Row: View {
+    @ScaledMetric(relativeTo: .subheadline) private var glyphWidth = 20.0
     var title: LocalizedStringKey
-    var value: String
+    /// Nil : non mesuré.
+    var watts: Double?
     var symbol: String
     var color: Color
 
@@ -275,19 +328,22 @@ private struct Row: View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
-                .frame(width: 20)
+                .frame(width: glyphWidth)
             Text(title)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Spacer(minLength: 4)
-            Text(verbatim: value)
+            Text(verbatim: watts.map { Format.wattsCompact($0) } ?? String(localized: "non mesuré"))
                 .font(.system(.headline, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
         .font(.subheadline)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(watts.map { Spoken.power($0) } ?? String(localized: "non mesuré"))
     }
 }
 
@@ -307,6 +363,10 @@ private struct MeasureTime: View {
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(stale ? Text("Dernière mesure connue, \(text)") : Text("Mesure \(text)"))
+        .accessibilityLabel(Self.spoken(text, stale: stale))
+    }
+
+    static func spoken(_ text: String, stale: Bool) -> Text {
+        stale ? Text("Dernière mesure connue, \(text)") : Text("Mesure \(text)")
     }
 }

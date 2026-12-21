@@ -21,28 +21,35 @@ struct TentView: View {
             .frame(width: 170, height: 170)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Batterie")
-            .accessibilityValue(now?.soc.map { "\(Int($0.rounded())) %" } ?? "inconnue")
+            .accessibilityValue(Spoken.level(now?.soc))
 
             VStack(alignment: .leading, spacing: 14) {
-                figure("sun.max.fill", Palette.solar, now.map { Format.watts($0.solar) })
-                figure("house.fill", Palette.home, now.map { Format.watts($0.home) })
-                figure("bolt.horizontal.fill", Palette.grid, now?.gridToHome.map { Format.watts($0) })
+                figure("Solaire", "sun.max.fill", Palette.solar, now?.solar)
+                figure("Maison", "house.fill", Palette.home, now?.home)
+                figure("Du réseau", "bolt.horizontal.fill", Palette.grid, now?.gridToHome)
                 if case .live = status {} else {
                     StatusPill(status: status, updatedAt: nil)
                 }
             }
         }
+        // L'état prend toute la largeur : sans marge, l'anneau touche le bord.
+        .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Chiffres à taille fixe, déjà lisibles de loin : seul l'état s'agrandit,
+        // plafonné pour tenir sous eux dans une vue de moins de 450 pt de haut.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    private func figure(_ symbol: String, _ color: Color, _ value: String?) -> some View {
+    private func figure(_ title: LocalizedStringKey, _ symbol: String, _ color: Color, _ watts: Double?) -> some View {
         Label {
-            Text(value ?? "—").font(.system(size: 34, weight: .semibold).monospacedDigit())
+            Text(watts.map { Format.watts($0) } ?? "—").font(.system(size: 34, weight: .semibold).monospacedDigit())
         } icon: {
             Image(systemName: symbol).foregroundStyle(color).font(.system(size: 28))
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(watts.map { Spoken.power($0) } ?? String(localized: "non mesuré"))
     }
 }
