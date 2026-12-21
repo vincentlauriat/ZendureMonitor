@@ -45,6 +45,7 @@ Configuration (environment):
 
 import hmac
 import json
+import math
 import os
 import sqlite3
 import threading
@@ -87,10 +88,12 @@ _last_request = {"lastRequestAt": None, "lastRequestFrom": None, "lastRequestPat
 # ---------------------------------------------------------------- calcul (pur)
 
 def _num(value):
+    """Nombre fini, ou None : NaN et l'infini ne sont pas du JSON valide."""
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 def _int(value):
@@ -104,6 +107,8 @@ def parse_device(payload):
     level = _num(props.get("electricLevel"))
     if level is None:
         level = _num(props.get("socLevel"))
+    packs = payload.get("packData")
+    packs = packs if isinstance(packs, list) else []
     soc_min = _num(props.get("minSoc"))
     soc_max = _num(props.get("socSet"))
     return {
@@ -113,14 +118,14 @@ def parse_device(payload):
         "packIn": _num(props.get("packInputPower")) or 0.0,
         "packOut": _num(props.get("outputPackPower")) or 0.0,
         "soc": level,
-        "packs": len(payload.get("packData") or []),
+        "packs": len(packs),
         # Réglages de la batterie, pour les projections de l'iPhone : réserve
         # et plafond en %, (minSoc et socSet sont en 0,1 %), limite de sortie
         # en W, type de chaque pack (capacité, cf. BatteryPack.swift).
         "socMin": soc_min / 10 if soc_min is not None else None,
         "socMax": soc_max / 10 if soc_max is not None else None,
         "outputLimit": _num(props.get("outputLimit")),
-        "packTypes": [_int(p.get("packType")) for p in payload.get("packData") or []],
+        "packTypes": [_int(p.get("packType")) if isinstance(p, dict) else None for p in packs],
     }
 
 
@@ -220,8 +225,11 @@ def db():
 def parse_settings(body):
     """Objet JSON des réglages poussés par le Mac, ou ValueError. Le collecteur
     ne l'interprète pas : il vérifie seulement qu'il est lisible et versionné."""
+    def reject_constant(name):
+        raise ValueError(name)
+
     try:
-        settings = json.loads(body.decode("utf-8"))
+        settings = json.loads(body.decode("utf-8"), parse_constant=reject_constant)
     except (UnicodeDecodeError, ValueError):
         raise ValueError("invalid JSON")
     if not isinstance(settings, dict):
@@ -375,6 +383,9 @@ def poll_loop():
 # ---------------------------------------------------------------- API
 
 class Handler(BaseHTTPRequestHandler):
+    # Un envoi interrompu (Mac mis en veille) ne bloque pas un fil indéfiniment.
+    timeout = 10
+
     def log_message(self, *args):
         pass
 
@@ -401,22 +412,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         parsed = urlparse(self.path)
+        declared = self.headers.get("Content-Length", "")
+        length = int(declared) if declared.isdigit() else None
+        # Un corps raisonnable est lu même quand la requête est refusée : fermer
+        # le socket avec des octets non lus enverrait un RST qui peut effacer la réponse.
+        body = self.rfile.read(length) if length is not None and length <= SETTINGS_MAX_BYTES else None
         if self._refuse_unauthorized():
             return
         if parsed.path != "/settings":
             self._json({"error": "not found"}, 404)
             return
-        try:
-            length = int(self.headers.get("Content-Length", ""))
-        except ValueError:
+        if length is None:
             self._json({"error": "Content-Length required"}, 411)
             return
-        if length < 0 or length > SETTINGS_MAX_BYTES:
-            self.close_connection = True  # corps non lu : la connexion ne peut pas resservir
+        if body is None:
+            self.close_connection = True
             self._json({"error": "settings too large"}, 413)
             return
         try:
-            settings = parse_settings(self.rfile.read(length))
+            settings = parse_settings(body)
         except ValueError as exc:
             self._json({"error": str(exc)}, 400)
             return
@@ -460,6 +474,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if parsed.path == "/health":
                         self._json({"ok": True, "devices": DEVICE_HOSTS, "ct": CT_HOST or None,
+                                    "features": ["now", "settings"],
                                     **_status, **_last_request})
                     elif parsed.path == "/today":
                         day = datetime.now().strftime("%Y-%m-%d")

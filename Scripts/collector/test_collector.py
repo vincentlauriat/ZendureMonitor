@@ -197,6 +197,16 @@ class BatterySettingsTests(unittest.TestCase):
         self.assertEqual(parsed["outputLimit"], 800)
         self.assertEqual(parsed["packTypes"], [350, 500, None])
 
+    def test_malformed_packs_and_infinite_numbers_do_not_break_the_sample(self):
+        parsed = collector.parse_device({
+            "properties": {"minSoc": "inf", "outputLimit": "nan"},
+            "packData": [1, "abc", {"packType": "1e999"}, {"packType": "nan"}, {"packType": 350}]})
+        self.assertEqual(parsed["packs"], 5)
+        self.assertEqual(parsed["packTypes"], [None, None, None, None, 350])
+        self.assertIsNone(parsed["socMin"])
+        self.assertIsNone(parsed["outputLimit"])
+        self.assertEqual(collector.parse_device({"packData": {"a": 1}})["packs"], 0)
+
     def test_missing_battery_settings_are_null(self):
         parsed = collector.parse_device({"properties": {}})
         self.assertIsNone(parsed["socMin"])
@@ -209,7 +219,8 @@ class SettingsTests(unittest.TestCase):
     def test_settings_need_a_versioned_object(self):
         self.assertEqual(collector.parse_settings(b'{"version": 1, "arrays": []}')["version"], 1)
         for body in (b"nope", b"[1]", b"{}", b'{"version": "1"}', b'{"version": 0}',
-                     b'{"version": true}', b"\xff"):
+                     b'{"version": true}', b"\xff",
+                     b'{"version": 1, "gain": NaN}', b'{"version": 1, "gain": Infinity}'):
             with self.assertRaises(ValueError, msg=body):
                 collector.parse_settings(body)
 
@@ -240,10 +251,10 @@ class HTTPTests(unittest.TestCase):
     """Serveur réel sur un port libre : jeton, /health protégé, /now avant et après mesure."""
 
     def setUp(self):
+        self.saved = (collector.TOKEN, collector._latest, collector.DB_PATH)
         self.tmp = tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False)
         collector.DB_PATH = self.tmp.name
         collector.db().close()
-        self.saved = (collector.TOKEN, collector._latest, collector.DB_PATH)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), collector.Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
@@ -292,6 +303,7 @@ class HTTPTests(unittest.TestCase):
         large = json.dumps({"version": 1, "pad": "x" * collector.SETTINGS_MAX_BYTES}).encode()
         self.assertEqual(self.put("/settings", large)[0], 413)
         self.assertEqual(self.put("/now", b'{"version": 1}')[0], 404)
+        self.assertEqual(self.put("/settings", b"")[0], 400)
         self.assertEqual(self.get("/settings")[0], 404)
 
     def test_token_protects_settings_both_ways(self):
@@ -308,6 +320,7 @@ class HTTPTests(unittest.TestCase):
         status, body = self.get("/health")
         self.assertEqual(status, 200)
         self.assertTrue(body["ok"])
+        self.assertIn("settings", body["features"])
 
     def test_token_protects_every_route_including_health(self):
         collector.TOKEN = "s3cret"
