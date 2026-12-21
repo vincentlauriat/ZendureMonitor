@@ -31,6 +31,15 @@ struct CollectorClient: Sendable {
         try JSONDecoder().decode(DayCurves.self, from: try await get("/curves?day=\(day)"))
     }
 
+    /// Totaux par jour entre deux jours inclus (`YYYY-MM-DD`).
+    func totals(from: String, to: String) async throws -> [DayTotals] {
+        try JSONDecoder().decode([DayTotals].self, from: try await get("/totals?from=\(from)&to=\(to)"))
+    }
+
+    func health() async throws -> CollectorHealth {
+        try JSONDecoder().decode(CollectorHealth.self, from: try await get("/health"))
+    }
+
     /// Adresse saisie (« hôte:port », avec ou sans « http:// ») → URL de la route.
     static func url(server: String, path: String) -> URL? {
         var base = server.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -61,4 +70,13 @@ struct CollectorClient: Sendable {
                         willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest) async -> URLRequest? { nil }
     }
+}
+
+/// Santé du collecteur (`/health`) : dernier relevé et dernière erreur.
+struct CollectorHealth: Decodable, Equatable {
+    var ok: Bool
+    var devices: [String]
+    var ct: String?
+    var lastSample: Int?
+    var lastError: String?
 }

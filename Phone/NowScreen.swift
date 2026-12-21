@@ -7,8 +7,7 @@ import ZendureCore
 /// (recommandation Apple) ; le pli ne sert qu'à placer la séparation.
 struct NowScreen: View {
     @Environment(NowModel.self) private var model
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var showingSettings = false
+    @Binding var showingSettings: Bool
     /// Dernier pli publié, avec la taille de vue pour laquelle il vaut.
     @State private var lastFold: (size: CGSize, frame: CGRect)?
 
@@ -27,16 +26,7 @@ struct NowScreen: View {
                     Button("Réglages", systemImage: "gearshape") { showingSettings = true }
                 }
             }
-            .sheet(isPresented: $showingSettings) {
-                SettingsSheet().environment(model)
-            }
         }
-        // Relevé au premier plan seulement : la tâche s'arrête en arrière-plan.
-        .task(id: scenePhase == .active ? model.server : nil) {
-            guard scenePhase == .active else { return }
-            await model.run()
-        }
-        .onAppear { if !model.isConfigured { showingSettings = true } }
     }
 
     @ViewBuilder
