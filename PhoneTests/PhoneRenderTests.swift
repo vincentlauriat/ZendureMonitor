@@ -38,4 +38,13 @@ final class PhoneRenderTests: XCTestCase {
                    size: CGSize(width: 644, height: 382), name: "tent")
     }
 
+    /// Projections en démonstration : Duo fermé (une colonne) et ouvert (pli au centre).
+    func testRenderProjections() async throws {
+        let (_, model) = await ProjectionsModelTests.demoModels()
+        let closed = CGSize(width: 382, height: 644)
+        try render(ProjectionsContent(model: model, size: closed, scrolls: false), size: closed, name: "projections")
+        let open = CGSize(width: 867, height: 553)
+        try render(ProjectionsContent(model: model, size: open, scrolls: false), size: open, name: "projections-open")
+    }
+
 }

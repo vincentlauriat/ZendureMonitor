@@ -1,0 +1,333 @@
+import Charts
+import SwiftUI
+import ZendureCore
+
+/// Projections : niveau de la batterie sur 24 ou 48 h, verdict et bilan,
+/// calculés comme sur le Mac. Une colonne fermé ; ouvert, réglages et verdict
+/// d'un côté du pli, courbe de l'autre (même découpage que `NowScreen`).
+struct ProjectionsScreen: View {
+    @Environment(NowModel.self) private var source
+    let model: ProjectionsModel
+    @State private var lastFold: (size: CGSize, frame: CGRect)?
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { proxy in
+                let remembered = lastFold.flatMap { $0.size == proxy.size ? $0.frame : nil }
+                ProjectionsContent(model: model, size: proxy.size, insets: proxy.safeAreaInsets,
+                                   fold: foldFrame(in: proxy) ?? remembered)
+            }
+            .onGeometryChange(for: FoldSample.self) { FoldSample(size: $0.size, frame: foldFrame(in: $0)) } action: { sample in
+                if let frame = sample.frame { lastFold = (sample.size, frame) }
+            }
+            .navigationTitle("Projections")
+            .navigationBarTitleDisplayMode(.inline)
+            .task(id: source.server) { await model.run(source: source) }
+            .onChange(of: source.now.flatMap { BatteryReading(collector: $0) }) {
+                model.batteryChanged(source: source)
+            }
+        }
+    }
+}
+
+/// Contenu de Projections, sans navigation (rendu hors écran dans les tests).
+struct ProjectionsContent: View {
+    @Bindable var model: ProjectionsModel
+    let size: CGSize
+    var insets = EdgeInsets()
+    /// Pli de l'iPhone Duo dans la vue, s'il est connu.
+    var fold: CGRect?
+    /// Faux pour un rendu hors écran, où `ScrollView` ne dessine rien.
+    var scrolls = true
+
+    var body: some View {
+        if size.width >= 600 {
+            // Écran à plat ou premier passage : bande de 40 pt au centre de la fenêtre.
+            let center = (insets.leading + size.width + insets.trailing) / 2 - insets.leading
+            let fold = fold ?? CGRect(x: center - 20, y: 0, width: 40, height: size.height)
+            HStack(alignment: .top, spacing: fold.width + 24) {
+                scrolling(summary.padding(.leading))
+                    .frame(width: max(0, fold.minX - 12))
+                scrolling(chart(height: max(240, size.height - 80)).padding(.trailing))
+                    .frame(width: max(0, size.width - fold.maxX - 12))
+            }
+        } else {
+            scrolling(
+                VStack(spacing: 16) {
+                    summary
+                    chart(height: 200)
+                }
+                .padding(.horizontal)
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func scrolling(_ content: some View) -> some View {
+        if scrolls {
+            ScrollView { content }
+        } else {
+            content.frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    // MARK: - Réglages, verdict, chiffres
+
+    private var summary: some View {
+        VStack(spacing: 14) {
+            Picker("Horizon", selection: $model.horizonHours) {
+                Text("24 h").tag(24)
+                Text("48 h").tag(48)
+            }
+            .pickerStyle(.segmented)
+            Picker("Ciel", selection: $model.sky) {
+                ForEach(ProjectionsModel.skies, id: \.self) { sky in
+                    Text(Self.label(sky)).tag(sky)
+                }
+            }
+            .pickerStyle(.segmented)
+            if let notice = weatherNotice {
+                Label(notice, systemImage: "cloud.sun")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let pair = model.pair, let inputs = model.inputs {
+                verdict(pair.scenario, inputs: inputs)
+                figures(pair.scenario.balance, hours: inputs.horizonHours)
+            } else {
+                gap
+            }
+        }
+    }
+
+    private func verdict(_ outcome: Outcome, inputs: ProjectionInputs) -> some View {
+        Text(verbatim: Self.verdict(storage: outcome.storage, balance: outcome.balance,
+                                    horizonHours: inputs.horizonHours, start: inputs.start))
+            .font(.title3.weight(.semibold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding()
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func figures(_ balance: EnergyForecast.Balance, hours: Int) -> some View {
+        HStack(spacing: 10) {
+            Figure(title: "Soleil", value: Format.kilowattHours(balance.solarWh), hours: hours,
+                   symbol: "sun.max.fill", color: Palette.solar)
+            Figure(title: "Maison", value: Format.kilowattHours(balance.homeWh), hours: hours,
+                   symbol: "house.fill", color: Palette.home)
+            Figure(title: "Réseau", value: Format.kilowattHours(balance.gridWh), hours: hours,
+                   symbol: "bolt.horizontal.fill", color: Palette.grid)
+        }
+    }
+
+    /// Ce qui manque pour calculer, en clair (comme la carte « Projection » du Mac).
+    @ViewBuilder
+    private var gap: some View {
+        let (symbol, text) = gapMessage
+        VStack(spacing: 10) {
+            if let symbol {
+                Image(systemName: symbol).font(.title2).foregroundStyle(.secondary)
+            } else {
+                ProgressView()
+            }
+            Text(text)
+                .font(.callout).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding()
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// Symbole (nil pendant un chargement) et texte de l'état sans projection.
+    private var gapMessage: (String?, String) {
+        switch model.status {
+        case .idle, .loading:
+            return (nil, String(localized: "Calcul des projections…"))
+        case .notConfigured:
+            return ("gearshape", String(localized: "Collecteur non configuré : renseigne son adresse dans les réglages."))
+        case .collectorTooOld:
+            return ("arrow.down.circle", String(localized: "Mets à jour le collecteur pour voir les projections."))
+        case .noSettings:
+            return ("desktopcomputer",
+                    String(localized: "Ouvre Zendure Monitor sur le Mac pour partager l'installation (panneaux, position) avec l'iPhone."))
+        case .failed(let reason):
+            return ("wifi.exclamationmark", reason)
+        case .ready:
+            guard let inputs = model.inputs else { return (nil, String(localized: "Calcul des projections…")) }
+            if !inputs.hasSite || !inputs.hasPanelArrays {
+                return ("sun.max", String(localized: "Renseigne la position et les champs de panneaux sur le Mac (Réglages → Installation)."))
+            }
+            if !inputs.hasConsumption {
+                return ("house", String(localized: "La projection attend quelques jours de mesures de consommation."))
+            }
+            if inputs.current == nil {
+                return ("battery.0percent", String(localized: "Le niveau de la batterie n'est pas encore connu."))
+            }
+            return ("battery.75percent",
+                    String(localized: "Il faut quelques jours de mesures de la batterie pour calibrer la projection."))
+        }
+    }
+
+    /// Prévision demandée mais absente : le calcul passe au ciel clair, et le dit.
+    private var weatherNotice: String? {
+        guard model.status == .ready, model.sky == .forecast, model.forecastMissing else { return nil }
+        if let error = model.weatherError {
+            return String(localized: "Prévision météo indisponible (\(error)) : projection par ciel clair.")
+        }
+        return String(localized: "Prévision météo en attente : projection par ciel clair.")
+    }
+
+    // MARK: - Courbe
+
+    private func chart(height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Niveau de la batterie").font(.headline)
+            if let pair = model.pair, let inputs = model.inputs {
+                ProjectionChart(storage: pair.scenario.storage,
+                                reference: model.effectiveSky == .forecast ? [] : pair.reference.storage.levels,
+                                domain: inputs.start...inputs.end, axisHours: inputs.horizonHours > 24 ? 12 : 6)
+                    .frame(height: height)
+                Text("Réserve \(Int(pair.scenario.storage.floor.rounded())) % · plafond \(Int(pair.scenario.storage.ceiling.rounded())) %")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Pas encore de projection.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: height / 2)
+            }
+        }
+        .padding()
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    // MARK: - Textes
+
+    static func label(_ sky: ScenarioSettings.Sky) -> LocalizedStringKey {
+        switch sky {
+        case .forecast: "Prévision"
+        case .clear: "Ciel clair"
+        case .overcast: "Couvert"
+        }
+    }
+
+    /// « La batterie tient jusqu'à 20:10. Le réseau fournira 10,5 kWh. »
+    /// (le verdict du Mac, sans le prix).
+    static func verdict(storage: Outcome.Storage, balance: EnergyForecast.Balance,
+                        horizonHours: Int, start: Date) -> String {
+        let summary = storage.summary
+        let battery: String = if summary.startsAtReserve {
+            String(localized: "La batterie est à sa réserve : la maison vit du soleil et du réseau.")
+        } else if let date = summary.reserveReachedAt {
+            String(localized: "La batterie tient jusqu'à \(clock(date, from: start)).")
+        } else if storage.truncated {
+            String(localized: "La batterie tient au moins jusqu'à \(clock(summary.simulatedUntil, from: start)).")
+        } else {
+            String(localized: "La batterie tient les \(horizonHours) heures.")
+        }
+        let grid: String = balance.gridWh >= 50
+            ? String(localized: "Le réseau fournira \(Format.kilowattHours(balance.gridWh)).")
+            : String(localized: "Aucun recours au réseau.")
+        return "\(battery) \(grid)"
+    }
+
+    /// « 20:10 », « 07:30 demain », « 18:00 après-demain ».
+    static func clock(_ date: Date, from start: Date) -> String {
+        let time = hourFormatter.string(from: date)
+        let calendar = Calendar.current
+        if calendar.isDate(date, inSameDayAs: start) { return time }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: start),
+                                           to: calendar.startOfDay(for: date)).day ?? 1
+        return days <= 1 ? String(localized: "\(time) demain") : String(localized: "\(time) après-demain")
+    }
+
+    private static let hourFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+}
+
+/// Une énergie sur l'horizon, en tuile de hauteur fixe : trois côte à côte
+/// restent alignées même quand un chiffre doit rétrécir.
+private struct Figure: View {
+    let title: LocalizedStringKey
+    let value: String
+    let hours: Int
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline).foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Text(value)
+                .font(.title3.weight(.semibold).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text("sur \(hours) h").font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
+        .padding(12)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Niveau projeté (%), réserve et plafond ; en pointillé, la même projection
+/// avec la prévision météo quand un autre ciel est choisi.
+struct ProjectionChart: View {
+    let storage: Outcome.Storage
+    let reference: [ChartPoint]
+    let domain: ClosedRange<Date>
+    let axisHours: Int
+
+    var body: some View {
+        Chart {
+            RuleMark(y: .value("Réserve", storage.floor))
+                .foregroundStyle(.orange)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .annotation(position: .top, alignment: .leading) {
+                    Text("Réserve").font(.caption2).foregroundStyle(.orange)
+                }
+            RuleMark(y: .value("Plafond", storage.ceiling))
+                .foregroundStyle(.green)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .annotation(position: .bottom, alignment: .leading) {
+                    Text("Plafond").font(.caption2).foregroundStyle(.green)
+                }
+            ForEach(Array(reference.enumerated()), id: \.offset) { _, point in
+                LineMark(x: .value("Heure", point.date), y: .value("%", point.value),
+                         series: .value("Série", "reference"))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            }
+            ForEach(Array(storage.levels.enumerated()), id: \.offset) { _, point in
+                AreaMark(x: .value("Heure", point.date), yStart: .value("%", 0), yEnd: .value("%", point.value))
+                    .foregroundStyle(Palette.battery.opacity(0.15))
+                LineMark(x: .value("Heure", point.date), y: .value("%", point.value),
+                         series: .value("Série", "level"))
+                    .foregroundStyle(Palette.battery)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5))
+            }
+        }
+        .chartYScale(domain: 0...100)
+        .chartXScale(domain: domain)
+        .chartYAxis {
+            AxisMarks(values: [0, 25, 50, 75, 100]) { value in
+                AxisGridLine()
+                AxisValueLabel { if let v = value.as(Int.self) { Text("\(v) %") } }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: axisHours)) { value in
+                AxisGridLine()
+                AxisValueLabel { if let date = value.as(Date.self) { Text("\(Calendar.current.component(.hour, from: date)) h") } }
+            }
+        }
+        .accessibilityLabel("Niveau projeté de la batterie")
+    }
+}

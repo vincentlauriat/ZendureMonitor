@@ -5,7 +5,7 @@ import ZendureCore
 /// adaptative quand le Duo est ouvert. Le relevé tourne ici, au premier plan,
 /// quelle que soit la section affichée.
 struct RootView: View {
-    enum Section: Hashable { case now, measures, devices }
+    enum Section: Hashable { case now, measures, projections, devices }
 
     @Environment(NowModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -14,6 +14,7 @@ struct RootView: View {
     @State private var section: Section = .now
     @State private var period: MeasuresScreen.Period = .day
     @State private var anchor = Date()
+    @State private var projections = ProjectionsModel()
     /// Tente quittée d'un toucher ; revient au prochain passage en paysage.
     @State private var tentDismissed = false
 
@@ -27,6 +28,9 @@ struct RootView: View {
                     }
                     Tab("Mesures", systemImage: "chart.bar.xaxis", value: .measures) {
                         MeasuresScreen(period: $period, anchor: $anchor)
+                    }
+                    Tab("Projections", systemImage: "chart.line.uptrend.xyaxis", value: .projections) {
+                        ProjectionsScreen(model: projections)
                     }
                     Tab("Appareils", systemImage: "batteryblock", value: .devices) {
                         DevicesScreen()

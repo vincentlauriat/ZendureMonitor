@@ -98,7 +98,7 @@ struct NowScreen: View {
 }
 
 /// Pli observé et taille de vue correspondante (pour `onGeometryChange`).
-private struct FoldSample: Equatable {
+struct FoldSample: Equatable {
     var size: CGSize
     var frame: CGRect?
 }
