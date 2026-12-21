@@ -41,6 +41,17 @@ Si un **Zendure SmartMeter3CT** est posé dans votre tableau électrique, l'app 
 
 Le Smart CT est interrogé **en local uniquement** — le cloud Zendure ne relaie pas ses mesures. Hors de la maison (sans VPN), l'arc repasse honnêtement en « non mesuré » plutôt que d'afficher une valeur figée.
 
+### Lire le Smart CT via Home Assistant (option)
+
+Le compteur ne répond qu'à **un seul client à la fois** : si Home Assistant l'interroge déjà, l'app et HA se disputent la connexion et l'un des deux reste « injoignable ». Dans ce cas, choisissez **Source → « Via Home Assistant »** dans *Réglages → Installation → « Compteur Smart CT »* :
+
+1. **URL de Home Assistant** (ex. `http://192.168.1.10:8123`) ;
+2. **Entité du Smart CT** — le capteur HA qui relaie `total_power` en W, positif quand la maison tire du réseau (par défaut `sensor.smart_ct_reseau`) ;
+3. **Jeton d'accès longue durée**, créé dans HA (*Profil → Sécurité → Jetons d'accès longue durée*) puis « Enregistrer » : il est rangé dans le trousseau du Mac, jamais dans les préférences ;
+4. « Tester ».
+
+Le compteur n'est alors plus sollicité par l'app ; les mesures par phase ne sont pas disponibles dans ce mode.
+
 ---
 
 ← [Accès distant](acces-distant.md) · [FAQ et dépannage](faq.md) →

@@ -14,11 +14,11 @@ The SolarFlow's local API only exists on your home network, and it has **no auth
 
 1. Install [Tailscale](https://tailscale.com) (or WireGuard) on a machine that stays home — a Mac, a NAS, a Raspberry Pi or the router — and enable **subnet routing** for your LAN (e.g. `192.168.68.0/24`).
 2. Install Tailscale on your Mac. When away, the SolarFlow's LAN IP stays reachable through the tunnel.
-3. In **Settings → Connection**, set that reachable address as the **fallback host** (e.g. the battery's LAN IP routed by the subnet router, or a Tailscale `100.x.y.z` IP if you expose the device another way).
+3. In **Settings → Connection → Advanced options** (collapsed by default), set that reachable address as the **fallback host** (e.g. the battery's LAN IP routed by the subnet router, or a Tailscale `100.x.y.z` IP if you expose the device another way).
 
 ![Remote access and collector in Settings → Connection](../images/settings-remote.png)
 
-*Settings → Connection: the fallback host (remote access) and the 24/7 collector's history server.*
+*Settings → Connection → Advanced options: the fallback host (remote access) and the 24/7 collector. When collapsed, the section summarises the active options (e.g. "Fallback · Collector · 5 s").*
 
 ## How the fallback host is used
 

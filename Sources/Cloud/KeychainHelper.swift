@@ -8,6 +8,11 @@ enum KeychainHelper {
     private static let service = "fr.lauriat.ZendureMonitor"
     /// Compte de l'item trousseau qui stocke le Cloud Key.
     static let cloudKeyAccount = "cloudKey"
+    /// Compte de l'item trousseau qui stocke le jeton longue durée Home Assistant
+    /// (lecture du Smart CT via HA).
+    static let homeAssistantTokenAccount = "homeAssistantToken"
+    /// Compte de l'item trousseau qui stocke le jeton facultatif du collecteur 24/7.
+    static let collectorTokenAccount = "collectorToken"
 
     static func save(_ value: String, account: String) {
         let data = Data(value.utf8)

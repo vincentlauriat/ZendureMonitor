@@ -58,9 +58,9 @@ final class ProjectionServiceTests: XCTestCase {
                         arrays: [PanelArray]? = nil) -> ProjectionService.Source {
         ProjectionService.Source(
             now: now, calendar: paris, latitude: lat, longitude: lon, arrays: arrays ?? self.arrays,
-            weather: weather ?? self.weather(from: date(0), hours: 72), weatherError: nil,
+            hourlyCloud: (weather ?? self.weather(from: date(0), hours: 72)).hourlyCloud, weatherError: nil,
             recentDays: recent ?? (1...7).map { measuredDay("2026-06-\(String(format: "%02d", 20 - $0))") },
-            todayCurves: measuredDay("2026-06-21"), state: state)
+            todayCurves: measuredDay("2026-06-21"), battery: state.map { BatteryReading($0) })
     }
 
     private func device(level: Double? = 62, floor: Double? = 15, ceiling: Double? = nil,
@@ -71,6 +71,13 @@ final class ProjectionServiceTests: XCTestCase {
         state.socMax = ceiling
         state.outputLimit = limit
         return state
+    }
+
+    /// Le calage solaire, ajouté depuis : appris sur les mêmes jours.
+    private func correction(_ s: ProjectionService.Source) -> SolarCorrection {
+        SolarCorrection(gain: SolarGain.estimate(
+            days: s.recentDays + [s.todayCurves], arrays: s.arrays, latitude: s.latitude, longitude: s.longitude,
+            cloudCover: s.hourlyCloud, fullLevel: (s.battery?.socMax ?? 100) - 3, calendar: paris) ?? 1)
     }
 
     // MARK: - Oracles : l'ancien code des vues
@@ -87,18 +94,18 @@ final class ProjectionServiceTests: XCTestCase {
             }
             for sky in ScenarioSettings.Sky.allCases {
                 let cover: [SolarForecast.CloudCover] = switch sky {
-                case .forecast: s.weather?.hourlyCloud ?? []
+                case .forecast: s.hourlyCloud
                 case .clear: constant(0)
                 case .overcast: constant(100)
                 }
                 solar[sky] = SolarForecast.curve(calendar: paris, arrays: s.arrays, latitude: s.latitude,
                                                  longitude: s.longitude, from: start, hours: Double(hours),
-                                                 cloudCover: cover)
+                                                 cloudCover: cover, correction: correction(s))
             }
         }
         let loadProfile = EnergyForecast.loadProfile(s.recentDays)
         let learnt = EnergyForecast.calibrate(s.recentDays + [s.todayCurves])
-        let state = s.state
+        let state = s.battery
         var current: CurrentBattery?
         if let level = state?.electricLevel {
             current = .init(level: level, knownFloor: state?.socMin, knownCeiling: state?.socMax,
@@ -120,12 +127,13 @@ final class ProjectionServiceTests: XCTestCase {
         let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight)!
         let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 900).rounded(.down) * 900)
         let hasSite = s.latitude != 0 || s.longitude != 0
-        let cloud = s.weather?.hourlyCloud ?? []
+        let cloud = s.hourlyCloud
         func curve(from: Date, to: Date) -> [SolarForecast.Point] {
             guard hasSite, to > from else { return [] }
             return SolarForecast.curve(calendar: calendar, arrays: s.arrays, latitude: s.latitude,
                                        longitude: s.longitude, from: from,
-                                       hours: to.timeIntervalSince(from) / 3600, cloudCover: cloud)
+                                       hours: to.timeIntervalSince(from) / 3600, cloudCover: cloud,
+                                       correction: correction(s))
         }
         let past = curve(from: midnight, to: start)
         let upcoming = curve(from: start, to: nextMidnight)
@@ -141,7 +149,7 @@ final class ProjectionServiceTests: XCTestCase {
         }
         var steps: [EnergyForecast.Step] = []
         var startLevel: Double?
-        if let state = s.state, let level = state.electricLevel, !upcoming.isEmpty {
+        if let state = s.battery, let level = state.electricLevel, !upcoming.isEmpty {
             let profile = EnergyForecast.loadProfile(s.recentDays)
             let calibration = EnergyForecast.calibrate(s.recentDays + [s.todayCurves])
                 ?? state.batteryCapacityWh.map(EnergyForecast.Calibration.init(capacityWh:))
@@ -229,12 +237,41 @@ final class ProjectionServiceTests: XCTestCase {
     func testMatchesWithoutWeatherOrDevice() {
         let noWeather = ProjectionService.Source(
             now: date(10, 7), calendar: paris, latitude: lat, longitude: lon, arrays: arrays,
-            weather: nil, weatherError: "offline", recentDays: [], todayCurves: DayCurves(day: "2026-06-21"),
-            state: nil)
+            hourlyCloud: [], weatherError: "offline", recentDays: [], todayCurves: DayCurves(day: "2026-06-21"),
+            battery: nil)
         let snapshot = ProjectionService.snapshot(noWeather)
         assertSame(snapshot.inputs[24]!, oldInputs(noWeather, hours: 24))
         assertSame(snapshot.today, oldToday(noWeather))
         XCTAssertEqual(snapshot.today.status, .weatherError("offline"))
+    }
+
+    /// Sans prévision météo, « Prévision » est simulée par ciel clair (et
+    /// l'écran le dit) ; les autres ciels ne changent pas.
+    func testMissingForecastFallsBackToClearSky() throws {
+        let empty = WeatherService.Weather(temperature: 20, cloudCover: 40, weatherCode: 2,
+                                           sunshineForecastSec: nil, hourlyCloud: [], fetchedAt: date(10))
+        let snapshot = ProjectionService.snapshot(source(now: date(9), state: device(), weather: empty))
+        let inputs = try XCTUnwrap(snapshot.inputs[24])
+        XCTAssertTrue(inputs.forecastMissing)
+        var settings = ScenarioSettings()
+        XCTAssertEqual(settings.effectiveSky(inputs), .clear)
+        let fallback = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings))
+        settings.sky = .clear
+        let clear = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings))
+        XCTAssertEqual(fallback.scenario.balance.solarWh, clear.scenario.balance.solarWh)
+        XCTAssertGreaterThan(fallback.scenario.balance.solarWh, 0)
+        settings.sky = .overcast
+        XCTAssertEqual(settings.effectiveSky(inputs), .overcast)
+        // La référence reste la situation actuelle par ciel clair : un ciel
+        // couvert s'en distingue, les écarts affichés ne sont pas nuls.
+        let overcast = try XCTUnwrap(Outcome.pair(inputs: inputs, settings: settings))
+        XCTAssertEqual(overcast.reference.balance.solarWh, clear.scenario.balance.solarWh)
+        XCTAssertLessThan(overcast.scenario.balance.solarWh, overcast.reference.balance.solarWh)
+        XCTAssertGreaterThan(ProjectionsView.sunniestStart(inputs: inputs, hours: 2), 0)
+
+        let withWeather = try XCTUnwrap(ProjectionService.snapshot(source(now: date(9), state: device())).inputs[24])
+        XCTAssertFalse(withWeather.forecastMissing)
+        XCTAssertEqual(ScenarioSettings().effectiveSky(withWeather), .forecast)
     }
 
     func testMatchesWithoutSiteOrPanelArrays() {
@@ -291,6 +328,23 @@ final class ProjectionServiceTests: XCTestCase {
 
     private func settle(_ seconds: Double = 0.3) async {
         try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    /// Aujourd'hui comprend les heures mesurées par le collecteur pendant
+    /// que le Mac dormait, comme sur l'iPhone.
+    func testTodayIncludesCollectorMeasurements() async throws {
+        let (service, monitor, _) = makeService()
+        let day = monitor.todayCurves.day
+        var remote = DayCurves(day: day)
+        remote.ingest(.init(solar: 500, home: 400, battery: 0, gridToHome: 100),
+                      at: Date(), minuteOfDay: 60, maxDt: 60)
+        transport.set("http://collector:1/curves?day=\(day)",
+                      json: String(decoding: try JSONEncoder().encode(remote), as: UTF8.self))
+        await monitor.loadServerCurves(day: day, force: true)
+        XCTAssertTrue(monitor.todayCurves.solar.isEmpty, "rien mesuré par ce Mac")
+        let today = service.currentSource().todayCurves
+        XCTAssertEqual(today.solar.means[12], 500)
+        XCTAssertEqual(today.solar.means, monitor.mergedTodayCurves.solar.means)
     }
 
     func testNoSnapshotBeforeRecentDaysAreLoaded() async {

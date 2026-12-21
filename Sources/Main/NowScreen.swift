@@ -204,7 +204,7 @@ private struct NowTiles: View {
             NowTile(title: "Réseau", systemImage: "bolt.horizontal.fill", tint: EnergyPalette.grid,
                     value: (importing ? "↓ " : "↑ ") + Format.watts(abs(ct.totalPower)),
                     caption: [importing ? String(localized: "Soutirage") : String(localized: "Injection"),
-                              String(localized: "\(Format.kilowattHours(monitor.todayCurves.gridToHomeWh)) aujourd'hui")]
+                              String(localized: "\(Format.kilowattHours(monitor.mergedTodayCurves.gridToHomeWh)) aujourd'hui")]
                         .joined(separator: " · "))
         } else {
             NowTile(title: "Réseau", systemImage: "bolt.horizontal.fill", tint: EnergyPalette.grid,
@@ -310,9 +310,7 @@ private struct ReserveRing: View {
 /// et la météo sont connus ; repère « maintenant ».
 private struct TodayCard: View {
     @EnvironmentObject private var monitor: Monitor
-    @StateObject private var weather = WeatherService()
-    @AppStorage("sunLatitude") private var latitude: Double = 0
-    @AppStorage("sunLongitude") private var longitude: Double = 0
+    @EnvironmentObject private var projections: ProjectionService
 
     private struct Point: Identifiable {
         let id: String
@@ -322,19 +320,23 @@ private struct TodayCard: View {
     }
 
     var body: some View {
-        let curves = monitor.todayCurves
+        let curves = monitor.mergedTodayCurves
         let midnight = Monitor.date(fromDayKey: curves.day) ?? Calendar.current.startOfDay(for: .now)
         let nextMidnight = Calendar.current.date(byAdding: .day, value: 1, to: midnight)
             ?? midnight.addingTimeInterval(24 * 3600)
         let solar = Self.points(curves.solar.means, series: "solar", from: midnight)
         let home = Self.points(curves.home.means, series: "home", from: midnight)
-        let forecast = forecastPoints(from: midnight, hours: nextMidnight.timeIntervalSince(midnight) / 3600)
+        // Même prévision que Mesures et Soleil, calée sur les jours mesurés.
+        let forecast = (projections.snapshot?.today.solar ?? []).map {
+            Point(id: "f\($0.date.timeIntervalSince1970)", series: "forecast", date: $0.date, kw: $0.value)
+        }
         NowCard(title: "Aujourd'hui", systemImage: "chart.xyaxis.line") {
             if solar.isEmpty && home.isEmpty {
-                Text("La courbe du jour se remplit pendant que l'app tourne.")
+                Text("La courbe du jour se remplit au fil des mesures.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
+                selfSufficiency(DayTotals(curves: curves).selfSufficiency)
                 chart(solar: solar, home: home, forecast: forecast, domain: midnight...nextMidnight)
                 HStack(spacing: 16) {
                     legend("Solaire", color: EnergyPalette.solar, dashed: false)
@@ -345,8 +347,28 @@ private struct TodayCard: View {
                 }
             }
         }
-        .task(id: "\(latitude),\(longitude)") {
-            weather.refresh(latitude: latitude, longitude: longitude)
+    }
+
+    /// Autosuffisance depuis minuit, même calcul que Mesures ; absente sans Smart CT.
+    @ViewBuilder
+    private func selfSufficiency(_ ratio: Double?) -> some View {
+        if ratio != nil || monitor.ctConfigured {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Autosuffisance").font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: Format.percent(ratio))
+                    .font(.system(.title2, design: .rounded).weight(.semibold))
+                    .monospacedDigit()
+                Group {
+                    if ratio != nil {
+                        Text("de la consommation sans le réseau")
+                    } else {
+                        Text("Pas assez de mesures du Smart CT.")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -413,15 +435,6 @@ private struct TodayCard: View {
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .accessibilityHidden(true)
-    }
-
-    /// Prévision ciel clair × nébulosité (même calcul que la vue Jour) ; vide
-    /// sans position, sans champs de panneaux ou sans météo.
-    private func forecastPoints(from start: Date, hours: Double) -> [Point] {
-        guard latitude != 0 || longitude != 0, let cloud = weather.weather?.hourlyCloud, !cloud.isEmpty else { return [] }
-        return SolarForecast.curve(arrays: PanelArrayStore.load(), latitude: latitude, longitude: longitude,
-                                   from: start, hours: hours, cloudCover: cloud)
-            .map { Point(id: "f\($0.date.timeIntervalSince1970)", series: "forecast", date: $0.date, kw: $0.watts / 1000) }
     }
 
     private static func points(_ means: [Double?], series: String, from midnight: Date) -> [Point] {

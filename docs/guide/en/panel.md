@@ -6,7 +6,7 @@ title: The panel
 
 # The menu bar panel
 
-> **3.0:** the panel is now compact and styled like a system menu: the value rows you choose (Solar, Battery, Home, Grid), a mini flow, warnings, then **Open** (the main window), **Settings**, **Check for Updates** and **Quit**. The cards, the header icons (gauge, sun, clock, gear) and the double-click on charts described below belong to 2.x; their content now lives in the main window's sections. The screenshots on this page are from 2.6 and will be refreshed.
+> **3.0:** the panel is now compact and styled like a system menu: the value rows you choose (Solar, Battery, Home, Grid), a mini flow, warnings, then **Open** (the main window), **Settings**, **Check for Updates** and **Quit**. The cards, the header icons (gauge, sun, clock, gear) and the double-click on charts described below belong to 2.x; their content now lives in the main window's sections. The screenshots on this page show the current panel (3.2, demonstration data).
 
 Click the ☀️ icon to open the panel: five cards that sum everything up at a glance.
 
@@ -14,7 +14,7 @@ Since 1.11, every card **collapses with a click on its header** (chevron on the 
 
 ![Panel, light theme](../images/panel-light.png)
 
-*The panel in light theme: production, battery, flows and history.*
+*The panel in light theme: the four values, the mini flow, then the commands.*
 
 ![Panel, dark theme](../images/panel-dark.png)
 

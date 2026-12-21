@@ -6,13 +6,13 @@ title: Le tableau de bord
 
 # La fenêtre Tableau de bord
 
-> **3.0 :** il n'y a plus de fenêtre Tableau de bord. Le flux d'énergie est le héros de la section **Maintenant** de la fenêtre principale (en Sankey, avec les tuiles Solaire, Batterie, Maison et Réseau, la courbe du jour avec la prévision et les économies du jour), et le schéma de l'installation, une carte par SolarFlow et le Smart CT sont dans **Appareils**. Ouvrez la fenêtre principale depuis le Dock, l'élément **Ouvrir** du panneau ou ⌘0 ; ⌘1 sélectionne Maintenant et ⌘6 Appareils. Les cartes d'indicateurs décrites ci-dessous sont désormais réparties entre ces deux sections.
+> **3.0 :** il n'y a plus de fenêtre Tableau de bord. Le flux d'énergie est le héros de la section **Maintenant** de la fenêtre principale (en Sankey, avec les tuiles Solaire, Batterie, Maison et Réseau, la courbe du jour avec la prévision, l'autosuffisance depuis minuit et les économies du jour), et le schéma de l'installation, une carte par SolarFlow et le Smart CT sont dans **Appareils**. Ouvrez la fenêtre principale depuis le Dock, l'élément **Ouvrir** du panneau ou ⌘0 ; ⌘1 sélectionne Maintenant et ⌘6 Appareils. Les cartes d'indicateurs décrites ci-dessous sont désormais réparties entre ces deux sections.
 
 Ouvrez-la depuis l'icône **jauge bleue** de l'en-tête du panneau, ou d'un double-clic sur n'importe quel graphique du panneau. Tant qu'elle est ouverte, l'application apparaît aussi dans le Dock et dans Cmd-Tab.
 
 ![La section Maintenant de la fenêtre principale](../images/now.png)
 
-*La section Maintenant (3.0) : le flux d'énergie en Sankey en haut, puis les tuiles Solaire, Batterie, Maison et Réseau et la courbe du jour.*
+*La section Maintenant : le flux d'énergie en Sankey en haut, puis les tuiles Solaire, Batterie, Maison et Réseau et la courbe du jour.*
 
 ## Le flux d'énergie : deux représentations
 
@@ -36,7 +36,7 @@ Ici, c'est la **largeur du ruban qui vaut les watts** : la répartition se lit d
 
 ![Le flux d'énergie en Sankey](../images/now-flow.png)
 
-*Le flux d'énergie en Sankey (3.0) : batteries pleines, les 580 W des panneaux traversent le SolarFlow vers la maison ; la largeur des rubans est la puissance.*
+*Le flux d'énergie en Sankey : les 1,24 kW des panneaux se partagent entre la maison (200 W) et les batteries (1,04 kW) ; la largeur des rubans est la puissance.*
 
 Deux points de lecture importants :
 

@@ -6,16 +6,7 @@ import ZendureCore
 /// inutile de marteler l'API pour de la prévision horaire.
 @MainActor
 final class WeatherService: ObservableObject {
-    struct Weather: Equatable {
-        var temperature: Double        // °C
-        var cloudCover: Double         // % actuel
-        var weatherCode: Int           // code WMO
-        var sunshineForecastSec: Double?   // s d'ensoleillement prévu aujourd'hui
-        /// Nébulosité prévue heure par heure (aujourd'hui et demain) — alimente
-        /// la prévision solaire 24 h de la vue « Jour ».
-        var hourlyCloud: [SolarForecast.CloudCover] = []
-        var fetchedAt: Date
-    }
+    typealias Weather = OpenMeteo.Weather
 
     @Published private(set) var weather: Weather?
     @Published private(set) var lastError: String?
@@ -33,7 +24,7 @@ final class WeatherService: ObservableObject {
         task = Task { [weak self] in
             defer { self?.task = nil }
             do {
-                let weather = try await Self.fetch(latitude: latitude, longitude: longitude)
+                let weather = try await OpenMeteo.fetch(latitude: latitude, longitude: longitude)
                 self?.weather = weather
                 self?.fetchedFor = (latitude, longitude)
                 self?.lastError = nil
@@ -41,58 +32,6 @@ final class WeatherService: ObservableObject {
                 self?.lastError = error.localizedDescription
             }
         }
-    }
-
-    private static func fetch(latitude: Double, longitude: Double) async throws -> Weather {
-        var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
-        components.queryItems = [
-            .init(name: "latitude", value: String(format: "%.4f", latitude)),
-            .init(name: "longitude", value: String(format: "%.4f", longitude)),
-            .init(name: "current", value: "temperature_2m,cloud_cover,weather_code"),
-            .init(name: "daily", value: "sunshine_duration"),
-            .init(name: "hourly", value: "cloud_cover"),
-            // Horodatage Unix : pas d'ambiguïté de fuseau sur les heures.
-            .init(name: "timeformat", value: "unixtime"),
-            .init(name: "forecast_days", value: "3"),
-            // La veille aussi : la prévision du graphe « Mesures » couvre les
-            // 12 dernières heures, superposée à la production réelle.
-            .init(name: "past_days", value: "1"),
-            .init(name: "timezone", value: "auto"),
-        ]
-        struct Response: Decodable {
-            struct Current: Decodable {
-                let temperature_2m: Double
-                let cloud_cover: Double
-                let weather_code: Int
-            }
-            struct Daily: Decodable { let sunshine_duration: [Double?] }
-            struct Hourly: Decodable {
-                let time: [Double]
-                let cloud_cover: [Double?]
-            }
-            let current: Current
-            let daily: Daily?
-            let hourly: Hourly?
-        }
-        let (data, response) = try await URLSession.shared.data(from: components.url!)
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw URLError(.badServerResponse)
-        }
-        let decoded = try JSONDecoder().decode(Response.self, from: data)
-        return Weather(
-            temperature: decoded.current.temperature_2m,
-            cloudCover: decoded.current.cloud_cover,
-            weatherCode: decoded.current.weather_code,
-            // Avec past_days=1, l'indice 0 est la veille : aujourd'hui est le 1.
-            sunshineForecastSec: decoded.daily?.sunshine_duration.dropFirst().first ?? nil,
-            hourlyCloud: decoded.hourly.map { hourly in
-                zip(hourly.time, hourly.cloud_cover).compactMap { time, cover in
-                    cover.map { SolarForecast.CloudCover(hourStart: Date(timeIntervalSince1970: time),
-                                                          percent: $0) }
-                }
-            } ?? [],
-            fetchedAt: .now
-        )
     }
 }
 

@@ -6,28 +6,37 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.0.2</title>
-      <pubDate>Mon, 07 Dec 2026 23:48:06 +0100</pubDate>
+      <title>v3.4.0</title>
+      <pubDate>Mon, 21 Dec 2026 09:08:56 +0100</pubDate>
       
-      <sparkle:version>37</sparkle:version>
-      <sparkle:shortVersionString>3.0.2</sparkle:shortVersionString>
+      <sparkle:version>41</sparkle:version>
+      <sparkle:shortVersionString>3.4.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.0.2</h1>
+<h1>Zendure Monitor 3.4.0</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
-<h2>Battery level in kWh</h2>
+<h2>Preparing the iPhone app</h2>
 <ul>
-<li>In <b>Measurements → Day</b>, the <i>Battery level</i> card now shows the stored energy next to the percentage: on the Minimum and Maximum, and in the hover callout (for example <code>11:00 · 61 % · 6.44 kWh</code>).</li>
-<li>The capacity comes from the battery packs reported by each SolarFlow: <b>2.4 kWh</b> for the SolarFlow 2400 Pro built-in battery and <b>2.88 kWh</b> for an AB3000L. If any pack is of a model the app does not know yet, the card stays in percent only rather than show a wrong figure.</li>
+<li>The Mac now shares your installation with the <b>24/7 collector</b> — location rounded to about 1 km, panel arrays (without their names or exact placement) and the learnt solar correction, building shade included — so the upcoming iPhone app can compute the <b>same projections</b> as the Mac.</li>
+<li>It is sent while the app runs, only when something changed (the learnt correction alone at most every 15 min). Nothing is shared without a collector.</li>
 </ul>
-<h2>Updates</h2>
+<h2>Projections without a weather forecast</h2>
 <ul>
-<li>The update window now shows these release notes, instead of the header of the GitHub release page.</li>
+<li>When the forecast is loading or unavailable, <b>Projections</b> now simulates a <b>clear sky</b> and says so, instead of showing nothing. The Sun timeline keeps showing only the real forecast.</li>
+</ul>
+<h2>24/7 collector</h2>
+<ul>
+<li><b>Collector token</b>: <i>Settings → Connection → Advanced options</i> takes the token set as <code>COLLECTOR_TOKEN</code> on the collector. It is kept in the Keychain and sent as a Bearer header over your local network (plain HTTP: use your LAN or a VPN), never after a redirect. <b>Devices</b> shows « token refused » when the collector rejects it.</li>
+<li>The collector no longer counts power exported to the grid as home consumption (days already recorded are unchanged).</li>
+</ul>
+<h2>If you use the 24/7 collector</h2>
+<ul>
+<li>Update it with <code>Scripts/collector/deploy-raspberry.sh</code> to share the installation with the iPhone and to get the export fix. An older collector keeps working; the Mac simply retries the sharing later. The deploy script now installs <code>/etc/zendure-collector.env</code> readable by root only, since it can hold the token.</li>
 </ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.0.2/ZendureMonitor-3.0.2.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.4.0/ZendureMonitor-3.4.0.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="nsVYxjl6fGsDYQdpvA90hnxQFGvdqeCnTU46y4U/2ZqnftzX3K7yNzbCVBxZqwO1dl8gaq+S1fyDWeV39/X+Bg==" length="7481877" />
+        sparkle:edSignature="ZikZQFmiyXOSFnjTdin+dhsp4DrGZCGmrdBt99vfDqpsvouf4LYatW9DrJqVHdbbiwGdXE5dsDzGpxUiH24ABA==" length="8845129" />
     </item>
 
   </channel>

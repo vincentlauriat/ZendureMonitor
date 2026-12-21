@@ -1,0 +1,1 @@
+There are 1,240 watts of sunlight on my roof right now. I know because Zendure Monitor puts my Zendure SolarFlow battery in the Mac menu bar. It also builds my street in 3D, so I can watch the same day again. Free, open source, macOS 26: github.com/vincentlauriat/ZendureMonitor

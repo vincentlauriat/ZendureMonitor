@@ -16,6 +16,12 @@ Click the icon for a compact panel (the rows you choose: solar, battery, home, g
 
 New in 3.0: a **new Mac app built around one main window** with a sidebar (*Now*, *Measurements*, *History*, *Sun*, *Devices*), a regular Dock app with a *Go* menu (⌘1–⌘5), a compact **menu-bar panel** whose sun is tinted by where the house's power comes from (green leaf, blue battery, orange bolt, red offline), the **Sankey** as the hero of *Now*, a full-bleed **Sun** section with an inspector, a Layers menu and Liquid Glass, **Adjust Limits…** with the same safety confirmations plus a dated write log and *Restore previous values*, **six-pane Settings**, a skippable **first-run welcome**, **redesigned widgets** (small ring, medium three columns, large 0–24 h curve with savings and 14-day bars), read-only **Shortcuts/Siri** actions, a new layered **app icon**, and two years of local history. See the [3.0 release notes](release/release-notes-3.0.0.md). **3.0.1** fixes home consumption while exporting to the grid ([notes](release/release-notes-3.0.1.md)). **3.0.2** shows the battery level in kWh next to the percentage ([notes](release/release-notes-3.0.2.md)).
 
+New in 3.4: the Mac **shares the installation** (rounded location, panel arrays, learnt solar correction) with the 24/7 collector so the upcoming iPhone app can compute the same **Projections**; without a weather forecast, Projections simulates a **clear sky** and says so; optional **collector token**. See the [3.4 release notes](release/release-notes-3.4.0.md).
+
+New in 3.3: **self-sufficiency** — the share of consumption covered without the grid — in *Now* and in *Measurements* (day curve, then one bar per day or month, past days included; Smart CT required); the Today chart, the daily grid total and the widget curves now include the **24/7 collector**'s measurements; a shorter **Connection** pane with *Advanced options*. See the [3.3 release notes](release/release-notes-3.3.0.md).
+
+New in 3.2: the **Sun** section becomes a **replayable day** — a ±48 h strip drives the 3D scene, replaying your measurements before now and playing the projection after, with links from and to *Measurements* and *Projections*; **neighborhood shade** on your panels computed from OpenStreetMap buildings and included in every forecast; forecasts **fitted to your measured clear-sky production**; the **Smart CT through Home Assistant**; and a fix for Projections, which counted grid power twice in typical consumption. See the [3.2 release notes](release/release-notes-3.2.0.md).
+
 New in 3.1: a **Projections** section (⌘3) that answers "will the battery get me through the day?" with one chart of the projected battery level over the next 24 h (48 h optional), a one-sentence verdict, three tiles (autonomy, grid, self-sufficiency) and a visual **What if…** card (sky, home consumption, one appliance) — simulation only, nothing is sent to the battery; **Measurements** now continues today's measured curves with a dashed forecast after a *Now* marker, and scrolls smoothly. Shortcuts move: History ⌘4, Sun ⌘5, Devices ⌘6. See the [3.1 release notes](release/release-notes-3.1.0.md).
 
 New in 2.6: day curves and totals are kept **on your Mac for two years**, every view uses **one colour per energy source**, VoiceOver describes every chart and *Reduce Motion* is honoured, plus **keyboard shortcuts** (⌘1–⌘3, ⌘R, ⇧⌘E, ⌘←/⌘→) and `zendure-monitor://` links.
@@ -64,7 +70,7 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 
 ## Screenshots
 
-> Main-window and Sun captures are from 3.0; the two menu-bar panel images are still 2.x captures (same content, older layout).
+> Captures are from 3.2, with demonstration data and a fictional neighborhood.
 
 | Light | Dark |
 |:---:|:---:|
@@ -74,11 +80,11 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 
 **The main window** (sidebar: *Now*, *Measurements*, *Projections*, *History*, *Sun*, *Devices*)
 
-- **Now** — the energy flow as the hero, four tiles (Solar, Battery ring with the reserve, Home, Grid), today's curve with the forecast, the day's savings and a status pill with Retry. In 3.0 the flow is shown as the **Sankey**; *Devices* carries the installation diagram.
-- **Measurements** — Day curves (solar, battery power and level, consumption, grid draw on one time scale with a shared hover cursor) and Week / Month / Year totals with a calendar. On **today**, every card continues the measured curve with a **dashed forecast** after a *Now* marker (solar over the whole day with *Still expected today* / *Expected tomorrow*; the others to midnight from typical consumption and the current battery settings); past days show measurements only.
+- **Now** — the energy flow as the hero, four tiles (Solar, Battery ring with the reserve, Home, Grid), today's curve (this Mac's measurements completed by the 24/7 collector) with the forecast and the **self-sufficiency** since midnight, the day's savings and a status pill with Retry. In 3.0 the flow is shown as the **Sankey**; *Devices* carries the installation diagram.
+- **Measurements** — Day curves (solar, battery power and level, consumption, grid draw on one time scale with a shared hover cursor) and Week / Month / Year totals with a calendar, including **self-sufficiency** (1 − grid / home, computed only on the 5-min slots where the Smart CT answered; no rate below half coverage). On **today**, every card continues the measured curve with a **dashed forecast** after a *Now* marker (solar over the whole day with *Still expected today* / *Expected tomorrow*; the others to midnight from typical consumption and the current battery settings); past days show measurements only.
 - **Projections** (⌘3) — *will the battery last?* One hero chart: the projected battery level over the next 24 h (48 h option) on background bands that say who powers the home (sun: yellow fill + ☀️, battery: no fill + 🔋, grid: orange hatching + ⚡), with *Full* and *Reserve* markers. Above it a one-sentence verdict ("The battery lasts until 21:45. The grid will supply 13.66 kWh (€2.73).") and three tiles: autonomy, grid (kWh and cost — with an optional **peak / off-peak tariff** set in Settings → General, each quarter hour is priced at its hour) and self-sufficiency, grid and self-sufficiency showing their delta against today's baseline once you change a scenario (autonomy too when the reserve is reached). The **What if…** card has three visual controls — **sky** (clear / forecast / overcast), **home consumption** (one kWh-per-day slider that starts at the measured value) and an **appliance** (washer, dishwasher, oven, electric car; auto-placed at the solar peak, click or drag on the chart to move it). A collapsed **Advanced settings** holds the horizon, production %, baseload, appliance power and duration, starting level, reserve, ceiling and output limit, plus **grid charging during off-peak hours** (target level, at the device's AC charge limit; only with an off-peak tariff); a collapsed **Flow and battery details** holds the stacked flow chart, balance bars, full/reserve tiles, solar used and surplus. Simulation only — nothing is sent to the battery.
 - **History** — your Zendure account's daily energy over up to 365 days, per device.
-- **Sun** — the 3D scene full-bleed, with an inspector (Forecast, Sun, Panel arrays), a Layers menu and a ±48 h timeline.
+- **Sun** — the 3D scene full-bleed, driven by a ±48 h strip: it replays measured days and plays the projection; inspector, Layers menu, links from and to *Measurements* and *Projections*.
 - **Devices** — installation diagram, one card per SolarFlow, Smart CT, connection, and *Adjust Limits…*.
 
 **Energy flow** — shown as a **Sankey** on *Now*; the 2.x dashboard offered both and let you switch (the choice was remembered):
@@ -88,13 +94,13 @@ Options: choose what the menu bar shows (solar W, battery %, home W — or icon 
 
 ![The Now section: the energy flow as a Sankey, then the Solar, Battery, Home and Grid tiles](docs/dashboard.png)
 
-The flow card alone — batteries full, the panels' 580 W flow through the SolarFlow to the house; ribbon width is the wattage:
+The flow card alone — the panels' 1.24 kW split between the house (200 W) and the batteries (1.04 kW); ribbon width is the wattage:
 
 ![Energy flow as a Sankey](docs/dashboard-sankey.png)
 
-**Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene, with a ±48 h timeline, real shadows, the day's sun arc and your panel arrays; its inspector holds a per-array breakdown with **azimuth and tilt sliders** that re-aim an array live, local ephemerides (NOAA algorithm, nothing leaves the Mac), the clear-sky theoretical output and the local weather (Open-Meteo) with a cloud-adjusted forecast. (SunRoad replaced the 1.x Sun window and its sky dome in 2.0; in 3.0 it became the *Sun* section of the main window, with the side panel as a standard inspector.)
+![Projections — the battery level over the next 24 hours](docs/projections.png)
 
-![Sun](docs/sunroad.png)
+**Sun** (SunRoad) — your house, your neighbourhood (OpenStreetMap) and the sun in a 3D scene with real shadows. A ±48 h **strip** of production and consumption drives everything: before now the scene replays your measurements (gaps stay gaps), after now it plays the projection. Click where the panels are installed and the app computes **when neighbouring buildings shade them** and factors it into every forecast (OSM heights, 6 m when missing; no trees or terrain). The clear-sky model is also **fitted to your measured clear-sky hours** (`SolarGain`). The inspector holds the moment's production against what is possible, the shade, local ephemerides (NOAA algorithm, computed on the Mac), the weather (Open-Meteo) and live **azimuth and tilt sliders**.
 
 ## Supported hardware
 
@@ -162,7 +168,7 @@ Writing uses `POST /properties/write` with `{"sn": …, "properties": {"acMode":
 
 When the local API isn't reachable (device offline on the LAN, or you're away without a VPN), the app can read the same data through Zendure's servers. The protocol is the one used by Zendure's own Home Assistant integration: the **Authorization Cloud Key** copied from the mobile app is base64 for `<apiUrl>.<appKey>`; a SHA1-signed `POST /api/ha/deviceList` returns the account's devices plus **MQTT credentials**; the app then subscribes to `/{productKey}/{deviceKey}/#` (both topic forms) and merges the device's partial `properties/report` messages, with a `getAll` safety poll every 60 s. The MQTT client is a dependency-free MQTT 3.1.1 implementation on Network.framework (`Sources/Cloud/`). The key lives in the **macOS Keychain**, the raw token never leaves the Mac, and cloud mode is **read-only** — Adjust Limits stays local-only. `Scripts/cloud-probe.swift` is a CLI probe that dumps every topic and key the cloud publishes for your account.
 
-**Smart CT:** the SmartMeter3CT is *not* exposed by the cloud's HA endpoint — but it answers on the LAN like any zenSDK device (`GET /properties/report` → per-phase and total apparent power at the panel). The app polls it directly (Settings → Installation, with Bonjour detection) in both modes, which is what turns the flow diagram's grid→home arc into a measured value and yields the home's total consumption.
+**Smart CT:** the SmartMeter3CT is *not* exposed by the cloud's HA endpoint — but it answers on the LAN like any zenSDK device (`GET /properties/report` → per-phase and total apparent power at the panel). The app polls it directly (Settings → Installation, with Bonjour detection) in both modes, which is what turns the flow diagram's grid→home arc into a measured value and yields the home's total consumption. The meter serves **a single HTTP client at a time** (a second poller gets `connection reset by peer`), so when Home Assistant already polls it the app can read it **through Home Assistant** instead (`SmartCTSource.homeAssistant`: `GET <HA>/api/states/<entity>` with a long-lived token stored in the Keychain under `homeAssistantToken`; `HomeAssistantCT` parses `state` + `unit_of_measurement` W/kW and rejects `unavailable`/`unknown` rather than inventing a zero; no per-phase data in that mode).
 
 ### 3. Device discovery — a firmware quirk worth knowing
 
@@ -195,9 +201,10 @@ Sources/
                             AdjustLimitsSheet (limits + write log), OnboardingSheet
                             (first run), ConnectionStatus (status pill), AppDelegate
   SunRoad/                  Sun section: SceneKit scene (OSM buildings/roads via Overpass,
-                            sun arc, panels, shadows), inspector (Forecast, Sun, Panel
-                            arrays with live azimuth/tilt sliders), Layers menu, ±48 h
-                            timeline on Liquid Glass; GeoProjection, SunRoadGeometry
+                            sun arc, panels, shadows), inspector, Layers menu;
+                            SunTimeline (measured + projected moments), SunStrip (the
+                            ±48 h strip), SunSite (shade per array), SunRoadPalette,
+                            GeoProjection, SunRoadGeometry
   Intents/                  App Intents (read-only): Open a section, Solar status;
                             AppShortcuts provider for Shortcuts, Siri and Spotlight
   Components/               reusable views (Swift Charts): gauges, metric cards, Sankey and
@@ -308,9 +315,26 @@ The zenSDK API only exists on your LAN, and it has **no authentication** — so 
 
 1. Run [Tailscale](https://tailscale.com) (or WireGuard) on a machine that stays home (a Mac, a NAS, a Raspberry Pi, a router) and enable **subnet routing** for your LAN (e.g. `192.168.68.0/24`), or use the Zendure's IP through the tunnel.
 2. Install Tailscale on your Mac; when away, the SolarFlow's LAN IP stays reachable through the tunnel.
-3. In Zendure Monitor → *Settings* → *Connection* → *Remote access*, set the reachable address as **fallback host**. The app polls the primary (local) address first and switches to the fallback automatically when the primary doesn't answer.
+3. In Zendure Monitor → *Settings* → *Connection* → *Advanced options* (collapsed by default), set the reachable address as **fallback host**. The app polls the primary (local) address first and switches to the fallback automatically when the primary doesn't answer.
+
+### The 24/7 collector API
+
+`Scripts/collector/zendure-collector.py` (stdlib Python, systemd on a Raspberry Pi) records the installation every 15 s into SQLite and serves read-only JSON: `/health`, `/today`, `/daily`, `/days`, `/curves`, `/totals` and, since 3.4, `/now` — the last complete sample kept in memory (powers, signed battery and Smart CT, per-device detail, sample age; `503` before the first sample). It is what a phone reads when away from home. Each device in `/now` also carries its reserve (`socMin`), charge ceiling (`socMax`), output limit and pack types, which the iPhone projections need. `/settings` is the one writable route: the Mac app `PUT`s the installation (rounded location, panel arrays, learnt solar correction) as a versioned JSON object of at most 64 KiB, after each projection update when the installation changed (a gain-only change at most every 15 min, a failed push retried after 10 min, an older collector without `/settings` after 1 h; array names and exact placements are never sent; `InstallationSettings` in ZendureCore), and the iPhone `GET`s it (`404` until the Mac has pushed; `/health` lists `settings` in `features`, so a client can tell an older collector from one that simply has nothing yet). Without a token, anyone on the network can read that rounded location.
+
+- **Home consumption** follows `EnergyMath.homeTotal`: SolarFlow output + Smart CT − AC charging, so power exported to the grid is not counted as consumption (days recorded before 3.4 over-count it while exporting).
+- **Optional token**: set `COLLECTOR_TOKEN` in the collector's environment and every route, `/health` included, requires `Authorization: Bearer <token>` (constant-time comparison, `401` otherwise). Enter the same token in *Settings* → *Connection* → *Advanced options* → *Collector token*; the app keeps it in the Keychain and never follows a redirect with it. The token is access control on a trusted network, not encryption: the API is plain HTTP, so with or without a token reach the collector only through your LAN or a VPN such as Tailscale, and never forward its port to the internet. Use an ASCII token.
 
 Alternative for Home Assistant users: keep HA as the single LAN client of the device (e.g. [Zendure-HA-zenSDK](https://github.com/Gielz1986/Zendure-HA-zenSDK)) and access HA remotely; this app remains the local, zero-dependency companion.
+
+## iPhone app (iPhone Duo)
+
+`Phone/` holds a read-only iPhone app ([ETUDE-IOS.md](ETUDE-IOS.md), French), tested on a physical iPhone Duo. Sections: *Now*, *Measures* (day curves, week and month bars from `/curves` and `/totals`, with self-sufficiency) *Projections* (24 or 48 h, forecast / clear / overcast sky: verdict, solar / home / grid energy and the projected battery level, computed with the Mac's `ProjectionCalculator` from the installation the Mac pushes to `/settings`, seven days of `/curves`, Open-Meteo at the shared rounded location and a live `/now`; paused when the last sample is over two minutes old, clear-sky projection announced when the forecast is missing) and *Devices* (each SolarFlow from `/now`, Smart CT, collector health from `/health`); tabs on iPhone, adaptable sidebar when the Duo is open. Laid flat in landscape with the Duo closed (tent), it becomes a large always-on display (idle timer off while shown). It shows *Now* from the 24/7 collector (`/now` every 5 s while in the foreground, today's `/curves` every minute, optional Bearer token in the Keychain). Typing `demo` as the collector address shows a fictitious installation.
+
+- **Widget** (`PhoneWidget/`, extension `ZendureWidgetPhone`): small and medium Home Screen widgets (battery ring, solar, home and grid) and Lock Screen widgets (circular battery gauge, rectangular battery / solar / time, inline). It reads `/now` straight from the collector about every 15 minutes, always shows the time of the measurement, and keeps the last good sample, dimmed and flagged, when the collector does not answer. The collector address lives in the App Group `group.fr.lauriat.ZendureMonitor.phone`; the token stays in the Keychain, shared through the app's keychain access group and readable after first unlock so the widget refreshes while the phone is locked.
+
+- **Layout by width, not posture**: one column below 600 pt (any iPhone, iPhone Duo closed: 382 × 644 pt usable); two panels when the iPhone Duo is open, split on the hinge reported by `GeometryProxy.reservedRegions(kind: .division)` (iOS 27.1). The last known fold is kept, with a 40 pt band at the window centre before the system reports one, so nothing is drawn on the crease.
+- **Accessibility**: VoiceOver reads values with their units in words and each chart as one summarised element (with an audio-graph descriptor), announces an outage once it has lasted about 12 seconds, then the recovery; tiles stack and charts grow at large Dynamic Type sizes; with *Differentiate Without Color*, day curves get distinct dashes. The app has no custom animation.
+- **Build**: scheme `ZendureMonitorPhone`, iOS 26 deployment target, built with the iOS 27.1 SDK (`DUO_SDK` compilation condition for the iPhone Duo APIs). It is not built in CI, whose runner has Xcode 26.6. `ZendureMonitorPhoneTests` covers the model and address parsing, and renders views offscreen when `TEST_RUNNER_RENDER_DIR` is set. Fold the simulator with Xcode 27's Device Hub (Closed / Partially Open / Open).
 
 ## Build from source
 
@@ -360,6 +384,8 @@ To publish a beta: `CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1`. The script 
 
 ## Roadmap
 
+Upcoming versions: [ROADMAP.md](ROADMAP.md) (French). iPhone and iPhone Duo feasibility study: [ETUDE-IOS.md](ETUDE-IOS.md) (French).
+
 - [x] v1.0 — live production in the menu bar, local zenSDK polling, Bonjour discovery, Sparkle auto-update
 - [x] v1.1 — trend graphs: metric cards with sparklines (solar, home, battery flow) and a battery ring gauge
 - [x] v1.2 — menu bar display options, launch at login, low-battery alert, today's energy counter, per-pack details, VPN fallback host
@@ -387,6 +413,8 @@ To publish a beta: `CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1`. The script 
 - [x] v2.5.0 — Measurements tab: date picker, Week / Month / Year totals (app + collector `/totals`, coverage shown)
 - [x] v2.5.1 — automatic update checks start at launch (they previously waited for a first manual check)
 - [x] v2.5.2 — battery charts charge-up / discharge-down, forecast overlaid on measured production, day charts on one time scale with a shared hover cursor, cloud connection row, VoiceOver menu bar label, 121 missing translations, history renders without disk reads
+- [x] v3.3.0 — **self-sufficiency** in Now and Measurements (5-min slots where the Smart CT answered, energy-weighted over periods, collector `/totals` extended), Today chart completed by the 24/7 collector, compact Connection settings
+- [x] v3.2.0 — **replayable Sun**: ±48 h strip driving the 3D scene (measurements, then projection), building shade on the panels (`Shading`), solar forecast fitted to measurements (`SolarGain`), Smart CT through Home Assistant; fix: grid draw counted once in typical consumption
 - [x] v3.1.0 — **Projections** section (⌘3): one hero chart of the projected battery level on source bands, verdict + autonomy / grid / self-sufficiency tiles, visual *What if…* scenarios (sky, consumption, appliance), measured-learned battery calibration (`EnergyForecast`); Measurements continue today's curves with a dashed forecast; smoother scrolling; History ⌘4, Sun ⌘5, Devices ⌘6
 - [x] v3.0 — **full UX overhaul** (macOS 26): one main window with sidebar (Now, Measurements, History, Sun, Devices), regular Dock app, compact menu-bar panel with a four-state supply-tinted sun, Sankey hero, full-bleed Sun with inspector/Layers/Liquid Glass, Adjust Limits with dated write log and restore, six-pane Settings, first-run welcome, redesigned widgets, read-only Shortcuts/Siri actions, layered app icon, EnergyStore (2-year local history)
 - [ ] Next — SunRoad polish (street names, vegetation/water, neighborhood radius setting, mirrored cardinal letters fix), cloud `outputPower` mapping (~3 s home flow), zenSDK fault/error fields in the dashboard, Chinese localization, reorderable cards, widget refresh button (AppIntents), grid-draw daily history from the Smart CT

@@ -42,7 +42,7 @@ actor EnergyStore {
         func merging(_ other: DayRecord) -> DayRecord {
             var result = self
             switch (curves, other.curves) {
-            case let (mine?, theirs?): result.curves = mine.merging(theirs)
+            case let (mine?, theirs?): result.curves = mine.merging(theirs, sameSource: true)
             case let (nil, theirs?): result.curves = theirs
             default: break
             }

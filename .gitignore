@@ -31,3 +31,12 @@ __pycache__/
 # Local tool output
 .archify/
 .claude/worktrees/
+
+# Launch videos: keep the results and their scripts, not the working files
+/brag-output/.omc/
+/brag-output/assets/
+/brag-output/*/work/*
+!/brag-output/*/work/index.html
+!/brag-output/*/work/*.py
+!/brag-output/*/work/render.mjs
+!/brag-output/*/work/package*.json

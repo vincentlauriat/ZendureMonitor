@@ -52,10 +52,14 @@ public struct DayCurves: Codable, Equatable {
         public func merging(_ other: Series) -> Series {
             var result = self
             for bucket in 0..<DayCurves.bucketCount where other.count[bucket] > count[bucket] {
-                result.sum[bucket] = other.sum[bucket]
-                result.count[bucket] = other.count[bucket]
+                result.copy(other, at: bucket)
             }
             return result
+        }
+
+        mutating func copy(_ other: Series, at bucket: Int) {
+            sum[bucket] = other.sum[bucket]
+            count[bucket] = other.count[bucket]
         }
     }
 
@@ -136,20 +140,69 @@ public struct DayCurves: Codable, Equatable {
     /// collecteur 24/7) : par tranche, la source la mieux fournie ; pour les
     /// totaux, le plus grand — chaque source ne voit que ses propres périodes
     /// de mesure, aucune ne surestime.
-    public func merging(_ other: DayCurves) -> DayCurves {
+    ///
+    /// `sameSource` : deux états successifs des mesures d'un même appareil
+    /// (sauvegardes locales). Les compteurs n'y font qu'augmenter : la tranche
+    /// la plus fournie est la plus récente, même si le Smart CT a décroché.
+    public func merging(_ other: DayCurves, sameSource: Bool = false) -> DayCurves {
         guard other.day == day, other.isValid else { return self }
         var result = self
         result.solar = solar.merging(other.solar)
-        result.home = home.merging(other.home)
         result.battery = battery.merging(other.battery)
         result.soc = soc.merging(other.soc)
-        result.grid = grid.merging(other.grid)
+        // Maison et réseau viennent toujours de la même source : sans Smart CT,
+        // la maison d'une source ne compte que la sortie SolarFlow, et la
+        // rapprocher du réseau de l'autre fausserait l'autosuffisance.
+        for bucket in 0..<Self.bucketCount
+        where sameSource ? other.home.count[bucket] > home.count[bucket]
+            : other.homeGridRank(bucket) > homeGridRank(bucket) {
+            result.home.copy(other.home, at: bucket)
+            result.grid.copy(other.grid, at: bucket)
+        }
         result.solarWh = max(solarWh, other.solarWh)
         result.homeWh = max(homeWh, other.homeWh)
         result.chargedWh = max(chargedWh, other.chargedWh)
         result.dischargedWh = max(dischargedWh, other.dischargedWh)
         result.gridToHomeWh = max(gridToHomeWh, other.gridToHomeWh)
         return result
+    }
+
+    /// Le Smart CT a répondu à au moins 90 % des mesures de la tranche. En
+    /// dessous, la moyenne de la maison mêle des mesures avec et sans réseau.
+    /// Même règle dans `period_totals()` du collecteur.
+    private func isMatched(_ bucket: Int) -> Bool {
+        home.count[bucket] > 0 && grid.count[bucket] > 0
+            && grid.count[bucket] * 10 >= home.count[bucket] * 9
+    }
+
+    /// Priorité d'une source pour la paire maison/réseau d'une tranche : réseau
+    /// bien couvert, puis réseau partiel, puis nombre d'échantillons.
+    private func homeGridRank(_ bucket: Int) -> (Int, Int) {
+        (isMatched(bucket) ? 2 : grid.count[bucket] > 0 ? 1 : 0, home.count[bucket])
+    }
+
+    /// Maison et réseau sur les seules tranches où les deux sont mesurés.
+    /// Sans Smart CT, `home` ne compte que la sortie SolarFlow et le réseau
+    /// vaut zéro : y lire une autosuffisance donnerait toujours 100 %.
+    public var matchedEnergy: (homeWh: Double, gridWh: Double, slots: Int) {
+        let hours = Double(Self.bucketMinutes) / 60
+        var result = (homeWh: 0.0, gridWh: 0.0, slots: 0)
+        for bucket in 0..<Self.bucketCount where isMatched(bucket) {
+            result.homeWh += home.sum[bucket] / Double(home.count[bucket]) * hours
+            result.gridWh += grid.sum[bucket] / Double(grid.count[bucket]) * hours
+            result.slots += 1
+        }
+        return result
+    }
+
+    /// Part (0…1) de la consommation couverte sans le réseau, par tranche ;
+    /// nil sans mesure du Smart CT ou sans consommation.
+    public var selfSufficiencyMeans: [Double?] {
+        (0..<Self.bucketCount).map { bucket in
+            guard isMatched(bucket) else { return nil }
+            return EnergyMath.selfSufficiency(homeWh: home.sum[bucket] / Double(home.count[bucket]),
+                                              gridWh: grid.sum[bucket] / Double(grid.count[bucket]))
+        }
     }
 
     /// À appeler après un trou de mesure : le prochain échantillon ne crédite

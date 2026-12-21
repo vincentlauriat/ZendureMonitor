@@ -10,14 +10,31 @@ public struct PanelArray: Codable, Identifiable, Hashable {
     public var peakWatts: Double
     public var azimuth: Double
     public var tilt: Double
+    /// Emplacement désigné dans la scène Soleil ; nil tant qu'il ne l'est pas
+    /// (l'ombrage n'est alors pas calculé). Absent des réglages antérieurs.
+    public var placement: Placement?
+
+    /// Où le champ est posé : coordonnées et hauteur au-dessus du sol (m).
+    public struct Placement: Codable, Hashable, Sendable {
+        public var latitude: Double
+        public var longitude: Double
+        public var height: Double
+
+        public init(latitude: Double, longitude: Double, height: Double) {
+            self.latitude = latitude
+            self.longitude = longitude
+            self.height = height
+        }
+    }
 
     public init(id: UUID = UUID(), name: String = "", peakWatts: Double,
-         azimuth: Double = 180, tilt: Double = 30) {
+         azimuth: Double = 180, tilt: Double = 30, placement: Placement? = nil) {
         self.id = id
         self.name = name
         self.peakWatts = peakWatts
         self.azimuth = azimuth
         self.tilt = tilt
+        self.placement = placement
     }
 }
 
@@ -102,48 +119,59 @@ public enum SolarGeometry {
     /// diffus par la fraction de ciel vue par le panneau — un champ à
     /// contre-jour garde donc un fond diffus au lieu de tomber à zéro en plein
     /// jour, et un champ face au soleil couchant ne prétend pas être au maximum.
+    /// `shaded` (0…1) retire la part du direct masquée par les bâtiments.
     public static func planeOfArrayFactor(sunElevation: Double, sunAzimuth: Double,
-                                   tilt: Double, azimuth: Double) -> Double {
+                                   tilt: Double, azimuth: Double, shaded: Double = 0) -> Double {
         guard sunElevation > 0 else { return 0 }
         let direct = directShare
             * max(0, cosIncidence(sunElevation: sunElevation, sunAzimuth: sunAzimuth,
                                   tilt: tilt, azimuth: azimuth))
             * atmosphericTransmittance(sunElevation: sunElevation)
+            * (1 - min(max(shaded, 0), 1))
         let skyView = (1 + cos(rad(tilt))) / 2
         let diffuse = (1 - directShare) * sin(rad(sunElevation)) * skyView
         return direct + diffuse
     }
 
     public static func planeOfArrayFactor(for array: PanelArray,
-                                   sunElevation: Double, sunAzimuth: Double) -> Double {
+                                   sunElevation: Double, sunAzimuth: Double,
+                                   shaded: Double = 0) -> Double {
         planeOfArrayFactor(sunElevation: sunElevation, sunAzimuth: sunAzimuth,
-                           tilt: array.tilt, azimuth: array.azimuth)
+                           tilt: array.tilt, azimuth: array.azimuth, shaded: shaded)
     }
 
-    /// Productible ciel clair d'un champ (W).
+    /// Productible ciel clair d'un champ (W), corrigé du calage et de l'ombre.
     public static func clearSkyWatts(for array: PanelArray,
-                              sunElevation: Double, sunAzimuth: Double) -> Double {
-        array.peakWatts * planeOfArrayFactor(for: array,
-                                             sunElevation: sunElevation,
-                                             sunAzimuth: sunAzimuth) * systemEfficiency
+                              sunElevation: Double, sunAzimuth: Double,
+                              correction: SolarCorrection = .none) -> Double {
+        let shaded = correction.shading[array.id]?
+            .shadedFraction(sunElevation: sunElevation, sunAzimuth: sunAzimuth) ?? 0
+        return array.peakWatts * planeOfArrayFactor(for: array,
+                                                    sunElevation: sunElevation,
+                                                    sunAzimuth: sunAzimuth,
+                                                    shaded: shaded) * systemEfficiency * correction.gain
     }
 
     /// Productible ciel clair de l'installation entière (W).
     public static func clearSkyWatts(for arrays: [PanelArray],
-                              sunElevation: Double, sunAzimuth: Double) -> Double {
+                              sunElevation: Double, sunAzimuth: Double,
+                              correction: SolarCorrection = .none) -> Double {
         arrays.reduce(0) { total, array in
-            total + clearSkyWatts(for: array, sunElevation: sunElevation, sunAzimuth: sunAzimuth)
+            total + clearSkyWatts(for: array, sunElevation: sunElevation, sunAzimuth: sunAzimuth,
+                                  correction: correction)
         }
     }
 
     /// Instant de meilleure production d'un champ sur la course fournie.
     public static func bestMoment(for array: PanelArray,
-                           track: [SunCalc.Position]) -> (date: Date, watts: Double)? {
+                           track: [SunCalc.Position],
+                           correction: SolarCorrection = .none) -> (date: Date, watts: Double)? {
         var best: (date: Date, watts: Double)?
         for position in track where position.elevation > 0 {
             let watts = clearSkyWatts(for: array,
                                       sunElevation: position.elevation,
-                                      sunAzimuth: position.azimuth)
+                                      sunAzimuth: position.azimuth,
+                                      correction: correction)
             if watts > (best?.watts ?? 0) {
                 best = (position.date, watts)
             }
@@ -153,14 +181,16 @@ public enum SolarGeometry {
 
     /// Énergie ciel clair sur la journée (Wh), intégrée le long de la course.
     public static func clearSkyEnergyWh(for arrays: [PanelArray],
-                                 track: [SunCalc.Position]) -> Double {
+                                 track: [SunCalc.Position],
+                                 correction: SolarCorrection = .none) -> Double {
         guard arrays.isEmpty == false, track.count > 1 else { return 0 }
         let stepHours = track[1].date.timeIntervalSince(track[0].date) / 3600
         return track.reduce(0) { total, position in
             guard position.elevation > 0 else { return total }
             return total + clearSkyWatts(for: arrays,
                                          sunElevation: position.elevation,
-                                         sunAzimuth: position.azimuth) * stepHours
+                                         sunAzimuth: position.azimuth,
+                                         correction: correction) * stepHours
         }
     }
 

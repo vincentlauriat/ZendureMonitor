@@ -234,6 +234,23 @@ private struct ConnectionSettingsPane: View {
     /// Résultat du dernier test, par hôte.
     @State private var testResults: [String: (ok: Bool, text: String)] = [:]
     @State private var testing = false
+    @State private var collectorTokenDraft = ""
+    /// Options avancées repliées par défaut ; l'état est mémorisé.
+    @AppStorage("connectionOptionsExpanded") private var optionsExpanded = false
+
+    /// Résumé des options avancées, lisible sans les déplier.
+    private var optionsSummary: String {
+        var parts: [String] = []
+        if monitor.connectionMode == .local,
+           !monitor.fallbackHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(String(localized: "Secours"))
+        }
+        if !monitor.historyServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(String(localized: "Collecteur"))
+        }
+        parts.append("\(Int(monitor.pollInterval)) s")
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         Form {
@@ -246,16 +263,13 @@ private struct ConnectionSettingsPane: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 Text(monitor.connectionMode == .local
-                     ? "Lecture directe sur le SolarFlow via le réseau local — recommandé : plus rapide et sans dépendre d'Internet."
-                     : "Données via les serveurs Zendure (MQTT temps réel) — utile quand l'API locale de l'appareil est inaccessible. Lecture seule.")
+                     ? "Lecture directe sur le réseau local : recommandé."
+                     : "Via les serveurs Zendure, en lecture seule.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Toggle("Basculer automatiquement", isOn: $monitor.autoSwitchMode)
-                Text("Passe en Cloud quand le SolarFlow ne répond plus en local (typiquement hors du réseau domestique) et revient en local dès qu'il répond à nouveau. Nécessite une Cloud Key enregistrée.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .help("Passe en Cloud quand le SolarFlow ne répond plus en local (typiquement hors du réseau domestique) et revient en local dès qu'il répond à nouveau. Nécessite une Cloud Key enregistrée.")
             }
             if monitor.connectionMode == .cloud {
                 CloudSettingsSection()
@@ -324,52 +338,70 @@ private struct ConnectionSettingsPane: View {
                     .foregroundStyle(.secondary)
                 }
 
-                Text("Tous les appareils sont interrogés à chaque rafraîchissement : l'app affiche le total de l'installation et le détail par appareil. L'hôte de secours (plus bas) s'applique au premier.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if monitor.deviceHosts.count > 1 {
+                    Text("L'app affiche le total de l'installation et le détail par appareil. L'hôte de secours s'applique au premier.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .onAppear {
                 // Toujours au moins une ligne à remplir (première installation).
                 if monitor.deviceHosts.isEmpty { monitor.deviceHosts = [""] }
             }
             }
-            Section("Accès distant (optionnel)") {
-                if monitor.connectionMode == .local {
-                    TextField("Hôte de secours", text: $monitor.fallbackHost, prompt: Text("ex. 100.x.y.z (IP Tailscale)"))
+            Section {
+                DisclosureGroup(isExpanded: $optionsExpanded) {
+                    if monitor.connectionMode == .local {
+                        TextField("Hôte de secours", text: $monitor.fallbackHost, prompt: Text("ex. 100.x.y.z (IP Tailscale)"))
+                            .textFieldStyle(.roundedBorder)
+                            .autocorrectionDisabled()
+                            .help("Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé).")
+                            // Sans cette marge, le bord du premier champ est rogné.
+                            .padding(.top, 6)
+                        Text("⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    TextField("Collecteur 24/7", text: $monitor.historyServer, prompt: Text(verbatim: "raspberrypi.local:8897"))
                         .textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()
-                    Text("Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé). ⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("Hôte de secours : uniquement en mode API locale (le mode Cloud est déjà accessible partout).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .help("Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint.")
+                        .padding(.top, monitor.connectionMode == .local ? 0 : 6)
+                    if !monitor.historyServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        HStack {
+                            SecureField("Jeton du collecteur", text: $collectorTokenDraft,
+                                        prompt: Text(monitor.hasCollectorToken ? "Enregistré" : "Facultatif"))
+                                .textFieldStyle(.roundedBorder)
+                            Button("Enregistrer") {
+                                monitor.saveCollectorToken(collectorTokenDraft)
+                                collectorTokenDraft = ""
+                            }
+                            .disabled(collectorTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            if monitor.hasCollectorToken {
+                                Button("Effacer", role: .destructive) {
+                                    monitor.saveCollectorToken("")
+                                }
+                            }
+                        }
+                        .help("Le même jeton que COLLECTOR_TOKEN sur le collecteur, s'il en a un. Il est rangé dans le trousseau du Mac.")
+                    }
+                    Slider(value: $monitor.pollInterval, in: 2...60, step: 1) {
+                        Text("Rafraîchissement")
+                    } minimumValueLabel: {
+                        Text(verbatim: "2 s")
+                    } maximumValueLabel: {
+                        Text(verbatim: "60 s")
+                    }
+                    .help("Toutes les \(Int(monitor.pollInterval)) secondes")
+                } label: {
+                    LabeledContent("Options avancées") {
+                        Text(optionsSummary)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-            }
-            Section("Collecteur 24/7 (optionnel)") {
-                TextField("Serveur d'historique", text: $monitor.historyServer, prompt: Text(verbatim: "raspberrypi.local:8897"))
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                Text("Collecteur optionnel sur une machine toujours allumée — un Raspberry Pi du réseau local, par exemple (voir Scripts/collector) : l'historique et les courbes du jour restent complets, même quand ce Mac est éteint.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Section("Rafraîchissement") {
-                Slider(value: $monitor.pollInterval, in: 2...60, step: 1) {
-                    Text("Rafraîchissement")
-                } minimumValueLabel: {
-                    Text(verbatim: "2 s")
-                } maximumValueLabel: {
-                    Text(verbatim: "60 s")
-                }
-                Text("Toutes les \(Int(monitor.pollInterval)) secondes")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -462,10 +494,12 @@ struct CloudSettingsSection: View {
                 LabeledContent("Appareil", value: device.displayName)
             }
 
-            Text("Clé à copier depuis l'app Zendure (Profil → « Authorization Cloud Key »), avec le compte principal. Conservée dans le trousseau macOS.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if monitor.cloudPhase == .notConfigured {
+                Text("Clé à copier depuis l'app Zendure (Profil → « Authorization Cloud Key »), avec le compte principal. Conservée dans le trousseau macOS.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .onAppear {
             guard !loaded else { return }
@@ -542,7 +576,7 @@ private struct InstallationSettingsPane: View {
             PanelArraysSection()
             Section("Compteur Smart CT (optionnel)") {
                 SmartCTControls()
-                Text("Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local uniquement (le cloud ne relaie pas ses mesures).")
+                Text("Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local (le cloud ne relaie pas ses mesures). Le compteur ne répond qu'à un client à la fois : si Home Assistant le lit déjà, choisissez « Via Home Assistant ».")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

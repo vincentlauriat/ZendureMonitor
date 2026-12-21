@@ -40,6 +40,12 @@ public enum EnergyMath {
         min(outputHome, homeTotal(ctTotal: ctTotal, gridIn: gridIn, outputHome: outputHome))
     }
 
+    /// Autosuffisance : part (0…1) de la consommation couverte sans le réseau,
+    /// même définition que `EnergyForecast.Balance` — nil sans consommation.
+    public static func selfSufficiency(homeWh: Double, gridWh: Double) -> Double? {
+        homeWh > 0 ? min(max(1 - gridWh / homeWh, 0), 1) : nil
+    }
+
     /// Seuil de soutirage réseau (W) en dessous duquel la maison est
     /// considérée en autoconsommation : absorbe le bruit de mesure du Smart CT
     /// et les quelques watts que la régulation zéro-injection laisse passer.

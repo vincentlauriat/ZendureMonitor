@@ -1,6 +1,216 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Pas assez de mesures du Smart CT." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough Smart CT measurements." } } }
+    },
+    "Pas assez de mesures du Smart CT sur cette période." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough Smart CT measurements in this period." } } }
+    },
+    "Pas assez de mesures du Smart CT pour un taux sur la journée : il en faut sur au moins la moitié du temps mesuré." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough Smart CT measurements for a daily rate: they must cover at least half of the measured time." } } }
+    },
+    "Jours pris en compte : %lld. Le Smart CT doit avoir répondu au moins la moitié du temps mesuré." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Days included: %lld. The Smart CT must have answered for at least half of the measured time." } } }
+    },
+    "Aucun bâtiment ne fait d'ombre aux panneaux ce jour-là." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No building shades the panels that day." } } }
+    },
+    "Aucune mesure enregistrée à cet instant." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No measurement recorded at this time." } } }
+    },
+    "Calage sur vos mesures" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fitted to your measurements" } } }
+    },
+    "Calculé avec les hauteurs d'OpenStreetMap, 6 m quand elles manquent. Arbres et relief non compris." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Calculated with OpenStreetMap heights, or 6 m when missing. Trees and terrain not included." } } }
+    },
+    "Cliquez là où sont posés les panneaux, sur un toit ou au sol." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click where the panels are installed, on a roof or on the ground." } } }
+    },
+    "Cliquez pour voir ce moment dans Soleil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click to see this moment in Sun" } } }
+    },
+    "Cliquez sur votre maison : elle devient le centre exact de la scène." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click your house: it becomes the exact center of the scene." } } }
+    },
+    "Courbes au sol" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ground Curves" } } }
+    },
+    "Crépuscules et saison" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Twilight and season" } } }
+    },
+    "Demain" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tomorrow" } } }
+    },
+    "Direction" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Direction" } } }
+    },
+    "Durée du jour depuis la veille" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Day length since the day before" } } }
+    },
+    "Décrivez vos champs de panneaux dans Réglages → Installation pour comparer la production à ce que le soleil permet." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Describe your panel arrays in Settings → Installation to compare production with what the sun allows." } } }
+    },
+    "Déplacer…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Move…" } } }
+    },
+    "Ensoleillement prévu aujourd'hui" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunshine forecast today" } } }
+    },
+    "Estimation avec ces nuages" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimate with these clouds" } } }
+    },
+    "Glissez pour déplacer le temps ; flèches gauche et droite pour avancer par quart d'heure." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Drag to move through time; use the left and right arrows to step by a quarter hour." } } }
+    },
+    "Hauteur" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Height" } } }
+    },
+    "Hier" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Yesterday" } } }
+    },
+    "Indiquez où sont posés vos panneaux : l'app calculera quand les bâtiments voisins leur font de l'ombre, et en tiendra compte dans les prévisions." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show where your panels are installed: the app will work out when nearby buildings shade them, and factor it into the forecasts." } } }
+    },
+    "La maison et la course du soleil en 3D" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The house and the sun's path in 3D" } } }
+    },
+    "Le quartier n'est pas encore chargé : l'ombre sera calculée ensuite." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The neighborhood is not loaded yet: shade will be calculated afterwards." } } }
+    },
+    "Le soleil est sous l'horizon." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The sun is below the horizon." } } }
+    },
+    "Lever – coucher" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunrise – sunset" } } }
+    },
+    "Mettre en pause" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Pause" } } }
+    },
+    "Ombre du quartier" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Neighborhood Shade" } } }
+    },
+    "Ouvrir Projections" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Projections" } } }
+    },
+    "Où se trouve votre maison ?" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Where is your house?" } } }
+    },
+    "Pas encore assez de ciel dégagé mesuré pour caler le modèle sur votre production." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not enough clear sky measured yet to fit the model to your production." } } }
+    },
+    "Perdu par ciel clair" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Lost under clear sky" } } }
+    },
+    "Placer les panneaux…" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Place Panels…" } } }
+    },
+    "Possible par ciel clair" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Possible under clear sky" } } }
+    },
+    "Rapport entre votre production réelle par ciel dégagé et le modèle, appris sur les derniers jours. Toutes les prévisions en tiennent compte." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ratio between your actual clear-sky production and the model, learned over the last few days. Every forecast takes it into account." } } }
+    },
+    "Rejouer la journée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Replay the day" } } }
+    },
+    "Renseignez la latitude et la longitude dans Réglages → Installation — la scène utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the latitude and longitude in Settings → Installation — the scene uses this location and the panel arrays described there. You can then click your house in the scene to refine the exact center." } } }
+    },
+    "Retirer l'emplacement" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove Location" } } }
+    },
+    "Soutirage du réseau" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Grid draw" } } }
+    },
+    "Voir cette journée dans Mesures" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "See This Day in Measurements" } } }
+    },
+    "Voir cette journée dans Soleil" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "See this day in Sun" } } }
+    },
+    "en direct" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "live" } } }
+    },
+    "mesuré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "measured" } } }
+    },
+    "pas de mesure" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "no measurement" } } }
+    },
+    "prévu" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "forecast" } } }
+    },
+    "Jeton à créer dans Home Assistant : Profil → Sécurité → Jetons d'accès longue durée. Il est rangé dans le trousseau du Mac. L'entité doit donner la puissance au compteur en W, positive quand la maison tire du réseau." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Create the token in Home Assistant: Profile → Security → Long-lived access tokens. It is stored in the Mac's Keychain. The entity must give the meter's power in W, positive when the house draws from the grid." } } }
+    },
+    "Home Assistant ne reçoit plus de mesure récente du Smart CT." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant no longer receives recent Smart CT readings." } } }
+    },
+    "Home Assistant a répondu par une redirection — indiquez l'URL finale (le jeton n'est jamais envoyé ailleurs)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant answered with a redirect — enter the final URL (the token is never sent elsewhere)." } } }
+    },
+    "URL de Home Assistant invalide (ex. http://homeassistant.local:8123)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Invalid Home Assistant URL (e.g. http://homeassistant.local:8123)." } } }
+    },
+    "Entité invalide (ex. sensor.smart_ct_reseau)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Invalid entity (e.g. sensor.smart_ct_reseau)." } } }
+    },
+    "Compteur en direct" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter directly" } } }
+    },
+    "Via Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Via Home Assistant" } } }
+    },
+    "URL de Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant URL" } } }
+    },
+    "Entité du Smart CT" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT entity" } } }
+    },
+    "Enregistré (saisir pour changer)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Saved (type to change)" } } }
+    },
+    "Jeton Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant token" } } }
+    },
+    "Jeton d'accès longue durée" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Long-lived access token" } } }
+    },
+    "Enregistrer" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } } }
+    },
+    "Effacer" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear" } } }
+    },
+    "Enregistré" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Saved" } } }
+    },
+    "jeton refusé — %@" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "token rejected — %@" } } }
+    },
+    "Jeton du collecteur" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Collector token" } } }
+    },
+    "Facultatif" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional" } } }
+    },
+    "Le même jeton que COLLECTOR_TOKEN sur le collecteur, s'il en a un. Il est rangé dans le trousseau du Mac." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The same token as COLLECTOR_TOKEN on the collector, if it has one. It is stored in the Mac's keychain." } } }
+    },
+    "Injoignable via Home Assistant" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unreachable via Home Assistant" } } }
+    },
+    "Aucun jeton Home Assistant enregistré — ouvrez les Réglages." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No Home Assistant token saved — open Settings." } } }
+    },
+    "Home Assistant a refusé le jeton (HTTP 401) — créez un jeton longue durée dans votre profil HA." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Assistant rejected the token (HTTP 401) — create a long-lived token in your HA profile." } } }
+    },
+    "Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local (le cloud ne relaie pas ses mesures). Le compteur ne répond qu'à un client à la fois : si Home Assistant le lit déjà, choisissez « Via Home Assistant »." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter in the electrical panel: measures the house's real grid draw, shown in the flow diagram. Queried locally (the cloud does not relay its readings). The meter answers one client at a time: if Home Assistant already reads it, choose “Via Home Assistant”." } } }
+    },
     "Appareil ajouté" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Appliance" } },
@@ -430,9 +640,6 @@
     "Au moins un appareil est sous cette réserve : il va se recharger immédiatement DEPUIS LE RÉSEAU pour l'atteindre, à pleine puissance (environ 2,4 kW par SolarFlow). Pour l'éviter, appliquez la réserve quand la batterie est au-dessus." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "At least one device is below this reserve: it will immediately charge FROM THE GRID to reach it, at full power (about 2.4 kW per SolarFlow). To avoid this, apply the reserve when the battery is above it." } } }
     },
-    "Accès distant (optionnel)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remote access (optional)" } } }
-    },
     "Adresse IP ou nom d'hôte" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "IP address or hostname" } } }
     },
@@ -469,9 +676,6 @@
     "Azimut du champ : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Array azimuth: 0° = north, 90° = east, 180° = due south, 270° = west." } } }
     },
-    "Ciel clair : direct pondéré par l'incidence et l'atmosphère, plus le diffus. Sans météo ni ombrage." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear sky: direct weighted by incidence and atmosphere, plus diffuse. No weather or shading." } } }
-    },
     "Écart de mesure" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measurement gap" } } }
     },
@@ -483,9 +687,6 @@
     },
     "Hauteur = élévation, largeur = azimut. Trait plein : la course du jour. Pointillés : les solstices. Zone jaune : production mesurée. Losanges : la direction visée par chaque champ." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Height = elevation, width = azimuth. Solid line: today's path. Dotted: the solstices. Yellow area: measured production. Diamonds: the direction each array faces." } } }
-    },
-    "Heure dorée : soleil sous 6° d'élévation." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Golden hour: sun below 6° of elevation." } } }
     },
     "Inclinaison du champ : 0° à plat, 30° pour une toiture courante, 90° en façade." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Array tilt: 0° flat, 30° for a typical roof, 90° for a wall." } } }
@@ -841,14 +1042,8 @@
     "Zendure Monitor — Soleil" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Zendure Monitor — Sun" } } }
     },
-    "Productible théorique" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Theoretical output" } } }
-    },
     "Production mesurée" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured production" } } }
-    },
-    "Rendement estimé" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimated efficiency" } } }
     },
     "Position introuvable — autorisez Zendure Monitor dans Réglages → Confidentialité et sécurité → Service de localisation, ou saisissez les coordonnées manuellement." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Position unavailable — allow Zendure Monitor in System Settings → Privacy & Security → Location Services, or enter the coordinates manually." } } }
@@ -1045,9 +1240,6 @@
     "Champs de panneaux" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Panel arrays" } } }
     },
-    "Ciel clair maintenant" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear sky now" } } }
-    },
     "Compas solaire" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Solar compass" } } }
     },
@@ -1075,12 +1267,6 @@
     "Est" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "East" } } }
     },
-    "Facteur nuages" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud factor" } } }
-    },
-    "Heure dorée : soleil sous 6° d'élévation. Aube civile −6°, nautique −12°, astronomique −18°." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Golden hour: sun below 6° of elevation. Civil dawn −6°, nautical −12°, astronomical −18°." } } }
-    },
     "Heure dorée du matin" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Morning golden hour" } } }
     },
@@ -1098,9 +1284,6 @@
     },
     "Longueur d'ombre" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Shadow length" } } }
-    },
-    "Lumière et crépuscules" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Light and twilights" } } }
     },
     "Masse d'air" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Air mass" } } }
@@ -1135,9 +1318,6 @@
     "Ouest" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "West" } } }
     },
-    "Part du potentiel du jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Share of today's potential" } } }
-    },
     "Puissance crête installée" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Installed peak power" } } }
     },
@@ -1159,9 +1339,6 @@
     "Solstice d'été" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Summer solstice" } } }
     },
-    "Source : Open-Meteo, rafraîchie toutes les 30 min. Atténuation nuageuse de Kasten–Czeplak." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Source: Open-Meteo, refreshed every 30 min. Kasten–Czeplak cloud attenuation." } } }
-    },
     "Sud" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "South" } } }
     },
@@ -1176,9 +1353,6 @@
     },
     "Total : %@ crête" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Total: %@ peak" } } }
-    },
-    "Total ciel clair maintenant" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear-sky total now" } } }
     },
     "Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. La fenêtre Soleil en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "One array per roof orientation. Azimuth: 0° = north, 90° = east, 180° = due south, 270° = west. Tilt: 0° flat, 30° for a typical roof, 90° for a wall. The Sun window derives the sun's incidence on each array, its clear-sky output and its best hour." } } }
@@ -1212,12 +1386,6 @@
     },
     "Élévation actuelle" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Current elevation" } } }
-    },
-    "Énergie ciel clair du jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear-sky energy today" } } }
-    },
-    "Énergie mesurée du jour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured energy today" } } }
     },
     "Équinoxe d'automne" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Autumn equinox" } } }
@@ -1270,9 +1438,6 @@
     "Pluie" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rain" } } }
     },
-    "Productible ajusté nuages" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud-adjusted output" } } }
-    },
     "Production" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Production" } } }
     },
@@ -1290,12 +1455,6 @@
     },
     "Source" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Source" } } }
-    },
-    "Lecture directe sur le SolarFlow via le réseau local — recommandé : plus rapide et sans dépendre d'Internet." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reads the SolarFlow directly over the local network — recommended: faster and independent of the Internet." } } }
-    },
-    "Données via les serveurs Zendure (MQTT temps réel) — utile quand l'API locale de l'appareil est inaccessible. Lecture seule." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Data through Zendure's servers (real-time MQTT) — useful when the device's local API is unreachable. Read-only." } } }
     },
     "Authorization Cloud Key" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Authorization Cloud Key" } } }
@@ -1411,12 +1570,6 @@
     "Compteur au tableau électrique : mesure le soutirage réseau réel de la maison, affiché dans le schéma de flux. Interrogé en local uniquement (le cloud ne relaie pas ses mesures)." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Meter in the electrical panel: measures the home's real grid draw, shown in the flow diagram. Queried locally only (the cloud does not relay its readings)." } } }
     },
-    "Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé). ⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tried when the primary address does not answer (a VPN like Tailscale is recommended). ⚠️ Never expose the SolarFlow directly to the Internet: its local API has no authentication." } } }
-    },
-    "Hôte de secours : uniquement en mode API locale (le mode Cloud est déjà accessible partout)." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fallback host: Local API mode only (Cloud mode is already reachable from anywhere)." } } }
-    },
     "Historique 24/7 (optionnel)" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "24/7 history (optional)" } } }
     },
@@ -1470,6 +1623,15 @@
     },
     "Chargement de la prévision météo…" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Loading the weather forecast…" } } }
+    },
+    "Prévision météo indisponible (%@) : projection par ciel clair." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Weather forecast unavailable (%@): clear-sky projection." } } }
+    },
+    "Prévision météo en attente : projection par ciel clair." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for the weather forecast: clear-sky projection." } } }
+    },
+    "Prévision indisponible : ciel clair" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No forecast: clear sky" } } }
     },
     "Production attendue dans les prochaines 24 h" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Expected production over the next 24 h" } } }
@@ -1693,6 +1855,30 @@
     "%lld %%" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld %%" } } }
     },
+    "Collecteur" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Collector" } } }
+    },
+    "Essayé quand l'adresse principale ne répond pas (VPN type Tailscale recommandé)." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tried when the main address does not answer (a VPN such as Tailscale is recommended)." } } }
+    },
+    "L'app affiche le total de l'installation et le détail par appareil. L'hôte de secours s'applique au premier." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The app shows the installation total and the per-device detail. The fallback host applies to the first one." } } }
+    },
+    "Lecture directe sur le réseau local : recommandé." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Direct reading on the local network: recommended." } } }
+    },
+    "Options avancées" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Advanced options" } } }
+    },
+    "Secours" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fallback" } } }
+    },
+    "Via les serveurs Zendure, en lecture seule." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Through the Zendure servers, read-only." } } }
+    },
+    "⚠️ Ne jamais exposer le SolarFlow directement sur Internet : son API locale n'a aucune authentification." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "⚠️ Never expose the SolarFlow directly on the Internet: its local API has no authentication." } } }
+    },
     "Basculer automatiquement" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Switch automatically" } } }
     },
@@ -1846,9 +2032,6 @@
     "Réafficher le bandeau d'informations" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show the information bar again" } } }
     },
-    "Cliquez sur votre maison dans la scène — son emprise devient le centre exact." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Click your house in the scene — its footprint becomes the exact centre." } } }
-    },
     "Centre : la maison désignée dans la scène" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Centre: the house selected in the scene" } } }
     },
@@ -1882,9 +2065,6 @@
     "Lever et coucher" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunrise and sunset" } } }
     },
-    "%lld bâtiment(s) · %lld route(s)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld building(s) · %lld road(s)" } } }
-    },
     "Recharger le quartier depuis OpenStreetMap" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reload the neighbourhood from OpenStreetMap" } } }
     },
@@ -1902,9 +2082,6 @@
     },
     "Production solaire en direct" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Live solar production" } } }
-    },
-    "Couverture nuageuse (voile la lumière de la scène)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud cover (dims the scene's light)" } } }
     },
     "Ouvrir les Réglages" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Settings" } } }
@@ -1993,9 +2170,6 @@
     "%@ kWh" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ kWh" } } }
     },
-    "Glisser pour orbiter · molette pour zoomer" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Drag to orbit · scroll to zoom" } } }
-    },
     "%@ – %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ – %@" } } }
     },
@@ -2004,15 +2178,6 @@
     },
     "Quartier indisponible : %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Neighbourhood unavailable: %@" } } }
-    },
-    "-48 h" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "-48 h" } } }
-    },
-    "+48 h" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "+48 h" } } }
-    },
-    "SunRoad a besoin de la position de la maison" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "SunRoad needs the house's location" } } }
     },
     "Renseignez la latitude et la longitude dans Réglages → Soleil — SunRoad utilise cette localisation et les champs de panneaux qui y sont décrits. Vous pourrez ensuite cliquer sur votre maison dans la scène pour affiner le centre exact." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the latitude and longitude in Settings → Sun — SunRoad uses this location and the panel arrays described there. You can then click your house in the scene to refine the exact centre." } } }
@@ -2197,8 +2362,8 @@
     "Soutirage" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } } }
     },
-    "La courbe du jour se remplit pendant que l'app tourne." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's curve fills in while the app is running." } } }
+    "La courbe du jour se remplit au fil des mesures." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's curve fills in as measurements arrive." } } }
     },
     "Mesurée avec le Smart CT" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured with the Smart CT" } } }
@@ -2322,9 +2487,6 @@
     },
     "Terminé" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } } }
-    },
-    "Tous les appareils sont interrogés à chaque rafraîchissement : l'app affiche le total de l'installation et le détail par appareil. L'hôte de secours (plus bas) s'applique au premier." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Every device is polled at each refresh: the app shows the installation total and the per-device detail. The fallback host (below) applies to the first one." } } }
     },
     "Un champ par orientation de toiture. Azimut : 0° = nord, 90° = est, 180° = plein sud, 270° = ouest. Inclinaison : 0° à plat, 30° pour une toiture courante, 90° en façade. La section Soleil en déduit l'incidence du soleil sur chaque champ, son productible ciel clair et sa meilleure heure." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "One array per roof orientation. Azimuth: 0° = north, 90° = east, 180° = due south, 270° = west. Tilt: 0° flat, 30° for a typical roof, 90° on a wall. The Sun section derives the sun's incidence on each array, its clear-sky output and its best hour." } } }
