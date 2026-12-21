@@ -28,7 +28,7 @@ L'option est désactivée par défaut. Deux échecs (une dizaine de secondes) su
 ### Ce qu'il faut savoir
 
 - **La clé reste sur votre Mac** : elle est conservée dans le trousseau macOS et sert uniquement à obtenir les identifiants MQTT auprès de Zendure. Le jeton brut ne quitte jamais la machine.
-- **Lecture seule** : Ajuster les limites est désactivé en mode Cloud. Pour piloter la batterie (mode AC, limites), repassez en mode API locale.
+- **Lecture seule** : Ajuster les limites est désactivé en mode Cloud. Depuis la 3.5, une pastille **« Cloud : lecture seule »** le rappelle sur *Maintenant* et *Appareils* ; un clic dessus détaille ce que le Cloud ne permet pas. Pour piloter la batterie (mode AC, limites), repassez en mode API locale.
 - Un compte **partagé** ne fonctionne pas (liste d'appareils vide) : utilisez la clé du compte principal.
 - Si le flux s'interrompt, l'app se reconnecte toute seule (nouvelle session complète en ~15 s).
 

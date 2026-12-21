@@ -28,7 +28,7 @@ The option is off by default. Two failures (about ten seconds) are needed to swi
 ### Worth knowing
 
 - **The key stays on your Mac**: it is kept in the macOS Keychain and only serves to obtain the MQTT credentials from Zendure. The raw token never leaves the machine.
-- **Read-only**: Adjust Limits is disabled in Cloud mode. To drive the battery (AC mode, limits), switch back to the Local API mode.
+- **Read-only**: Adjust Limits is disabled in Cloud mode. Since 3.5, a **« Cloud: read-only »** badge says so on *Now* and *Devices*; click it for what Cloud mode cannot do. To drive the battery (AC mode, limits), switch back to the Local API mode.
 - A **shared** account does not work (empty device list): use the main account's key.
 - If the feed drops, the app reconnects by itself (a full new session in ~15 s).
 
