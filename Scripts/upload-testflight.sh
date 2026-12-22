@@ -32,6 +32,7 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/zendure-testflight.XXXXXX")"
+trap 'rm -rf "${WORK:?}/dd"' EXIT   # build products only; the logs stay
 ARCHIVE="${1:-}"
 if [ -z "$ARCHIVE" ]; then
   [ -z "$(git status --porcelain)" ] || { echo "✗ Uncommitted changes: commit before uploading" >&2; exit 1; }
@@ -41,10 +42,13 @@ if [ -z "$ARCHIVE" ]; then
   echo "→ Archiving (log: $WORK/archive.log)"
   xcodebuild -project ZendureMonitor.xcodeproj -scheme ZendureMonitorPhone -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -derivedDataPath "$WORK/dd" \
-    "${AUTH[@]}" archive >"$WORK/archive.log" 2>&1 || { grep -E 'error:' "$WORK/archive.log" >&2; exit 1; }
+    "${AUTH[@]}" archive >"$WORK/archive.log" 2>&1 || {
+      grep -E 'error:' "$WORK/archive.log" >&2 || true
+      echo "✗ Archive failed (log: $WORK/archive.log)" >&2; exit 1; }
 fi
 
 INFO="$ARCHIVE/Products/Applications/ZendureMonitorPhone.app/Info.plist"
+[ -f "$INFO" ] || { echo "✗ Not an archive of the iPhone app: $ARCHIVE" >&2; exit 1; }
 echo "→ Uploading $(plutil -extract CFBundleShortVersionString raw "$INFO") ($(plutil -extract CFBundleVersion raw "$INFO"))"
 cat >"$WORK/export.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
