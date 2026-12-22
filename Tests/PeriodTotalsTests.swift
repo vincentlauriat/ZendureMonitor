@@ -24,6 +24,17 @@ final class PeriodTotalsTests: XCTestCase {
         XCTAssertEqual(keys.count, 7)
     }
 
+    func testMonthTicksSitInTheMiddleOfTheirBar() {
+        // Octobre 2026 contient le passage à l'heure d'hiver.
+        let bars = PeriodCalendar.bars(.month, containing: date("2026-10-15"), totals: [:])
+        let ticks = PeriodCalendar.dayTicks(bars, every: 5)
+        XCTAssertEqual(ticks.map(PeriodCalendar.dayKey),
+                       ["2026-10-01", "2026-10-06", "2026-10-11", "2026-10-16",
+                        "2026-10-21", "2026-10-26", "2026-10-31"])
+        XCTAssertEqual(Set(ticks.map { PeriodCalendar.calendar.component(.hour, from: $0) }), [12])
+        XCTAssertEqual(PeriodCalendar.dayTicks([], every: 5), [])
+    }
+
     func testDaysAcrossDaylightSavingChangesAreDistinct() {
         // Passage à l'heure d'été le dimanche 29 mars, à l'heure d'hiver le 25 octobre.
         let spring = PeriodCalendar.dayKeys(.week, containing: date("2026-03-29"))
