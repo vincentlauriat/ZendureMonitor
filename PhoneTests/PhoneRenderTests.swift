@@ -81,6 +81,12 @@ final class PhoneRenderTests: XCTestCase {
                                  selfSufficiency: model.selfSufficiency).padding()
         try render(figures.environment(\.dynamicTypeSize, .large),
                    size: CGSize(width: 382, height: 460), name: "now")
+        for (size, height, name) in [(DynamicTypeSize.large, 480.0, "now-no-rate"), (.accessibility3, 1220, "now-no-rate-ax3")] {
+            try render(NowFigures(now: model.now, status: model.status, updatedAt: model.updatedAt,
+                                  selfSufficiency: nil, lacksMeterSamples: true).padding()
+                .environment(\.dynamicTypeSize, size),
+                       size: CGSize(width: 382, height: height), name: name)
+        }
         try render(figures.environment(\.dynamicTypeSize, .xxLarge),
                    size: CGSize(width: 382, height: 520), name: "now-xxl")
         try render(figures.environment(\.dynamicTypeSize, .accessibility3),

@@ -29,9 +29,14 @@ public struct DayTotals: Codable, Equatable {
     /// Autosuffisance du jour (0…1) — nil quand le Smart CT a couvert moins de
     /// la moitié du temps mesuré : un taux sur quelques minutes ne dit rien du jour.
     public var selfSufficiency: Double? {
-        guard let matchedHomeWh, let matchedGridWh, let matchedSlots,
-              matchedSlots > 0, matchedSlots * 2 >= homeSlots else { return nil }
+        guard let matchedHomeWh, let matchedGridWh, !lacksMeterSamples else { return nil }
         return EnergyMath.selfSufficiency(homeWh: matchedHomeWh, gridWh: matchedGridWh)
+    }
+
+    /// Le Smart CT a couvert moins de la moitié du temps mesuré : pas de taux.
+    public var lacksMeterSamples: Bool {
+        let matched = matchedSlots ?? 0
+        return matched == 0 || matched * 2 < homeSlots
     }
 
     public init(day: String, solarWh: Double, homeWh: Double, chargedWh: Double,

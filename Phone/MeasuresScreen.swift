@@ -203,7 +203,8 @@ struct MeasuresScreen: View {
                  symbol: "bolt.horizontal.fill", color: Palette.grid)
             Tile(title: "Autosuffisance", value: totals.selfSufficiency.map { Format.percent($0) },
                  spoken: totals.selfSufficiency.map { Format.percent($0) } ?? String(localized: "non mesurée"),
-                 symbol: "leaf.fill", color: .green)
+                 symbol: "leaf.fill", color: .green,
+                 caption: totals.measuredDays > 0 && totals.selfSufficiency == nil ? Tile.lacksMeterSamples : nil)
         }
     }
 }
