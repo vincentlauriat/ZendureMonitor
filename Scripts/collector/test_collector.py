@@ -11,7 +11,8 @@ import unittest
 import urllib.error
 import urllib.request
 from datetime import datetime
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("collector", os.path.join(HERE, "zendure-collector.py"))
@@ -339,6 +340,80 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["solar"], 120)
         self.assertEqual(body["gridToHome"], 40)
+
+
+class HomeAssistantCTTests(unittest.TestCase):
+    NOW = 1797929400  # 2026-12-22T08:50:00Z
+
+    def state(self, value="-12.5", unit="W", stamp="2026-12-22T08:49:30.123456+00:00"):
+        return {"state": value, "attributes": {"unit_of_measurement": unit}, "last_reported": stamp}
+
+    def test_signed_watts_and_kilowatts(self):
+        self.assertEqual(collector.parse_ha_ct(self.state(), self.NOW), -12.5)
+        self.assertEqual(collector.parse_ha_ct(self.state("1.5", "kW"), self.NOW), 1500)
+        self.assertEqual(collector.parse_ha_ct(self.state(stamp="2026-12-22T08:49:30Z"), self.NOW), -12.5)
+
+    def test_unusable_states_are_errors_not_zero(self):
+        for bad in (self.state("unavailable"), self.state("unknown"), self.state("nan"),
+                    self.state(unit="kWh"), self.state(stamp="2026-12-22T08:46:00+00:00"), {}):
+            with self.assertRaises(ValueError):
+                collector.parse_ha_ct(bad, self.NOW)
+
+    def serve(self, status=200, headers=(), body=None):
+        """Faux Home Assistant ; renvoie la liste des requêtes reçues."""
+        seen = []
+
+        class Fake(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                self.send_response(status)
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.end_headers()
+                if body is not None:
+                    self.wfile.write(json.dumps(body).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = "http://127.0.0.1:%d" % server.server_port
+        patch = mock.patch.multiple(collector, HA_TOKEN="t0k", HA_URL=url, CT_HOST="meter.invalid")
+        patch.start()
+        self.addCleanup(patch.stop)
+        return seen
+
+    def test_token_reads_home_assistant_and_never_the_meter(self):
+        seen = self.serve(body={"state": "42", "attributes": {"unit_of_measurement": "W"}})
+        with mock.patch.object(collector, "fetch_json") as meter:
+            self.assertEqual(collector.read_ct(), 42)
+        meter.assert_not_called()
+        self.assertEqual(seen, [("/api/states/sensor.smart_ct_reseau", "Bearer t0k")])
+        self.assertIsNone(collector._status["lastCtError"])
+
+    def test_failure_leaves_the_grid_unmeasured_without_leaking_the_token(self):
+        self.serve(status=401)
+        with mock.patch.object(collector, "fetch_json") as meter, mock.patch("builtins.print"):
+            self.assertIsNone(collector.read_ct())
+        meter.assert_not_called()
+        self.assertIn("401", collector._status["lastCtError"])
+        self.assertNotIn("t0k", collector._status["lastCtError"])
+
+    def test_redirects_are_not_followed(self):
+        seen = self.serve(status=302, headers=[("Location", "/elsewhere")])
+        with mock.patch("builtins.print"):
+            self.assertIsNone(collector.read_ct())
+        self.assertEqual(len(seen), 1)
+
+    def test_without_token_the_meter_is_read_directly(self):
+        with mock.patch.multiple(collector, HA_TOKEN="", CT_HOST="meter"), \
+                mock.patch.object(collector, "fetch_json", return_value={"total_power": 7}) as meter:
+            self.assertEqual(collector.read_ct(), 7)
+            self.assertEqual(collector.ct_source(), "direct")
+        meter.assert_called_once_with("meter")
 
 
 if __name__ == "__main__":
