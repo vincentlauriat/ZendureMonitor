@@ -14,6 +14,20 @@ final class PeriodTotalsTests: XCTestCase {
                   homeSlots: homeSlots, gridSamples: gridSamples)
     }
 
+    func testRateNeedsTheMeterHalfOfTheMeasuredTime() {
+        func day(matched: Int?) -> DayTotals {
+            DayTotals(day: "2026-12-22", solarWh: 0, homeWh: 1000, chargedWh: 0, dischargedWh: 0,
+                      gridToHomeWh: 0, homeSlots: 151, gridSamples: 1, matchedHomeWh: 400,
+                      matchedGridWh: 100, matchedSlots: matched)
+        }
+        for missing in [nil, 0, 75] {
+            XCTAssertTrue(day(matched: missing).lacksMeterSamples)
+            XCTAssertNil(day(matched: missing).selfSufficiency)
+        }
+        XCTAssertFalse(day(matched: 76).lacksMeterSamples)
+        XCTAssertEqual(try XCTUnwrap(day(matched: 76).selfSufficiency), 0.75, accuracy: 0.001)
+    }
+
     // MARK: - Calendrier
 
     func testWeekStartsOnMondayWhateverTheLocale() {

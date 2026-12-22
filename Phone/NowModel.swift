@@ -91,6 +91,14 @@ final class NowModel {
     /// Autosuffisance depuis minuit (nil sans Smart CT suffisant).
     var selfSufficiency: Double? { curves.map { DayTotals(curves: $0).selfSufficiency } ?? nil }
 
+    /// Vrai quand la journée est mesurée mais que le Smart CT en couvre moins de
+    /// la moitié : le taux manque pour cette raison, pas faute de relevé.
+    var lacksMeterSamples: Bool {
+        guard let curves else { return false }
+        let totals = DayTotals(curves: curves)
+        return totals.isMeasured && totals.lacksMeterSamples
+    }
+
     func saveToken(_ value: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {

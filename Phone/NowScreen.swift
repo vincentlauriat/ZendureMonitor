@@ -69,7 +69,7 @@ struct NowScreen: View {
 
     private var figures: some View {
         NowFigures(now: model.now, status: model.status, updatedAt: model.updatedAt,
-                   selfSufficiency: model.selfSufficiency)
+                   selfSufficiency: model.selfSufficiency, lacksMeterSamples: model.lacksMeterSamples)
     }
 }
 
@@ -80,6 +80,7 @@ struct NowFigures: View {
     let status: NowModel.Status
     let updatedAt: Date?
     let selfSufficiency: Double?
+    var lacksMeterSamples = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -95,7 +96,8 @@ struct NowFigures: View {
                 Tile(title: gridTitle, value: gridValue(Format.watts), spoken: gridValue(Spoken.power),
                      symbol: "bolt.horizontal.fill", color: Palette.grid)
                 Tile(title: "Autosuffisance", value: selfSufficiency.map { Format.percent($0) },
-                     symbol: "leaf.fill", color: .green, caption: "depuis minuit")
+                     symbol: "leaf.fill", color: .green,
+                     caption: lacksMeterSamples ? Tile.lacksMeterSamples : "depuis minuit")
             }
         }
     }
@@ -311,6 +313,10 @@ struct Tile: View {
     let color: Color
     var caption: LocalizedStringKey?
 
+    /// Pourquoi l'autosuffisance manque : le Smart CT doit avoir répondu au
+    /// moins la moitié du temps mesuré.
+    static let lacksMeterSamples: LocalizedStringKey = "Pas assez de mesures du Smart CT"
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             // Titre neutre : les teintes des rôles se lisent mal en petit texte.
@@ -328,6 +334,7 @@ struct Tile: View {
                 .minimumScaleFactor(0.7)
             if let caption {
                 Text(caption).font(.caption2).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
