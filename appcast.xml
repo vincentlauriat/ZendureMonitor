@@ -6,34 +6,28 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.5.0</title>
-      <pubDate>Tue, 22 Dec 2026 00:48:31 +0100</pubDate>
+      <title>v3.5.1</title>
+      <pubDate>Tue, 22 Dec 2026 11:36:49 +0100</pubDate>
       
-      <sparkle:version>42</sparkle:version>
-      <sparkle:shortVersionString>3.5.0</sparkle:shortVersionString>
+      <sparkle:version>43</sparkle:version>
+      <sparkle:shortVersionString>3.5.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.5.0</h1>
+<h1>Zendure Monitor 3.5.1</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
-<h2>Off-peak tariff</h2>
+<h2>Fixed</h2>
 <ul>
-<li><i>Settings → General → Off-peak hours</i>: a peak / off-peak price and one or two time ranges (22:00–06:00 by default). It is <b>off by default</b>; nothing changes until you turn it on.</li>
-<li><b>Projections</b> then prices each quarter hour drawn from the grid at its own rate.</li>
-<li><i>Advanced settings → Battery</i> adds <b>grid charging during off-peak hours</b>: the battery charges from the grid up to a target level, at the charge limit of your devices (added up when you have several). This is a simulation only: nothing is sent to the battery.</li>
+<li><b>Measurements → Month</b>: each day number now sits under its own bar. They were shifted by about two days to the right.</li>
 </ul>
-<h2>Cloud mode</h2>
+<h2>24/7 collector</h2>
 <ul>
-<li>A <b>« Cloud: read-only »</b> badge on <i>Now</i> and <i>Devices</i> says what Cloud mode cannot do: battery limits can be viewed but not changed.</li>
-<li><i>Now</i> gets a shortcut to <b>Adjust Limits…</b> on the Battery tile.</li>
-</ul>
-<h2>Projections</h2>
-<ul>
-<li>Today's part of the projections now includes what the 24/7 collector measured while the Mac was asleep, like past days and like the iPhone app.</li>
+<li>The collector can read the <b>Smart CT through Home Assistant</b>, as the Mac app already does. The meter answers one reader at a time: when Home Assistant and the collector both polled it, grid measurements could be missing for hours.</li>
+<li>This needs an updated collector and a Home Assistant token on the machine that runs it: see the <a href="https://github.com/vincentlauriat/ZendureMonitor/blob/main/docs/guide/en/remote-access.md#the-optional-247-collector">remote access guide</a>. Without a token, nothing changes.</li>
 </ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.5.0/ZendureMonitor-3.5.0.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.5.1/ZendureMonitor-3.5.1.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="0dvPVpKlSBPN1SsfWSN7pCDwfIshbvO42Mg3ddLelMvGbj41+lX5Turk35+knB0yS97WqpKUp8/0Pio3VdmsDA==" length="10042779" />
+        sparkle:edSignature="OQGwd6h6luGjt7SGB55KBfQRrTOWER4w95T8xADIjXkvIW/DCV0Rgc1mtwzBlwKynOCZ/NmDqt3eHEIf0CozDg==" length="10071996" />
     </item>
 
   </channel>
