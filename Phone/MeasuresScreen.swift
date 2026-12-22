@@ -34,7 +34,6 @@ struct MeasuresScreen: View {
     }
 
     @Environment(NowModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var period: Period
     @Binding var anchor: Date
     /// Données affichées, avec la requête (période, jours, collecteur) qui les a
@@ -194,7 +193,7 @@ struct MeasuresScreen: View {
     }
 
     private func summary(_ totals: PeriodSummary) -> some View {
-        LazyVGrid(columns: Tile.columns(typeSize), spacing: 12) {
+        TileGrid {
             Tile(title: "Produit", value: Format.kilowattHours(totals.solarWh), spoken: Spoken.energy(totals.solarWh),
                  symbol: "sun.max.fill", color: Palette.solar)
             Tile(title: "Consommé", value: Format.kilowattHours(totals.homeWh), spoken: Spoken.energy(totals.homeWh),

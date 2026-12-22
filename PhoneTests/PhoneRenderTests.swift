@@ -89,6 +89,8 @@ final class PhoneRenderTests: XCTestCase {
 
     func testRenderDevicesCardAtAccessibilitySize() async throws {
         let model = await demoModel()
+        try render(DeviceList(now: model.now).padding(),
+                   size: CGSize(width: 382, height: 160), name: "devices")
         try render(DeviceList(now: model.now).padding().environment(\.dynamicTypeSize, .accessibility3),
                    size: CGSize(width: 382, height: 420), name: "devices-ax3")
     }

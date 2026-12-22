@@ -76,7 +76,6 @@ struct NowScreen: View {
 /// Relevé, batterie et tuiles de « Maintenant », sans défilement (rendu hors
 /// écran dans les tests).
 struct NowFigures: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     let now: CollectorNow?
     let status: NowModel.Status
     let updatedAt: Date?
@@ -86,7 +85,7 @@ struct NowFigures: View {
         VStack(spacing: 14) {
             StatusPill(status: status, updatedAt: updatedAt)
             BatteryHero(now: now)
-            LazyVGrid(columns: Tile.columns(typeSize), spacing: 12) {
+            TileGrid {
                 Tile(title: "Solaire", value: now.map { Format.watts($0.solar) },
                      spoken: now.map { Spoken.power($0.solar) },
                      symbol: "sun.max.fill", color: Palette.solar)
@@ -331,17 +330,33 @@ struct Tile: View {
                 Text(caption).font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(12)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caption.map { Text("\(Text(title)), \(Text($0))") } ?? Text(title))
         .accessibilityValue(spoken ?? value ?? String(localized: "pas encore mesuré"))
     }
+}
 
-    /// Deux tuiles de front, une seule quand le texte est très agrandi.
-    static func columns(_ typeSize: DynamicTypeSize) -> [GridItem] {
-        Array(repeating: GridItem(.flexible()), count: typeSize.stacks ? 1 : 2)
+/// Deux tuiles de front, de même hauteur ; une seule quand le texte est très agrandi.
+struct TileGrid<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let columns = typeSize.stacks ? 1 : 2
+        Group(subviews: content) { tiles in
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
+                    GridRow {
+                        ForEach(tiles[start..<min(start + columns, tiles.count)]) { $0 }
+                    }
+                }
+            }
+            // Sans hauteur proposée, chaque rangée prend celle de sa plus haute tuile.
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -356,21 +371,25 @@ struct DeviceList: View {
                 Text("Appareils").font(.headline).accessibilityAddTraits(.isHeader)
                 ForEach(Array(devices.enumerated()), id: \.offset) { index, device in
                     let name = Text("SolarFlow \(index + 1)")
-                    let solar = Text(Format.watts(device.solar)).foregroundStyle(Palette.solar)
-                    let level = Text(device.soc.map { "\(Int($0.rounded())) %" } ?? "—")
-                        .foregroundStyle(Palette.battery)
+                    // Chiffres neutres, comme les tuiles : la teinte reste sur l'icône.
+                    let solar = value(Format.watts(device.solar), symbol: "sun.max.fill", color: Palette.solar)
+                    let level = value(device.soc.map { "\(Int($0.rounded())) %" } ?? "—",
+                                      symbol: "battery.100percent", color: Palette.battery)
                     Group {
                         if typeSize.stacks {
                             VStack(alignment: .leading, spacing: 2) {
                                 name
-                                HStack(spacing: 16) { solar; level }
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(spacing: 16) { solar; level }
+                                    VStack(alignment: .leading, spacing: 2) { solar; level }
+                                }
                             }
                         } else {
                             HStack {
                                 name
                                 Spacer()
                                 solar
-                                level.frame(minWidth: 52, alignment: .trailing)
+                                level.frame(minWidth: 76, alignment: .trailing)
                             }
                         }
                     }
@@ -383,6 +402,13 @@ struct DeviceList: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+        }
+    }
+
+    private func value(_ text: String, symbol: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(color)
+            Text(text).lineLimit(1)
         }
     }
 }
