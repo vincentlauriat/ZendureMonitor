@@ -29,6 +29,8 @@ ssh "$HOST" 'set -euo pipefail
     rm -f /tmp/zendure-collector.env
   fi
   test -f /etc/zendure-collector.env || { echo "✗ /etc/zendure-collector.env missing (pass an env file)" >&2; exit 1; }
+  # Une configuration plus ancienne peut être lisible par tous.
+  sudo chmod 600 /etc/zendure-collector.env
   rm -f /tmp/zendure-collector.py /tmp/zendure-collector.service
   sudo systemctl daemon-reload
   sudo systemctl enable --now zendure-collector.service

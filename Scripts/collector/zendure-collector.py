@@ -35,7 +35,12 @@ Stdlib only, Python 3.9+. Runs as a systemd service on a Raspberry Pi
 
 Configuration (environment):
     ZENDURE_HOSTS     comma-separated SolarFlow addresses (ZENDURE_HOST still accepted)
-    ZENDURE_CT_HOST   Smart CT address (optional)
+    ZENDURE_CT_HOST   Smart CT address (optional), read directly
+    HOME_ASSISTANT_TOKEN   long-lived token: the Smart CT is then read through Home
+                      Assistant and the meter is never contacted (it serves a single
+                      HTTP client, so two readers lock each other out)
+    HOME_ASSISTANT_URL     default http://127.0.0.1:8123
+    HOME_ASSISTANT_CT_ENTITY  default sensor.smart_ct_reseau (W or kW, draw positive)
     COLLECTOR_PORT    default 8899
     COLLECTOR_BIND    default 0.0.0.0
     COLLECTOR_DB      SQLite path
@@ -47,18 +52,26 @@ import hmac
 import json
 import math
 import os
+import re
 import sqlite3
 import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 DEVICE_HOSTS = [h.strip() for h in os.environ.get(
     "ZENDURE_HOSTS", os.environ.get("ZENDURE_HOST", "")).split(",") if h.strip()]
 CT_HOST = os.environ.get("ZENDURE_CT_HOST", "").strip()
+HA_TOKEN = os.environ.get("HOME_ASSISTANT_TOKEN", "").strip()
+HA_URL = os.environ.get("HOME_ASSISTANT_URL", "").strip().rstrip("/") or "http://127.0.0.1:8123"
+if "://" not in HA_URL:
+    HA_URL = "http://" + HA_URL
+HA_ENTITY = os.environ.get("HOME_ASSISTANT_CT_ENTITY", "").strip().lower() or "sensor.smart_ct_reseau"
+# Au-delà, la valeur de HA est figée (compteur perdu de son côté) : pas de mesure.
+HA_MAX_AGE_SECONDS = 180
 PORT = int(os.environ.get("COLLECTOR_PORT", "8899"))
 BIND = os.environ.get("COLLECTOR_BIND", "0.0.0.0")
 DB_PATH = os.environ.get(
@@ -77,7 +90,7 @@ TOTALS = ("solarWh", "homeWh", "chargedWh", "dischargedWh", "gridToHomeWh")
 SETTINGS_MAX_BYTES = 64 * 1024
 
 _lock = threading.Lock()
-_status = {"lastSample": None, "lastError": None}
+_status = {"lastSample": None, "lastError": None, "lastCtError": None}
 # Dernier échantillon complet (sample, devices, ct, ts), servi tel quel par /now
 # sans lecture SQLite ; remplacé d'un bloc, jamais modifié sur place.
 _latest = None
@@ -138,6 +151,29 @@ def parse_ct(payload):
         phases = [p for p in phases if p is not None]
         total = sum(phases) if phases else None
     return total
+
+
+def parse_ha_ct(payload, now):
+    """Puissance du Smart CT relayée par Home Assistant (HomeAssistantCT.parse
+    dans SmartCT.swift). ValueError plutôt qu'un zéro ou une valeur figée."""
+    watts = _num(payload.get("state"))
+    if watts is None:
+        raise ValueError("Home Assistant state is not a number: %r" % payload.get("state"))
+    unit = ((payload.get("attributes") or {}).get("unit_of_measurement") or "w").strip().lower()
+    if unit == "kw":
+        watts *= 1000
+    elif unit != "w":
+        raise ValueError("unexpected Home Assistant unit: %r" % unit)
+    stamp = payload.get("last_reported") or payload.get("last_updated")
+    if stamp:
+        # Python < 3.11 ne lit pas le suffixe « Z ».
+        reported = datetime.fromisoformat(re.sub(r"[zZ]$", "+00:00", stamp))
+        if reported.tzinfo is None:
+            reported = reported.replace(tzinfo=timezone.utc)
+        age = now - reported.timestamp()
+        if age > HA_MAX_AGE_SECONDS:
+            raise ValueError("Home Assistant reading is stale (%d s)" % age)
+    return watts
 
 
 def combine(devices, ct_total):
@@ -340,17 +376,55 @@ def fetch_json(host):
         return json.load(resp)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Une redirection est une erreur : le jeton n'est jamais envoyé ailleurs."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_ha_opener = urllib.request.build_opener(_NoRedirect)
+
+
+def fetch_ha_ct():
+    # Sinon l'erreur de http.client citerait l'en-tête, donc le jeton, dans /health.
+    if not re.fullmatch(r"[!-~]+", HA_TOKEN):
+        raise ValueError("HOME_ASSISTANT_TOKEN has unexpected characters")
+    request = urllib.request.Request("%s/api/states/%s" % (HA_URL, HA_ENTITY), headers={
+        "Authorization": "Bearer " + HA_TOKEN, "Accept": "application/json"})
+    with _ha_opener.open(request, timeout=8) as resp:
+        return parse_ha_ct(json.load(resp), time.time())
+
+
+def ct_source():
+    """« homeAssistant » dès qu'un jeton est posé, sinon le compteur en direct."""
+    if HA_TOKEN:
+        return "homeAssistant"
+    return "direct" if CT_HOST else None
+
+
+def read_ct():
+    """Puissance au compteur, ou None. Compteur facultatif : sans lui le
+    réseau reste « non mesuré »."""
+    source = ct_source()
+    if source is None:
+        return None
+    try:
+        total = fetch_ha_ct() if source == "homeAssistant" else parse_ct(fetch_json(CT_HOST))
+        _status["lastCtError"] = None
+        return total
+    except Exception as exc:
+        _status["lastCtError"] = repr(exc)
+        print("ct error (%s): %r" % (source, exc), flush=True)
+        return None
+
+
 def poll_once(pool):
     """(échantillon, appareils, CT) complet, ou une exception si un appareil ne
     répond pas : une installation partielle n'est pas enregistrée (trou plutôt
     que faux total)."""
     devices = [parse_device(p) for p in pool.map(fetch_json, DEVICE_HOSTS)]
-    ct_total = None
-    if CT_HOST:
-        try:
-            ct_total = parse_ct(fetch_json(CT_HOST))
-        except Exception as exc:  # compteur facultatif : le réseau reste « non mesuré »
-            print("ct error: %r" % exc, flush=True)
+    ct_total = read_ct()
     return combine(devices, ct_total), devices, ct_total
 
 
@@ -473,7 +547,8 @@ class Handler(BaseHTTPRequestHandler):
                 conn = db()
                 try:
                     if parsed.path == "/health":
-                        self._json({"ok": True, "devices": DEVICE_HOSTS, "ct": CT_HOST or None,
+                        self._json({"ok": True, "devices": DEVICE_HOSTS, "ct": HA_ENTITY if HA_TOKEN else CT_HOST or None,
+                                    "ctSource": ct_source(),
                                     "features": ["now", "settings"],
                                     **_status, **_last_request})
                     elif parsed.path == "/today":
@@ -522,7 +597,7 @@ def main():
     db().close()
     threading.Thread(target=poll_loop, daemon=True).start()
     print("zendure-collector: devices %s, ct %s, http://%s:%d, token %s" % (
-        ",".join(DEVICE_HOSTS), CT_HOST or "-", BIND, PORT, "on" if TOKEN else "off"), flush=True)
+        ",".join(DEVICE_HOSTS), "%s via %s" % (HA_ENTITY, HA_URL) if HA_TOKEN else CT_HOST or "-", BIND, PORT, "on" if TOKEN else "off"), flush=True)
     ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
 
 
