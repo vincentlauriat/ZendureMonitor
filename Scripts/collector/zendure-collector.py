@@ -67,6 +67,8 @@ DEVICE_HOSTS = [h.strip() for h in os.environ.get(
 CT_HOST = os.environ.get("ZENDURE_CT_HOST", "").strip()
 HA_TOKEN = os.environ.get("HOME_ASSISTANT_TOKEN", "").strip()
 HA_URL = os.environ.get("HOME_ASSISTANT_URL", "").strip().rstrip("/") or "http://127.0.0.1:8123"
+if "://" not in HA_URL:
+    HA_URL = "http://" + HA_URL
 HA_ENTITY = os.environ.get("HOME_ASSISTANT_CT_ENTITY", "").strip().lower() or "sensor.smart_ct_reseau"
 # Au-delà, la valeur de HA est figée (compteur perdu de son côté) : pas de mesure.
 HA_MAX_AGE_SECONDS = 180
@@ -385,6 +387,9 @@ _ha_opener = urllib.request.build_opener(_NoRedirect)
 
 
 def fetch_ha_ct():
+    # Sinon l'erreur de http.client citerait l'en-tête, donc le jeton, dans /health.
+    if not re.fullmatch(r"[!-~]+", HA_TOKEN):
+        raise ValueError("HOME_ASSISTANT_TOKEN has unexpected characters")
     request = urllib.request.Request("%s/api/states/%s" % (HA_URL, HA_ENTITY), headers={
         "Authorization": "Bearer " + HA_TOKEN, "Accept": "application/json"})
     with _ha_opener.open(request, timeout=8) as resp:

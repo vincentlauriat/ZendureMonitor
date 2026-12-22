@@ -402,6 +402,12 @@ class HomeAssistantCTTests(unittest.TestCase):
         self.assertIn("401", collector._status["lastCtError"])
         self.assertNotIn("t0k", collector._status["lastCtError"])
 
+    def test_malformed_token_is_never_quoted_in_the_error(self):
+        for token in ("t0k\u20ac", "t0k\nx"):
+            with mock.patch.object(collector, "HA_TOKEN", token), mock.patch("builtins.print"):
+                self.assertIsNone(collector.read_ct())
+            self.assertNotIn("t0k", collector._status["lastCtError"])
+
     def test_redirects_are_not_followed(self):
         seen = self.serve(status=302, headers=[("Location", "/elsewhere")])
         with mock.patch("builtins.print"):
