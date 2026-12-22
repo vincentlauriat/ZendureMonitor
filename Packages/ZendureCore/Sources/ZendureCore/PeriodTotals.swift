@@ -193,6 +193,15 @@ public enum PeriodCalendar {
         return keys
     }
 
+    /// Graduations d'un graphique en barres quotidiennes : une barre sur `step`,
+    /// à midi, donc au milieu de la barre. (`centered: true` centrerait
+    /// l'étiquette entre deux graduations, à côté de la barre dès que `step` > 1.)
+    public static func dayTicks(_ bars: [PeriodBar], every step: Int) -> [Date] {
+        stride(from: 0, to: bars.count, by: max(1, step)).compactMap {
+            calendar.date(bySettingHour: 12, minute: 0, second: 0, of: bars[$0].start)
+        }
+    }
+
     /// Une barre par jour (semaine, mois) ou par mois (année).
     public static func bars(_ kind: PeriodKind, containing date: Date,
                      totals: [String: DayTotals]) -> [PeriodBar] {

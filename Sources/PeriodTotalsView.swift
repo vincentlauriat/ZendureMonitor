@@ -275,8 +275,8 @@ private struct PeriodBarChart: View {
                     AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
                 }
             case .month:
-                AxisMarks(values: .stride(by: .day, count: 5)) { _ in
-                    AxisValueLabel(format: .dateTime.day(), centered: true)
+                AxisMarks(preset: .aligned, values: PeriodCalendar.dayTicks(bars, every: 5)) { _ in
+                    AxisValueLabel(format: .dateTime.day())
                 }
             case .year:
                 AxisMarks(values: .stride(by: .month)) { _ in
