@@ -78,7 +78,8 @@ final class PhoneRenderTests: XCTestCase {
         for (key, elapsed) in [("2026-03-29", 13.0), ("2026-10-25", 15.0)] {
             var curves = DayCurves(day: key)
             for minute in stride(from: 0, to: 24 * 60, by: 5) {
-                let solar = max(0, 1 - abs(Double(minute) / 60 - 14) / 5) * 1800
+                let distance: Double = abs(Double(minute) / 60 - 14)
+                let solar: Double = max(0, 1 - distance / 5) * 1800
                 curves.ingest(.init(solar: solar, home: 420, battery: 420 - solar, soc: 50),
                               at: Date(timeIntervalSince1970: Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
             }

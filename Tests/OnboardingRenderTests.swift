@@ -199,7 +199,11 @@ final class OnboardingRenderTests: XCTestCase {
         let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
 
-        let solar: [Double?] = (0..<DayCurves.bucketCount).map { max(0, 1 - abs(Double($0) / 12 - 14) / 5) * 1.8 }
+        let solar: [Double?] = (0..<DayCurves.bucketCount).map { bucket -> Double? in
+            let hour = Double(bucket) / 12
+            let distance: Double = abs(hour - 14)
+            return max(0, 1 - distance / 5) * 1.8
+        }
         for (day, elapsed) in [("2026-03-29", 13.0), ("2026-10-25", 15.0)] {
             let axis = DayAxis(day: day)
             let hover = HoverState()
