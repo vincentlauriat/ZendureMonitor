@@ -63,37 +63,42 @@ final class SpokenTests: XCTestCase {
         XCTAssertEqual(ProjectionChart.summary(levels: [], start: start), "")
     }
 
+    private let produced = PeriodBarChart.Series(name: "Produit") { $0.solarWh.map { $0 / 1000 } }
+
+    private func weekBars(_ rows: [DayTotals]) -> [PeriodBar] {
+        PeriodCalendar.bars(.week, containing: DayKey.date(from: "2026-12-14")!,
+                            totals: Dictionary(uniqueKeysWithValues: rows.map { ($0.day, $0) }))
+    }
+
     func testPeriodSummaryNamesTheExtremeDays() {
-        let rows = DemoData.totals(days: ["2026-12-14", "2026-12-15"])
-        let summary = PeriodBars.summary(rows)
-        XCTAssertTrue(summary.hasPrefix("Produit : de "), summary)
-        XCTAssertTrue(summary.contains("Consommé : de "), summary)
-        XCTAssertTrue(summary.contains("lundi 14 décembre"), summary)
-        XCTAssertFalse(summary.contains("kWh"), summary)
-        XCTAssertEqual(PeriodBars.summary([]), "")
+        var rows = DemoData.totals(days: ["2026-12-14", "2026-12-15"])
+        rows[0].solarWh = 3120
+        rows[1].solarWh = 7800
+        XCTAssertEqual(PeriodBarChart.summary(kind: .week, bars: weekBars(rows), series: [produced], unit: .kilowattHours),
+                       "Produit : de 3,12 kilowatt-heures (lundi 14 décembre) à 7,8 kilowatt-heures (mardi 15 décembre).")
+        XCTAssertEqual(PeriodBarChart.summary(kind: .week, bars: weekBars([]), series: [produced], unit: .kilowattHours), "")
     }
 
     func testPeriodSummaryOfOneDayGivesItsValueNotARange() {
         var row = DemoData.totals(days: ["2026-12-14"])[0]
-        row.solarWh = 3120
-        row.homeWh = 7800
-        XCTAssertEqual(PeriodBars.summary([row]), """
-            Produit : 3,12 kilowatt-heures (lundi 14 décembre). \
-            Consommé : 7,8 kilowatt-heures (lundi 14 décembre).
-            """)
+        row.dischargedWh = 3120
+        // Tracée sous zéro, dite sans signe : la série dit déjà « Déchargé ».
+        let discharged = PeriodBarChart.Series(name: "Déchargé") { $0.dischargedWh.map { -$0 / 1000 } }
+        XCTAssertEqual(PeriodBarChart.summary(kind: .week, bars: weekBars([row]), series: [discharged], unit: .kilowattHours),
+                       "Déchargé : 3,12 kilowatt-heures (lundi 14 décembre).")
     }
 
-    /// Une graduation par jour au plus, posée sur un jour mesuré.
-    func testTicksFallOnMeasuredDaysWithoutRepeating() {
-        func ticks(_ count: Int) -> [String] {
-            let days = (1...max(count, 1)).prefix(count).map { String(format: "2026-12-%02d", $0) }
-            return PeriodBars.ticks(DemoData.totals(days: Array(days))).map { DayKey.string(from: $0) }
-        }
-        XCTAssertEqual(ticks(0), [])
-        XCTAssertEqual(ticks(1), ["2026-12-01"])
-        XCTAssertEqual(ticks(2), ["2026-12-01", "2026-12-02"])
-        XCTAssertEqual(ticks(7), ["2026-12-01", "2026-12-03", "2026-12-05", "2026-12-07"])
-        XCTAssertEqual(ticks(31), ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29"])
+    func testDayCurveSummaries() {
+        var values = [Double?](repeating: nil, count: DayCurves.bucketCount)
+        XCTAssertEqual(DayCurveChart.summary(values, unit: .kilowatts), "Aucune mesure")
+        values[0] = -0.4
+        values[157] = 1.8
+        XCTAssertEqual(DayCurveChart.summary(values, unit: .kilowatts, signed: true),
+                       "charge maximale 1,8 kilowatt à 13:05, décharge maximale 400 watts à 00:00")
+        values[0] = 0
+        values[200] = 0.45
+        XCTAssertEqual(DayCurveChart.summary(values, unit: .kilowatts),
+                       "de 0 watt à 1,8 kilowatt, maximum à 13:05, dernière valeur 450 watts")
     }
 
     func testChartDescriptorSpeaksValuesWithGivenFormatter() {

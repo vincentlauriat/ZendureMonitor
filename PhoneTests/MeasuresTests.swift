@@ -1,0 +1,81 @@
+import XCTest
+import ZendureCore
+@testable import ZendureMonitorPhone
+
+/// Périodes et lecture au toucher de Mesures.
+@MainActor
+final class MeasuresTests: XCTestCase {
+    private func date(_ key: String, hour: Double = 12) -> Date {
+        DayKey.date(from: key)!.addingTimeInterval(hour * 3600)
+    }
+
+    func testRangeStopsAtToday() {
+        let now = date("2026-12-23")
+        let year = MeasuresRange(period: .year, anchor: now, now: now)
+        XCTAssertEqual(year.days.first, "2026-01-01")
+        XCTAssertEqual(year.days.last, "2026-12-23")
+        XCTAssertFalse(year.canMoveForward)
+        XCTAssertFalse(year.isToday)
+        XCTAssertTrue(MeasuresRange(period: .day, anchor: now, now: now).isToday)
+
+        let past = MeasuresRange(period: .year, anchor: date("2025-12-28"), now: now)
+        XCTAssertTrue(past.canMoveForward)
+        // 28 décembre 2026 n'est pas encore là : la période s'arrête à maintenant.
+        XCTAssertEqual(past.shifted(by: 1), now)
+    }
+
+    func testReadoutJoinsMeasureAndForecast() {
+        let midnight = DayKey.date(from: "2026-12-22")!
+        var values = [Double?](repeating: nil, count: DayCurves.bucketCount)
+        values[120] = 1.84
+        let chart = DayCurveChart(day: "2026-12-22", title: "Solaire", values: values, unit: .kilowatts, color: .orange,
+                                  forecast: [ChartPoint(date: midnight.addingTimeInterval(10 * 3600), value: 2),
+                                             ChartPoint(date: midnight.addingTimeInterval(14 * 3600), value: 0.5)],
+                                  touch: TouchedTime())
+        func readout(_ hour: Double) -> String {
+            chart.readout(at: midnight.addingTimeInterval(hour * 3600), midnight: midnight)
+        }
+        XCTAssertEqual(readout(10), "10:00 · \(Format.watts(1840)) · prévu \(Format.watts(2000))")
+        XCTAssertEqual(readout(14), "14:00 · prévu \(Format.watts(500))")
+        XCTAssertEqual(readout(3), "03:00 · —")
+    }
+
+    func testLevelReadoutAddsStoredEnergy() {
+        let midnight = DayKey.date(from: "2026-12-22")!
+        let chart = DayCurveChart(day: "2026-12-22", title: "Niveau", values: [50], unit: .percent, color: .green,
+                                  capacityWh: 9600, touch: TouchedTime())
+        XCTAssertEqual(chart.readout(at: midnight, midnight: midnight), "00:00 · 50 % · \(Format.kilowattHours(4800))")
+    }
+
+    func testTouchFallsOnItsFiveMinuteSlot() {
+        let midnight = DayKey.date(from: "2026-12-22")!
+        let domain = midnight...midnight.addingTimeInterval(24 * 3600)
+        XCTAssertEqual(DayCurveChart.clamp(midnight.addingTimeInterval(3 * 3600 + 299), to: domain),
+                       midnight.addingTimeInterval(3 * 3600))
+        XCTAssertNil(DayCurveChart.clamp(midnight.addingTimeInterval(-1), to: domain))
+    }
+
+    func testCoverage() {
+        var summary = PeriodSummary()
+        summary.elapsedDays = 23
+        summary.measuredDays = 22
+        XCTAssertEqual(MeasuresContent.coverage(summary), "22 jours mesurés sur 23")
+        summary.partialDays = 2
+        XCTAssertEqual(MeasuresContent.coverage(summary), "22 jours mesurés sur 23, dont 2 partiels")
+    }
+
+    /// La démonstration s'arrête à maintenant : le mesuré ne dépasse pas la prévision.
+    func testDemoDayStopsNow() throws {
+        let now = date("2026-12-23", hour: 11)
+        let today = try XCTUnwrap(DemoData.measuredDay("2026-12-23", now: now))
+        XCTAssertEqual(today.home.means.lastIndex { $0 != nil }, 11 * 12 - 1)
+        XCTAssertEqual(DemoData.measuredDay("2026-12-22", now: now)?.home.means.compactMap { $0 }.count, DayCurves.bucketCount)
+        XCTAssertNil(DemoData.measuredDay("2026-12-24", now: now))
+    }
+
+    func testForecastNote() async {
+        let (_, model) = await ProjectionsModelTests.demoModels()
+        XCTAssertNil(MeasuresScreen.note(model))
+        XCTAssertEqual(MeasuresScreen.note(ProjectionsModel()), "Calcul de la prévision…")
+    }
+}

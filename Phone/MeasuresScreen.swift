@@ -1,19 +1,20 @@
-import Charts
 import SwiftUI
 import ZendureCore
 
-/// Mesures : un jour (courbes), une semaine ou un mois (un bâton par jour),
-/// lus sur le collecteur. Seulement ce qui a été mesuré, jamais de prévision ;
-/// semaines et totaux calculés comme sur le Mac (`PeriodCalendar`).
+/// Mesures : les graphiques du Mac, lus sur le collecteur. Un jour (courbes),
+/// une semaine, un mois ou une année (bâtons). Aujourd'hui, la prévision de
+/// Projections prolonge les courbes en pointillés ; elle n'est jamais mêlée
+/// aux totaux mesurés.
 struct MeasuresScreen: View {
     enum Period: String, CaseIterable, Identifiable {
-        case day, week, month
+        case day, week, month, year
         var id: Self { self }
         var title: LocalizedStringKey {
             switch self {
             case .day: "Jour"
             case .week: "Semaine"
             case .month: "Mois"
+            case .year: "Année"
             }
         }
         /// Ce que font les flèches, dit par VoiceOver.
@@ -22,6 +23,7 @@ struct MeasuresScreen: View {
             case .day: "Jour précédent"
             case .week: "Semaine précédente"
             case .month: "Mois précédent"
+            case .year: "Année précédente"
             }
         }
         var next: LocalizedStringKey {
@@ -29,11 +31,23 @@ struct MeasuresScreen: View {
             case .day: "Jour suivant"
             case .week: "Semaine suivante"
             case .month: "Mois suivant"
+            case .year: "Année suivante"
+            }
+        }
+        /// Période de `PeriodCalendar` ; nil pour un jour.
+        var kind: PeriodKind? {
+            switch self {
+            case .day: nil
+            case .week: .week
+            case .month: .month
+            case .year: .year
             }
         }
     }
 
     @Environment(NowModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    let projections: ProjectionsModel
     @Binding var period: Period
     @Binding var anchor: Date
     /// Données affichées, avec la requête (période, jours, collecteur) qui les a
@@ -41,127 +55,94 @@ struct MeasuresScreen: View {
     @State private var loaded: (key: String, curves: DayCurves?, totals: [String: DayTotals])?
     @State private var loading = false
     @State private var failure: String?
+    @State private var lastFold: (size: CGSize, frame: CGRect)?
 
-    /// Lundi en tête et semaines ISO, quelle que soit la région : comme le Mac.
-    private var calendar: Calendar { PeriodCalendar.calendar }
-    private var today: String { DayKey.string(from: Date()) }
-
-    private var kind: PeriodKind? {
-        switch period {
-        case .day: nil
-        case .week: .week
-        case .month: .month
-        }
-    }
-
-    /// Jours couverts, bornés à aujourd'hui.
-    private var days: [String] {
-        guard let kind else { return [DayKey.string(from: anchor)] }
-        return PeriodCalendar.dayKeys(kind, containing: anchor).filter { $0 <= today }
-    }
+    private var range: MeasuresRange { MeasuresRange(period: period, anchor: anchor) }
 
     private var requestKey: String {
-        "\(period.rawValue)|\(days.first ?? "")|\(days.last ?? "")|\(model.server)"
+        let days = range.days
+        return "\(period.rawValue)|\(days.first ?? "")|\(days.last ?? "")|\(model.server)"
     }
 
-    private var shown: (curves: DayCurves?, totals: [String: DayTotals])? {
-        guard let loaded, loaded.key == requestKey else { return nil }
-        return (loaded.curves, loaded.totals)
+    private var isShown: Bool { loaded?.key == requestKey }
+
+    /// Courbes du jour ; aujourd'hui, celles que le relevé rafraîchit chaque
+    /// minute, pour que le mesuré rejoigne la prévision.
+    private var curves: DayCurves? {
+        if range.isToday, !model.isDemo, let live = model.curves, live.day == range.today, live.isValid { return live }
+        return isShown ? loaded?.curves : nil
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Picker("Période", selection: $period) {
-                        ForEach(Period.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    navigator
-                    if let failure {
-                        Label {
-                            Text(failure)
-                        } icon: {
-                            Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
-                        }
-                        .font(.footnote)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if let kind {
-                        let totals = shown?.totals ?? [:]
-                        PeriodBars(rows: days.compactMap { totals[$0] })
-                        if shown != nil {
-                            summary(PeriodCalendar.summary(kind, containing: anchor, totals: totals, today: today))
-                        }
-                    } else {
-                        DayChart(curves: shown?.curves, height: 240, isToday: days.first == today)
-                        if let curves = shown?.curves {
-                            let day = DayTotals(curves: curves)
-                            summary(PeriodSummary(day))
-                        }
-                    }
-                }
-                .padding()
+            GeometryReader { proxy in
+                let remembered = lastFold.flatMap { $0.size == proxy.size ? $0.frame : nil }
+                MeasuresContent(period: $period, anchor: $anchor, curves: curves,
+                                totals: isShown ? loaded?.totals : nil,
+                                isLoaded: isShown || curves != nil, failure: failure,
+                                forecast: forecast, forecastNote: range.isToday ? Self.note(projections) : nil,
+                                capacityWh: model.now.flatMap { BatteryReading(collector: $0)?.batteryCapacityWh },
+                                size: proxy.size, insets: proxy.safeAreaInsets, fold: foldFrame(in: proxy) ?? remembered)
+            }
+            .onGeometryChange(for: FoldSample.self) { FoldSample(size: $0.size, frame: foldFrame(in: $0)) } action: { sample in
+                if let frame = sample.frame { lastFold = (sample.size, frame) }
             }
             .overlay {
-                if loading && shown == nil { ProgressView().accessibilityLabel("Chargement des mesures") }
+                if loading && !isShown && curves == nil { ProgressView().accessibilityLabel("Chargement des mesures") }
             }
             .navigationTitle("Mesures")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: requestKey) { await load() }
+            // La prévision ne sert qu'à aujourd'hui, et seulement à l'écran.
+            .task(id: scenePhase == .active && range.isToday ? model.server : nil) {
+                guard scenePhase == .active, range.isToday else { return }
+                await projections.run(source: model)
+            }
+            .onChange(of: model.status == .live ? model.now.flatMap { BatteryReading(collector: $0) } : nil) {
+                if range.isToday { projections.batteryChanged(source: model) }
+            }
             .refreshable { await load() }
         }
     }
 
-    // MARK: - Navigation
-
-    private var navigator: some View {
-        HStack {
-            Button("Précédent", systemImage: "chevron.left") { shift(-1) }
-                .labelStyle(.iconOnly)
-                .accessibilityLabel(period.previous)
-            Spacer()
-            Text(title).font(.headline)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button("Suivant", systemImage: "chevron.right") { shift(1) }
-                .labelStyle(.iconOnly)
-                .accessibilityLabel(period.next)
-                .disabled((days.last ?? today) >= today)
-        }
-        .buttonStyle(.bordered)
+    /// Prévision d'aujourd'hui ; jamais celle de la veille passé minuit.
+    private var forecast: TodayForecast? {
+        guard range.isToday, let today = projections.result?.today,
+              DayKey.string(from: today.now) == range.today else { return nil }
+        return today
     }
 
-    private var title: String {
-        switch period {
-        case .day: anchor.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        case .week:
-            String(localized: "Semaine du \(PeriodCalendar.interval(.week, containing: anchor).start.formatted(.dateTime.day().month()))")
-        case .month: anchor.formatted(.dateTime.month(.wide).year())
+    /// Pourquoi il n'y a pas de prévision solaire ; nil quand elle est là.
+    static func note(_ model: ProjectionsModel) -> String? {
+        switch model.status {
+        case .notConfigured: return nil
+        case .idle, .loading: return String(localized: "Calcul de la prévision…")
+        case .collectorTooOld: return String(localized: "Pas de prévision : mets à jour le collecteur.")
+        case .noSettings: return String(localized: "Pas de prévision : le Mac n'a pas encore partagé l'installation.")
+        case .paused: return String(localized: "Prévision en pause tant que le collecteur ne répond pas.")
+        case .failed(let reason): return String(localized: "Prévision indisponible : \(reason)")
+        case .ready:
+            switch model.result?.today.status {
+            case .ready: return nil
+            case .weatherError(let reason): return String(localized: "Prévision météo indisponible : \(reason)")
+            case .noSite, .noPanelArrays:
+                return String(localized: "Pas de prévision : renseigne la position et les panneaux sur le Mac.")
+            case .loadingWeather, nil: return String(localized: "Prévision météo en attente.")
+            }
         }
-    }
-
-    private func shift(_ step: Int) {
-        if let kind {
-            anchor = PeriodCalendar.shift(kind, anchor, by: step)
-        } else {
-            anchor = calendar.date(byAdding: .day, value: step, to: anchor) ?? anchor
-        }
-        // Jamais au-delà d'aujourd'hui (fin de mois reportée, etc.).
-        if anchor > Date() { anchor = Date() }
     }
 
     // MARK: - Données
 
     private func load() async {
         let key = requestKey
-        let days = days
+        let range = range
+        let days = range.days
         failure = nil
         loading = true
         defer { loading = false }
         if model.isDemo {
-            loaded = (key, kind == nil ? DemoData.curves() : nil,
+            loaded = (key, period == .day ? DemoData.measuredDay(range.day) : nil,
                       Dictionary(uniqueKeysWithValues: DemoData.totals(days: days).map { ($0.day, $0) }))
             return
         }
@@ -170,17 +151,17 @@ struct MeasuresScreen: View {
             return
         }
         do {
-            if kind == nil {
+            if period == .day {
                 let curves: DayCurves?
                 do {
-                    curves = try await client.curves(day: days[0])
+                    curves = try await client.curves(day: range.day)
                 } catch CollectorClient.Failure.http(404) {
                     curves = nil
                 }
                 guard key == requestKey, !Task.isCancelled else { return }
-                loaded = (key, curves, [:])
+                loaded = (key, curves.flatMap { $0.isValid ? $0 : nil }, [:])
             } else {
-                let rows = try await client.totals(from: days.first ?? today, to: days.last ?? today)
+                let rows = try await client.totals(from: days.first ?? range.today, to: days.last ?? range.today)
                 guard key == requestKey, !Task.isCancelled else { return }
                 loaded = (key, nil, Dictionary(rows.map { ($0.day, $0) }, uniquingKeysWith: { $0.merging($1) }))
             }
@@ -191,136 +172,190 @@ struct MeasuresScreen: View {
             failure = error.localizedDescription
         }
     }
+}
 
-    private func summary(_ totals: PeriodSummary) -> some View {
-        TileGrid {
-            Tile(title: "Produit", value: Format.kilowattHours(totals.solarWh), spoken: Spoken.energy(totals.solarWh),
-                 symbol: "sun.max.fill", color: Palette.solar)
-            Tile(title: "Consommé", value: Format.kilowattHours(totals.homeWh), spoken: Spoken.energy(totals.homeWh),
-                 symbol: "house.fill", color: Palette.home)
-            Tile(title: "Du réseau", value: totals.gridWh.map { Format.kilowattHours($0) } ?? String(localized: "non mesuré"),
-                 spoken: totals.gridWh.map { Spoken.energy($0) },
-                 symbol: "bolt.horizontal.fill", color: Palette.grid)
-            Tile(title: "Autosuffisance", value: totals.selfSufficiency.map { Format.percent($0) },
-                 spoken: totals.selfSufficiency.map { Format.percent($0) } ?? String(localized: "non mesurée"),
-                 symbol: "leaf.fill", color: .green,
-                 caption: totals.measuredDays > 0 && totals.selfSufficiency == nil ? Tile.lacksMeterSamples : nil)
+/// Jours couverts par la période affichée.
+struct MeasuresRange {
+    let period: MeasuresScreen.Period
+    let anchor: Date
+    var now = Date()
+
+    var today: String { DayKey.string(from: now) }
+    var day: String { DayKey.string(from: anchor) }
+    var isToday: Bool { period == .day && day == today }
+
+    /// Jours de la période, bornés à aujourd'hui.
+    var days: [String] {
+        guard let kind = period.kind else { return [day] }
+        return PeriodCalendar.dayKeys(kind, containing: anchor).filter { $0 <= today }
+    }
+
+    var canMoveForward: Bool { (days.last ?? today) < today }
+
+    /// Même période décalée, jamais au-delà d'aujourd'hui.
+    func shifted(by step: Int) -> Date {
+        let date = period.kind.map { PeriodCalendar.shift($0, anchor, by: step) }
+            ?? PeriodCalendar.calendar.date(byAdding: .day, value: step, to: anchor) ?? anchor
+        return min(date, now)
+    }
+
+    var title: String {
+        switch period {
+        case .day: anchor.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        case .week:
+            String(localized: "Semaine du \(PeriodCalendar.interval(.week, containing: anchor).start.formatted(.dateTime.day().month()))")
+        case .month: anchor.formatted(.dateTime.month(.wide).year())
+        case .year: anchor.formatted(.dateTime.year())
         }
     }
 }
 
-/// Un bâton par jour : production et consommation côte à côte.
-struct PeriodBars: View {
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let rows: [DayTotals]
+/// Contenu de Mesures, sans navigation ni réseau (rendu hors écran dans les
+/// tests). Une colonne fermé ; ouvert, deux colonnes de part et d'autre du pli
+/// qui défilent ensemble, pour lire la même heure sur toutes les cartes.
+struct MeasuresContent: View {
+    @Binding var period: MeasuresScreen.Period
+    @Binding var anchor: Date
+    let curves: DayCurves?
+    /// Nil tant que la période affichée n'est pas chargée.
+    let totals: [String: DayTotals]?
+    let isLoaded: Bool
+    var failure: String?
+    var forecast: TodayForecast?
+    var forecastNote: String?
+    var capacityWh: Double?
+    let size: CGSize
+    var insets = EdgeInsets()
+    /// Pli de l'iPhone Duo dans la vue, s'il est connu.
+    var fold: CGRect?
+    /// Faux pour un rendu hors écran, où `ScrollView` ne dessine rien.
+    var scrolls = true
+    @State var touch = TouchedTime()
+
+    private var range: MeasuresRange { MeasuresRange(period: period, anchor: anchor) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Par jour").font(.headline).accessibilityAddTraits(.isHeader)
-            if rows.isEmpty {
-                Text("Aucune mesure sur cette période.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 120)
-            } else {
-                Chart {
-                    ForEach(rows, id: \.day) { row in
-                        if let date = DayKey.date(from: row.day) {
-                            BarMark(x: .value("Jour", date, unit: .day),
-                                    y: .value("kWh", row.solarWh / 1000))
-                                .foregroundStyle(by: .value("Série", String(localized: "Produit")))
-                                .position(by: .value("Série", String(localized: "Produit")))
-                            BarMark(x: .value("Jour", date, unit: .day),
-                                    y: .value("kWh", row.homeWh / 1000))
-                                .foregroundStyle(by: .value("Série", String(localized: "Consommé")))
-                                .position(by: .value("Série", String(localized: "Consommé")))
+        let cards = cards
+        Group {
+            if size.width >= 600 {
+                // Écran à plat ou premier passage : bande de 40 pt au centre de la fenêtre.
+                let center = (insets.leading + size.width + insets.trailing) / 2 - insets.leading
+                let fold = fold ?? CGRect(x: center - 20, y: 0, width: 40, height: size.height)
+                let split = (cards.count + 1) / 2
+                scrolling(
+                    HStack(alignment: .top, spacing: fold.width + 24) {
+                        VStack(spacing: 16) {
+                            header
+                            column(cards.prefix(split))
                         }
+                        .padding(.leading)
+                        .frame(width: max(0, fold.minX - 12))
+                        VStack(spacing: 16) { column(cards.dropFirst(split)) }
+                            .padding(.trailing)
+                            .frame(width: max(0, size.width - fold.maxX - 12))
                     }
-                }
-                .chartForegroundStyleScale([
-                    String(localized: "Produit"): Palette.solar,
-                    String(localized: "Consommé"): Palette.home,
-                ])
-                .chartYAxisLabel("kWh")
-                .chartXAxis {
-                    // `.aligned` : dates centrées sous leur jour, la dernière comprise.
-                    AxisMarks(preset: .aligned, values: Self.ticks(rows)) { _ in
-                        AxisGridLine()
-                        // Texte agrandi : le quantième seul, sinon le mois est coupé.
-                        AxisValueLabel(format: typeSize.stacks ? .dateTime.day()
-                                                               : .dateTime.day().month(.abbreviated))
+                    .padding(.vertical)
+                )
+            } else {
+                scrolling(
+                    VStack(spacing: 16) {
+                        header
+                        column(cards[...])
                     }
-                }
-                .frame(height: typeSize.stacks ? 320 : 220)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Production et consommation par jour")
-                .accessibilityValue(Self.summary(rows))
-                .accessibilityChartDescriptor(descriptor)
-                if differentiate {
-                    Text("Pour chaque jour, à gauche le produit, à droite le consommé.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                    .padding()
+                )
             }
         }
-        .padding()
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+        .onChange(of: range.day) { touch.date = nil }
+        .onChange(of: period) { touch.date = nil }
     }
 
-    /// Graduations posées sur les jours mesurés, au milieu de leur bâton : cinq
-    /// au plus, jamais deux fois la même date (graduations automatiques d'un
-    /// ou deux jours).
-    static func ticks(_ rows: [DayTotals]) -> [Date] {
-        let dates = rows.compactMap { DayKey.date(from: $0.day)?.addingTimeInterval(12 * 3600) }
-        let step = max(1, Int((Double(dates.count) / 5).rounded(.up)))
-        return stride(from: 0, to: dates.count, by: step).map { dates[$0] }
-    }
-
-    private var descriptor: ChartDescriptor {
-        func points(_ energy: KeyPath<DayTotals, Double>) -> [(x: String, y: Double)] {
-            rows.map { (Self.dayName($0.day), $0[keyPath: energy] / 1000) }
+    @ViewBuilder
+    private func scrolling(_ content: some View) -> some View {
+        if scrolls {
+            ScrollView { content }
+        } else {
+            content.frame(maxHeight: .infinity, alignment: .top)
         }
-        return ChartDescriptor(
-            title: String(localized: "Production et consommation par jour"), summary: Self.summary(rows),
-            xTitle: String(localized: "Jour"), unit: String(localized: "kilowatt-heures"),
-            series: [
-                .init(name: String(localized: "Produit"), points: points(\.solarWh), isContinuous: false),
-                .init(name: String(localized: "Consommé"), points: points(\.homeWh), isContinuous: false),
-            ],
-            spokenValue: { Spoken.energy($0 * 1000) })
     }
 
-    /// Extrêmes de la période : « Produit : de 3,1 kilowatt-heures (lundi 14
-    /// décembre) à … » ; un seul jour mesuré : sa valeur et sa date.
-    static func summary(_ rows: [DayTotals]) -> String {
-        func line(_ name: String, _ energy: KeyPath<DayTotals, Double>) -> String? {
-            guard let low = rows.min(by: { $0[keyPath: energy] < $1[keyPath: energy] }),
-                  let high = rows.max(by: { $0[keyPath: energy] < $1[keyPath: energy] }) else { return nil }
-            if rows.count == 1 {
-                return String(localized: "\(name) : \(Spoken.energy(low[keyPath: energy])) (\(dayName(low.day))).")
+    private func column(_ cards: ArraySlice<AnyView>) -> some View {
+        ForEach(cards.indices, id: \.self) { cards[$0] }
+    }
+
+    private var summary: PeriodSummary? {
+        guard let kind = period.kind, let totals else { return nil }
+        return PeriodCalendar.summary(kind, containing: anchor, totals: totals, today: range.today)
+    }
+
+    private var cards: [AnyView] {
+        if let kind = period.kind {
+            guard let totals, let summary else { return [] }
+            return PeriodCards(kind: kind, bars: PeriodCalendar.bars(kind, containing: anchor, totals: totals),
+                               summary: summary).cards
+        }
+        return DayCards(day: range.day, curves: curves, forecast: forecast, forecastNote: forecastNote,
+                        capacityWh: capacityWh, touch: touch).cards
+    }
+
+    // MARK: - En-tête
+
+    @ViewBuilder
+    private var header: some View {
+        Picker("Période", selection: $period) {
+            ForEach(MeasuresScreen.Period.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        VStack(spacing: 6) {
+            navigator
+            if let summary, summary.measuredDays > 0 {
+                Text(Self.coverage(summary)).font(.caption).foregroundStyle(.secondary)
             }
-            return String(localized: "\(name) : de \(Spoken.energy(low[keyPath: energy])) (\(dayName(low.day))) à \(Spoken.energy(high[keyPath: energy])) (\(dayName(high.day))).")
         }
-        return [line(String(localized: "Produit"), \.solarWh), line(String(localized: "Consommé"), \.homeWh)]
-            .compactMap { $0 }.joined(separator: " ")
+        if let failure {
+            Label {
+                Text(failure)
+            } icon: {
+                Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+            }
+            .font(.footnote)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if isLoaded, cards.isEmpty {
+            Text(range.isToday ? "Pas encore de mesure aujourd'hui."
+                 : period == .day ? "Aucune mesure ce jour-là." : "Aucune mesure sur cette période.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 120)
+        }
     }
 
-    private static func dayName(_ day: String) -> String {
-        DayKey.date(from: day)?.formatted(.dateTime.weekday(.wide).day().month(.wide)
-            .locale(Locale(identifier: "fr_FR"))) ?? day
+    private var navigator: some View {
+        HStack {
+            Button("Précédent", systemImage: "chevron.left") { anchor = range.shifted(by: -1) }
+                .labelStyle(.iconOnly)
+                .accessibilityLabel(period.previous)
+            Spacer()
+            Text(range.title).font(.headline)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button("Suivant", systemImage: "chevron.right") { anchor = range.shifted(by: 1) }
+                .labelStyle(.iconOnly)
+                .accessibilityLabel(period.next)
+                .disabled(!range.canMoveForward)
+        }
+        .buttonStyle(.bordered)
     }
-}
 
-extension PeriodSummary {
-    /// Résumé d'un seul jour (vue Jour).
-    init(_ day: DayTotals) {
-        self.init()
-        elapsedDays = 1
-        measuredDays = day.isMeasured ? 1 : 0
-        solarWh = day.solarWh
-        homeWh = day.homeWh
-        chargedWh = day.chargedWh
-        dischargedWh = day.dischargedWh
-        gridWh = day.gridWh
-        selfSufficiency = day.selfSufficiency
+    /// « 22 jours mesurés sur 23, dont 2 partiels » (moins de 90 % de la journée).
+    static func coverage(_ summary: PeriodSummary) -> String {
+        let base = summary.measuredDays == 1
+            ? String(localized: "1 jour mesuré sur \(summary.elapsedDays)")
+            : String(localized: "\(summary.measuredDays) jours mesurés sur \(summary.elapsedDays)")
+        switch summary.partialDays {
+        case 0: return base
+        case 1: return String(localized: "\(base), dont 1 partiel")
+        default: return String(localized: "\(base), dont \(summary.partialDays) partiels")
+        }
     }
 }

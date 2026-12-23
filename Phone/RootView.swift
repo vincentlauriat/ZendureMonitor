@@ -28,7 +28,7 @@ struct RootView: View {
                         NowScreen(showingSettings: $showingSettings)
                     }
                     Tab("Mesures", systemImage: "chart.bar.xaxis", value: .measures) {
-                        MeasuresScreen(period: $period, anchor: $anchor)
+                        MeasuresScreen(projections: projections, period: $period, anchor: $anchor)
                     }
                     Tab("Projections", systemImage: "chart.line.uptrend.xyaxis", value: .projections) {
                         ProjectionsScreen(model: projections)
