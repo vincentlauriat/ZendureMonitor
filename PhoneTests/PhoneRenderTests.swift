@@ -73,6 +73,24 @@ final class PhoneRenderTests: XCTestCase {
                    size: size, name: "measures-past-no-meter")
     }
 
+    /// Changements d'heure (23 et 25 h) : production maximale à 14:00, heure touchée.
+    func testRenderMeasuresClockChangeDays() throws {
+        for (key, elapsed) in [("2026-03-29", 13.0), ("2026-10-25", 15.0)] {
+            var curves = DayCurves(day: key)
+            for minute in stride(from: 0, to: 24 * 60, by: 5) {
+                let solar = max(0, 1 - abs(Double(minute) / 60 - 14) / 5) * 1800
+                curves.ingest(.init(solar: solar, home: 420, battery: 420 - solar, soc: 50),
+                              at: Date(timeIntervalSince1970: Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
+            }
+            let day = try XCTUnwrap(DayKey.date(from: key))
+            let touch = TouchedTime()
+            touch.date = day.addingTimeInterval(elapsed * 3600)
+            let size = CGSize(width: 382, height: 1500)
+            try render(measures(.day, day: day, curves: curves, size: size, touch: touch),
+                       size: size, name: "measures-clock-change-\(key)")
+        }
+    }
+
     func testRenderMeasuresPeriods() throws {
         let anchor = DayKey.date(from: "2026-11-18")!
         let closed = CGSize(width: 382, height: 1620)

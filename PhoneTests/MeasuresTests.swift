@@ -49,18 +49,31 @@ final class MeasuresTests: XCTestCase {
                                              ChartPoint(date: midnight.addingTimeInterval(14 * 3600), value: 0.5)],
                                   touch: TouchedTime())
         func readout(_ hour: Double) -> String {
-            chart.readout(at: midnight.addingTimeInterval(hour * 3600), midnight: midnight)
+            chart.readout(at: midnight.addingTimeInterval(hour * 3600), axis: DayAxis(day: "2026-12-22"))
         }
         XCTAssertEqual(readout(10), "10:00 · \(Format.watts(1840)) · prévu \(Format.watts(2000))")
         XCTAssertEqual(readout(14), "14:00 · prévu \(Format.watts(500))")
         XCTAssertEqual(readout(3), "03:00 · —")
     }
 
+    /// 25 October 2026 lasts 25 hours in Paris: at 14:00 on the clock, 15
+    /// hours after midnight, the readout is the value measured at 14:00.
+    func testReadoutFollowsTheClockOnClockChangeDays() {
+        let axis = DayAxis(day: "2026-10-25", timeZone: TimeZone(identifier: "Europe/Paris")!)
+        var values = [Double?](repeating: nil, count: DayCurves.bucketCount)
+        values[14 * 12] = 1.84
+        let chart = DayCurveChart(day: "2026-10-25", title: "Solaire", values: values, unit: .kilowatts, color: .orange,
+                                  touch: TouchedTime())
+        XCTAssertTrue(chart.readout(at: axis.midnight.addingTimeInterval(15 * 3600), axis: axis)
+            .hasSuffix("· \(Format.watts(1840))"))
+        XCTAssertTrue(chart.readout(at: axis.midnight.addingTimeInterval(14 * 3600), axis: axis).hasSuffix("· —"))
+    }
+
     func testLevelReadoutAddsStoredEnergy() {
         let midnight = DayKey.date(from: "2026-12-22")!
         let chart = DayCurveChart(day: "2026-12-22", title: "Niveau", values: [50], unit: .percent, color: .green,
                                   capacityWh: 9600, touch: TouchedTime())
-        XCTAssertEqual(chart.readout(at: midnight, midnight: midnight), "00:00 · 50 % · \(Format.kilowattHours(4800))")
+        XCTAssertEqual(chart.readout(at: midnight, axis: DayAxis(day: "2026-12-22")), "00:00 · 50 % · \(Format.kilowattHours(4800))")
     }
 
     func testTouchFallsOnItsFiveMinuteSlot() {

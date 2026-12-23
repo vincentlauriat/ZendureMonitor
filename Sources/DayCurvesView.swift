@@ -235,7 +235,7 @@ struct DayCurvesView: View {
         MetricCard(title: "Production solaire", systemImage: "sun.max.fill") {
             VStack(alignment: .leading, spacing: 10) {
                 total("Production", Format.kilowattHours(curves.solarWh))
-                DayCurveChart(day: day, runs: Self.runs(curves.solar.means, scale: 1 / 1000),
+                DayCurveChart(day: day, runs: measuredRuns(curves.solar.means, scale: 1 / 1000),
                               title: String(localized: "Production solaire"),
                               color: solarColor, unit: "kW", hover: hover)
                     .equatable()
@@ -246,7 +246,7 @@ struct DayCurvesView: View {
     /// Production solaire du jour : mesurée en trait plein, prévue en
     /// pointillés sur toute la journée — l'écart se lit directement.
     private var todaySolarCard: some View {
-        let measured = curves.map { Self.runs($0.solar.means, scale: 1 / 1000) } ?? []
+        let measured = curves.map { measuredRuns($0.solar.means, scale: 1 / 1000) } ?? []
         return MetricCard(title: "Production solaire", systemImage: "sun.max.fill") {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
@@ -291,7 +291,7 @@ struct DayCurvesView: View {
                     total("Déchargé", Format.kilowattHours(curves.dischargedWh), alignment: .trailing)
                 }
                 // Stockée décharge > 0 ; affichée charge en haut, décharge en bas.
-                DayCurveChart(day: day, runs: Self.runs(curves.battery.means, scale: -1 / 1000),
+                DayCurveChart(day: day, runs: measuredRuns(curves.battery.means, scale: -1 / 1000),
                               title: String(localized: "Batterie : charge au-dessus de zéro, décharge en dessous"),
                               color: batteryColor, unit: "kW", signedAxis: true,
                               forecast: todayForecast?.battery ?? [], now: todayForecast?.now, hover: hover)
@@ -323,7 +323,7 @@ struct DayCurvesView: View {
                         total("Maximum", "\(Int(high.rounded())) %", detail: stored(high), alignment: .trailing)
                     }
                 }
-                DayCurveChart(day: day, runs: Self.runs(curves.soc.means),
+                DayCurveChart(day: day, runs: measuredRuns(curves.soc.means),
                               title: String(localized: "Niveau de batterie"),
                               color: socColor, unit: "%", fixedDomain: 0...100,
                               capacityWh: capacity,
@@ -351,7 +351,7 @@ struct DayCurvesView: View {
                             .help("Écart avec la veille")
                     }
                 }
-                DayCurveChart(day: day, runs: Self.runs(curves.home.means, scale: 1 / 1000),
+                DayCurveChart(day: day, runs: measuredRuns(curves.home.means, scale: 1 / 1000),
                               title: String(localized: "Consommation"),
                               color: homeColor, unit: "kW",
                               forecast: todayForecast?.home ?? [], now: todayForecast?.now, hover: hover)
@@ -367,7 +367,7 @@ struct DayCurvesView: View {
                 let gridForecast = todayForecast?.grid ?? []
                 if !curves.grid.isEmpty || !gridForecast.isEmpty {
                     total("Du réseau", Format.kilowattHours(curves.gridToHomeWh))
-                    DayCurveChart(day: day, runs: Self.runs(curves.grid.means),
+                    DayCurveChart(day: day, runs: measuredRuns(curves.grid.means),
                                   title: String(localized: "Réseau"),
                                   color: gridColor, unit: "W",
                                   forecast: gridForecast, now: todayForecast?.now, hover: hover)
@@ -402,7 +402,7 @@ struct DayCurvesView: View {
             MetricCard(title: "Autosuffisance", systemImage: "leaf.fill") {
                 VStack(alignment: .leading, spacing: 10) {
                     total("de la consommation sans le réseau", Format.percent(ratio))
-                    DayCurveChart(day: day, runs: Self.runs(curves.selfSufficiencyMeans, scale: 100),
+                    DayCurveChart(day: day, runs: measuredRuns(curves.selfSufficiencyMeans, scale: 100),
                                   title: String(localized: "Autosuffisance"),
                                   color: batteryColor, unit: "%", fixedDomain: 0...100, hover: hover)
                         .equatable()
@@ -474,6 +474,12 @@ struct DayCurvesView: View {
 
     // MARK: - Données (pur)
 
+    /// Segments mesurés du jour affiché, placés sur son axe des heures réelles
+    /// (23 ou 25 h aux changements d'heure).
+    private func measuredRuns(_ means: [Double?], scale: Double = 1) -> [[Double?]] {
+        Self.runs(DayAxis(day: day).values(means), scale: scale)
+    }
+
     /// Tranches contiguës mesurées, en points datés : une coupure par trou.
     static func runs(_ means: [Double?], scale: Double = 1) -> [[Double?]] {
         // Conservé sous forme de tableau aligné sur les tranches : le graphe
@@ -522,7 +528,7 @@ final class HoverState {
 /// vue parente est réévaluée sans que sa courbe ait changé.
 struct DayCurveChart: View, Equatable {
     let day: String
-    /// Une entrée par segment mesuré, alignée sur les 288 tranches.
+    /// Une entrée par segment mesuré, alignée sur les tranches de `DayAxis`.
     let runs: [[Double?]]
     /// Titre lu par VoiceOver (description du graphique).
     let title: String
@@ -546,11 +552,11 @@ struct DayCurveChart: View, Equatable {
             && lhs.hover === rhs.hover
     }
 
-    /// Minuit du jour affiché. Lu une seule fois par rendu et passé aux
-    /// calculs : `Monitor.date(fromDayKey:)` passe par un DateFormatter, et la
+    /// Axe du jour affiché. Lu une seule fois par rendu et passé aux
+    /// calculs : `DayAxis` passe par un DateFormatter, et la
     /// 3.0.2 le rappelait pour chaque point — 30 % du fil principal pendant un
     /// défilement (Instruments, 2026-12-14).
-    private var resolvedMidnight: Date { Monitor.date(fromDayKey: day) ?? Calendar.current.startOfDay(for: .now) }
+    private var resolvedAxis: DayAxis { DayAxis(day: day) }
 
     private struct Point: Identifiable {
         let id: Int
@@ -559,12 +565,12 @@ struct DayCurveChart: View, Equatable {
         let value: Double
     }
 
-    private func points(from midnight: Date) -> [Point] {
+    private func points(on axis: DayAxis) -> [Point] {
         runs.enumerated().flatMap { run, values in
             values.enumerated().compactMap { index, value in
                 value.map {
                     Point(id: run * 10_000 + index, series: "m\(run)",
-                          date: midnight.addingTimeInterval(Double(index * DayCurves.bucketMinutes * 60)),
+                          date: axis.date(ofSlot: index),
                           value: $0)
                 }
             }
@@ -572,9 +578,9 @@ struct DayCurveChart: View, Equatable {
     }
 
     var body: some View {
-        let midnight = resolvedMidnight
-        let points = points(from: midnight)
-        let domain = midnight...midnight.addingTimeInterval(24 * 3600)
+        let axis = resolvedAxis
+        let points = points(on: axis)
+        let domain = axis.domain
         // Dégradés créés une fois, pas à chaque point.
         let measuredFill = LinearGradient(colors: [color.opacity(0.28), color.opacity(0.04)],
                                           startPoint: .top, endPoint: .bottom)
@@ -621,7 +627,7 @@ struct DayCurveChart: View, Equatable {
             }
         }
         .chartXScale(domain: domain)
-        .chartXAxis { DayChartLayout.hourAxis() }
+        .chartXAxis { DayChartLayout.hourAxis(at: axis.hourMarks(every: 3)) }
         .chartYAxis {
             AxisMarks(position: .trailing) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
@@ -634,7 +640,7 @@ struct DayCurveChart: View, Equatable {
         }
         .modifier(OptionalYDomain(domain: fixedDomain))
         .modifier(SharedHover(hover: hover, domain: domain,
-                              text: { valueText(at: $0, midnight: midnight) }))
+                              text: { valueText(at: $0, axis: axis) }))
         .frame(height: DayChartLayout.height)
         .accessibilityChartDescriptor(ChartDescriptor(
             title: title, xTitle: String(localized: "Heure"), unit: unit,
@@ -644,11 +650,10 @@ struct DayCurveChart: View, Equatable {
     }
 
     /// Valeur de la tranche de 5 min survolée, « — » quand elle n'a pas été mesurée.
-    private func valueText(at date: Date, midnight: Date) -> String {
-        let bucket = Int(date.timeIntervalSince(midnight)) / (DayCurves.bucketMinutes * 60)
+    private func valueText(at date: Date, axis: DayAxis) -> String {
         var measured: String?
-        if bucket >= 0, bucket < DayCurves.bucketCount,
-           let value = runs.lazy.compactMap({ $0[bucket] }).first {
+        if let slot = axis.slot(at: date),
+           let value = runs.lazy.compactMap({ $0.indices.contains(slot) ? $0[slot] : nil }).first {
             let main = "\(Self.format(value)) \(unit)"
             measured = capacityWh.map {
                 "\(main) · \(Format.kilowattHours(BatteryPack.storedWh(percent: value, capacityWh: $0)))"
@@ -700,15 +705,23 @@ enum DayChartLayout {
             .frame(width: yLabelWidth, alignment: .trailing)
     }
 
-    static func hourAxis(every hours: Int = 3) -> some AxisContent {
-        AxisMarks(values: .stride(by: .hour, count: hours)) { value in
-            AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
-            AxisValueLabel {
-                if let date = value.as(Date.self) {
-                    // Libellé posé tel quel (fixedSize) : le format par
-                    // défaut de Charts tronquait « 00:00 » en « 00:0 ».
-                    Text(HourLabel.text(date)).fixedSize()
-                }
+    static func hourAxis(every hours: Int) -> some AxisContent {
+        AxisMarks(values: .stride(by: .hour, count: hours)) { hourMark($0) }
+    }
+
+    /// Graduations d'une journée, posées sur ses heures rondes (`DayAxis`).
+    static func hourAxis(at dates: [Date]) -> some AxisContent {
+        AxisMarks(values: dates) { hourMark($0) }
+    }
+
+    @AxisMarkBuilder
+    private static func hourMark(_ value: AxisValue) -> some AxisMark {
+        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
+        AxisValueLabel {
+            if let date = value.as(Date.self) {
+                // Libellé posé tel quel (fixedSize) : le format par
+                // défaut de Charts tronquait « 00:00 » en « 00:0 ».
+                Text(HourLabel.text(date)).fixedSize()
             }
         }
     }
