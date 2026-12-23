@@ -94,6 +94,13 @@ final class ProjectionsModel {
         return BatteryReading(collector: now)
     }
 
+    /// En pause alors que le relevé est revenu : recalculer sans attendre la
+    /// boucle d'une minute (retour au premier plan, niveau inchangé).
+    func canResume(_ source: NowModel) -> Bool {
+        guard case .paused = status else { return false }
+        return Self.liveBattery(source) != nil
+    }
+
     /// Boucle d'une minute, tant que l'écran est affiché.
     func run(source: NowModel) async {
         while !Task.isCancelled {

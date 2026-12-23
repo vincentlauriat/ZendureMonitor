@@ -77,34 +77,44 @@ extension DemoData {
     }
 
     /// Les `count` jours entiers qui précèdent aujourd'hui (le plus récent
-    /// d'abord) : soleil en cloche, pointes du matin et du soir, batterie de
-    /// 9,6 kWh qui charge le surplus et couvre la maison jusqu'à sa réserve.
+    /// d'abord).
     static func recentDays(count: Int = 7, now: Date = Date()) -> [DayCurves] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         return (1...count).compactMap { offset in
-            guard let start = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            var day = DayCurves(day: DayKey.string(from: start))
-            var soc = 40.0 + Double(offset % 3) * 5
-            let peak = 1700 + 500 * sin(Double(offset))
-            for minute in stride(from: 0, to: 24 * 60, by: 5) {
-                let hour = Double(minute) / 60
-                let solar = max(0, sin((hour - 8) / 9 * .pi)) * peak
-                let peaks: Double = (hour > 6.5 && hour < 8.5 ? 900 : 0) + (hour > 18 && hour < 22 ? 600 : 0)
-                let home = 320 + peaks
-                var battery = 0.0
-                if solar > home, soc < 100 {
-                    battery = -min(solar - home, 1200)
-                } else if solar < home, soc > 10 {
-                    battery = min(home - solar, 800)
-                }
-                let grid = max(0, home - solar - max(battery, 0))
-                day.ingest(.init(solar: solar, home: home, battery: battery, soc: soc, gridToHome: grid),
-                           at: start.addingTimeInterval(Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
-                // 9 600 Wh : 96 Wh par point de niveau.
-                soc = min(100, max(10, soc - battery * 5 / 60 / 96))
-            }
-            return day
+            calendar.date(byAdding: .day, value: -offset, to: today)
+                .flatMap { measuredDay(DayKey.string(from: $0), now: now) }
         }
+    }
+
+    /// Un jour fictif, arrêté à maintenant si c'est aujourd'hui : soleil en
+    /// cloche, pointes du matin et du soir, batterie de 9,6 kWh qui charge le
+    /// surplus et couvre la maison jusqu'à sa réserve.
+    static func measuredDay(_ key: String, now: Date = Date()) -> DayCurves? {
+        guard let start = DayKey.date(from: key), start <= now else { return nil }
+        let calendar = Calendar.current
+        let offset = calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: now)).day ?? 0
+        let end = offset == 0 ? Int(now.timeIntervalSince(start) / 60) : 24 * 60
+        var day = DayCurves(day: key)
+        var soc = 40.0 + Double(offset % 3) * 5
+        let peak = 1700 + 500 * sin(Double(offset))
+        for minute in stride(from: 0, to: min(end, 24 * 60), by: 5) {
+            let hour = Double(minute) / 60
+            let solar = max(0, sin((hour - 8) / 9 * .pi)) * peak
+            let peaks: Double = (hour > 6.5 && hour < 8.5 ? 900 : 0) + (hour > 18 && hour < 22 ? 600 : 0)
+            let home = 320 + peaks
+            var battery = 0.0
+            if solar > home, soc < 100 {
+                battery = -min(solar - home, 1200)
+            } else if solar < home, soc > 10 {
+                battery = min(home - solar, 800)
+            }
+            let grid = max(0, home - solar - max(battery, 0))
+            day.ingest(.init(solar: solar, home: home, battery: battery, soc: soc, gridToHome: grid),
+                       at: start.addingTimeInterval(Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
+            // 9 600 Wh : 96 Wh par point de niveau.
+            soc = min(100, max(10, soc - battery * 5 / 60 / 96))
+        }
+        return day
     }
 }

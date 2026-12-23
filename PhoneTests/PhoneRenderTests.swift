@@ -28,18 +28,73 @@ final class PhoneRenderTests: XCTestCase {
         return model
     }
 
-    func testRenderMeasuresWeek() throws {
-        try render(PeriodBars(rows: DemoData.totals(days: (1...7).map { "2026-12-1\($0)" }))
-            .padding(), size: CGSize(width: 382, height: 320), name: "measures-week")
+    private func measures(_ period: MeasuresScreen.Period, day: Date, curves: DayCurves? = nil,
+                          totals: [String: DayTotals]? = nil, forecast: TodayForecast? = nil, note: String? = nil,
+                          size: CGSize, touch: TouchedTime = TouchedTime()) -> MeasuresContent {
+        MeasuresContent(period: .constant(period), anchor: .constant(day), curves: curves, totals: totals,
+                        isLoaded: true, forecast: forecast, forecastNote: note, capacityWh: 9600,
+                        size: size, scrolls: false, touch: touch)
     }
 
-    /// Dates sous les bâtons : ni répétées (un ou deux jours) ni coupées (mois).
-    func testRenderMeasuresByNumberOfDays() throws {
-        for count in [1, 2, 31] {
-            let days = (1...count).map { String(format: "2026-12-%02d", $0) }
-            try render(PeriodBars(rows: DemoData.totals(days: days)).padding(),
-                       size: CGSize(width: 382, height: 320), name: "measures-\(count)-days")
+    /// Aujourd'hui à 11 h : mesuré, prévision en pointillés, heure touchée.
+    func testRenderMeasuresToday() throws {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let now = midnight.addingTimeInterval(11 * 3600)
+        let day = try XCTUnwrap(DemoData.measuredDay(DayKey.string(from: now), now: now))
+        let settings = DemoData.settings()
+        let forecast = ProjectionCalculator.result(ProjectionSource(
+            now: now, latitude: settings.latitude, longitude: settings.longitude, arrays: settings.arrays,
+            hourlyCloud: DemoData.weather(now: now).hourlyCloud, weatherError: nil,
+            recentDays: DemoData.recentDays(now: now), todayCurves: day,
+            battery: BatteryReading(electricLevel: day.soc.means.compactMap { $0 }.last, batteryCapacityWh: 9600))).today
+        XCTAssertTrue(forecast.hasSimulation)
+        let closed = CGSize(width: 382, height: 1980)
+        try render(measures(.day, day: now, curves: day, forecast: forecast, size: closed), size: closed, name: "measures-today")
+        let touch = TouchedTime()
+        touch.date = midnight.addingTimeInterval(9.5 * 3600)
+        let open = CGSize(width: 867, height: 1080)
+        try render(measures(.day, day: now, curves: day, forecast: forecast, size: open, touch: touch),
+                   size: open, name: "measures-today-open")
+        let large = CGSize(width: 382, height: 3900)
+        try render(measures(.day, day: now, curves: day, forecast: forecast, size: large)
+            .environment(\.dynamicTypeSize, .accessibility3), size: large, name: "measures-today-ax3")
+    }
+
+    /// Jour passé sans Smart CT, avec un trou de deux heures.
+    func testRenderMeasuresPastDayWithoutMeter() throws {
+        var curves = DayCurves(day: "2026-12-14")
+        for minute in stride(from: 0, to: 24 * 60, by: 5) where !(600..<720).contains(minute) {
+            let solar = max(0, sin((Double(minute) / 60 - 8) / 9 * .pi)) * 1800
+            curves.ingest(.init(solar: solar, home: 420, battery: 420 - solar, soc: 50),
+                          at: Date(timeIntervalSince1970: Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
         }
+        let size = CGSize(width: 382, height: 1500)
+        try render(measures(.day, day: DayKey.date(from: "2026-12-14")!, curves: curves, size: size),
+                   size: size, name: "measures-past-no-meter")
+    }
+
+    func testRenderMeasuresPeriods() throws {
+        let anchor = DayKey.date(from: "2026-11-18")!
+        let closed = CGSize(width: 382, height: 1620)
+        for period in [MeasuresScreen.Period.week, .month, .year] {
+            var totals: [String: DayTotals] = [:]
+            // Un jour sur neuf manque : un trou, pas un zéro.
+            for (index, row) in DemoData.totals(days: MeasuresRange(period: period, anchor: anchor).days).enumerated()
+            where index % 9 != 3 { totals[row.day] = row }
+            try render(measures(period, day: anchor, totals: totals, size: closed), size: closed,
+                       name: "measures-\(period.rawValue)")
+            if period == .month {
+                let open = CGSize(width: 867, height: 1000)
+                try render(measures(period, day: anchor, totals: totals, size: open), size: open, name: "measures-month-open")
+            }
+            if period == .week {
+                let large = CGSize(width: 382, height: 3000)
+                try render(measures(period, day: anchor, totals: totals, size: large)
+                    .environment(\.dynamicTypeSize, .accessibility3), size: large, name: "measures-week-ax3")
+            }
+        }
+        try render(measures(.week, day: anchor, totals: [:], size: closed),
+                   size: CGSize(width: 382, height: 300), name: "measures-week-empty")
     }
 
     /// Jour passé, avec un trou de deux heures : la ligne s'y coupe.
@@ -109,10 +164,6 @@ final class PhoneRenderTests: XCTestCase {
         try render(DayChart(curves: model.curves, height: 180).padding()
             .environment(\._accessibilityDifferentiateWithoutColor, true),
                    size: CGSize(width: 382, height: 320), name: "day-chart-without-color")
-        try render(PeriodBars(rows: DemoData.totals(days: (1...7).map { "2026-12-1\($0)" })).padding()
-            .environment(\.dynamicTypeSize, .accessibility3)
-            .environment(\._accessibilityDifferentiateWithoutColor, true),
-                   size: CGSize(width: 382, height: 640), name: "measures-week-ax3")
     }
 
     func testRenderProjectionsAtAccessibilitySize() async throws {

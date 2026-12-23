@@ -77,7 +77,7 @@ Les valeurs sont fictives.
 | Section | Fermé | Ouvert | À demi plié | Version |
 | --- | --- | --- | --- | --- |
 | Maintenant | Batterie, puissances, autosuffisance, courbe du jour | Sankey et courbe côte à côte | Un bloc de chaque côté du pli | 1 |
-| Mesures (avec Historique) | Une courbe à la fois, choix de la période | Courbes et totaux ensemble | Courbe en haut, sélection en bas | 1 |
+| Mesures (avec Historique) | Les cartes du Mac l’une sous l’autre, choix de la période | Les mêmes cartes sur deux colonnes, de part et d’autre du pli | Courbe en haut, sélection en bas | 1 |
 | Projections | Verdict et niveau prévu | Courbe et scénarios visibles ensemble | Courbe en haut, réglages en bas | 1 |
 | Appareils et réglages | Liste puis détail | Liste et détail | Comportement standard | 1 |
 | Soleil (3D) | Course du soleil simplifiée | Scène 3D et inspecteur | À étudier | 2 |
