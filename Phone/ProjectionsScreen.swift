@@ -31,6 +31,9 @@ struct ProjectionsScreen: View {
             .onChange(of: source.status == .live ? source.now.flatMap { BatteryReading(collector: $0) } : nil) {
                 model.batteryChanged(source: source)
             }
+            .onChange(of: model.canResume(source)) { _, resumes in
+                if resumes { model.batteryChanged(source: source) }
+            }
         }
     }
 }

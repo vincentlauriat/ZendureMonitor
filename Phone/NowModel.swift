@@ -54,6 +54,8 @@ final class NowModel {
         }
     }
     private(set) var hasToken: Bool
+    /// Change à chaque jeton enregistré : les écrans rechargent ce qui avait été refusé.
+    private(set) var tokenRevision = 0
     private(set) var now: CollectorNow?
     private(set) var curves: DayCurves?
     private(set) var status: Status = .notConfigured
@@ -108,6 +110,7 @@ final class NowModel {
             token = trimmed
         }
         hasToken = token != nil
+        tokenRevision += 1
         lastCurvesFetch = .distantPast
         WidgetCenter.shared.reloadAllTimelines()
     }

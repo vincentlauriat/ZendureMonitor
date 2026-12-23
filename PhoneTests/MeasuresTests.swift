@@ -24,6 +24,22 @@ final class MeasuresTests: XCTestCase {
         XCTAssertEqual(past.shifted(by: 1), now)
     }
 
+    /// Rouverte le lendemain, l'app passe à aujourd'hui ; un jour choisi reste.
+    func testScreenFollowsTheNewDay() {
+        let now = date("2026-12-23", hour: 8)
+        XCTAssertEqual(MeasuresRange.following(date("2026-12-22"), previousToday: "2026-12-22", now: now), now)
+        let chosen = date("2026-12-10")
+        XCTAssertEqual(MeasuresRange.following(chosen, previousToday: "2026-12-22", now: now), chosen)
+    }
+
+    func testForecastShowsBeforeTheFirstMeasure() async throws {
+        let (_, model) = await ProjectionsModelTests.demoModels()
+        let forecast = try XCTUnwrap(model.result?.today)
+        let day = DayKey.string(from: forecast.now)
+        XCTAssertEqual(DayCards(day: day, curves: nil, forecast: forecast, touch: TouchedTime()).cards.count, 1)
+        XCTAssertTrue(DayCards(day: day, curves: nil, touch: TouchedTime()).cards.isEmpty)
+    }
+
     func testReadoutJoinsMeasureAndForecast() {
         let midnight = DayKey.date(from: "2026-12-22")!
         var values = [Double?](repeating: nil, count: DayCurves.bucketCount)

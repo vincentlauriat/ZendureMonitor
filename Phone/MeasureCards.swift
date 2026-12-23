@@ -168,7 +168,10 @@ struct DayCards {
     }
 
     var cards: [AnyView] {
-        guard let curves, isMeasured else { return [] }
+        guard let curves, isMeasured else {
+            // Avant la première mesure du jour, la prévision solaire suffit.
+            return forecast?.solar.isEmpty == false ? [AnyView(solar(DayCurves(day: day)))] : []
+        }
         var cards: [AnyView] = []
         if !curves.solar.isEmpty || forecast != nil { cards.append(AnyView(solar(curves))) }
         cards.append(AnyView(battery(curves)))

@@ -61,16 +61,22 @@ struct MeasuresScreen: View {
 
     private var requestKey: String {
         let days = range.days
-        return "\(period.rawValue)|\(days.first ?? "")|\(days.last ?? "")|\(model.server)"
+        // Avec la date d'aujourd'hui : passé minuit, la veille est rechargée entière.
+        return "\(period.rawValue)|\(days.first ?? "")|\(days.last ?? "")|\(range.today)|\(model.server)"
     }
+
+    /// Relance le chargement : autre requête, retour au premier plan, autre jeton.
+    private var loadTrigger: String { "\(requestKey)|\(scenePhase == .active)|\(model.tokenRevision)" }
 
     private var isShown: Bool { loaded?.key == requestKey }
 
     /// Courbes du jour ; aujourd'hui, celles que le relevé rafraîchit chaque
     /// minute, pour que le mesuré rejoigne la prévision.
-    private var curves: DayCurves? {
-        if range.isToday, !model.isDemo, let live = model.curves, live.day == range.today, live.isValid { return live }
-        return isShown ? loaded?.curves : nil
+    private var curves: DayCurves? { liveCurves ?? (isShown ? loaded?.curves : nil) }
+
+    private var liveCurves: DayCurves? {
+        guard range.isToday, !model.isDemo, let live = model.curves, live.day == range.today, live.isValid else { return nil }
+        return live
     }
 
     var body: some View {
@@ -79,7 +85,9 @@ struct MeasuresScreen: View {
                 let remembered = lastFold.flatMap { $0.size == proxy.size ? $0.frame : nil }
                 MeasuresContent(period: $period, anchor: $anchor, curves: curves,
                                 totals: isShown ? loaded?.totals : nil,
-                                isLoaded: isShown || curves != nil, failure: failure,
+                                isLoaded: isShown || curves != nil, 
+                                // Le relevé a repris : l'échec du premier chargement ne vaut plus.
+                                failure: liveCurves != nil && model.status == .live ? nil : failure,
                                 forecast: forecast, forecastNote: range.isToday ? Self.note(projections) : nil,
                                 capacityWh: model.now.flatMap { BatteryReading(collector: $0)?.batteryCapacityWh },
                                 size: proxy.size, insets: proxy.safeAreaInsets, fold: foldFrame(in: proxy) ?? remembered)
@@ -92,7 +100,19 @@ struct MeasuresScreen: View {
             }
             .navigationTitle("Mesures")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: requestKey) { await load() }
+            .task(id: loadTrigger) {
+                guard scenePhase == .active else { return }
+                await load()
+                // Période en cours : le bâton d'aujourd'hui grandit encore.
+                while period != .day, range.days.last == range.today,
+                      (try? await Task.sleep(for: .seconds(300))) != nil {
+                    await load()
+                }
+            }
+            // Resté sur aujourd'hui, l'écran suit le changement de jour.
+            .onChange(of: range.today) { previous, _ in
+                anchor = MeasuresRange.following(anchor, previousToday: previous, now: Date())
+            }
             // La prévision ne sert qu'à aujourd'hui, et seulement à l'écran.
             .task(id: scenePhase == .active && range.isToday ? model.server : nil) {
                 guard scenePhase == .active, range.isToday else { return }
@@ -100,6 +120,9 @@ struct MeasuresScreen: View {
             }
             .onChange(of: model.status == .live ? model.now.flatMap { BatteryReading(collector: $0) } : nil) {
                 if range.isToday { projections.batteryChanged(source: model) }
+            }
+            .onChange(of: range.isToday && projections.canResume(model)) { _, resumes in
+                if resumes { projections.batteryChanged(source: model) }
             }
             .refreshable { await load() }
         }
@@ -188,6 +211,11 @@ struct MeasuresRange {
     var days: [String] {
         guard let kind = period.kind else { return [day] }
         return PeriodCalendar.dayKeys(kind, containing: anchor).filter { $0 <= today }
+    }
+
+    /// Date affichée après un changement de jour : aujourd'hui si on y était.
+    static func following(_ anchor: Date, previousToday: String, now: Date) -> Date {
+        DayKey.string(from: anchor) == previousToday ? now : anchor
     }
 
     var canMoveForward: Bool { (days.last ?? today) < today }
