@@ -44,13 +44,13 @@ Données
 - [ ] Synchroniser les mesures Smart CT et SolarFlow. *Commencé : l’autosuffisance n’utilise que des mesures de la même source.*
 - [ ] Signaler les données manquantes ou partielles dans l’historique. *Commencé : fait pour l’autosuffisance seulement.*
 - [ ] Détecter les mesures incohérentes et les valeurs aberrantes.
-- [ ] Comprendre pourquoi le Smart CT peut cesser de répondre plusieurs jours.
+- [x] Comprendre pourquoi le Smart CT peut cesser de répondre plusieurs jours : il ne sert qu’un client à la fois, le collecteur le lit désormais par Home Assistant ([#111](https://github.com/vincentlauriat/ZendureMonitor/pull/111)).
 - [x] Déduire l’énergie injectée de la consommation calculée par le collecteur, comme sur le Mac ([#91](https://github.com/vincentlauriat/ZendureMonitor/pull/91)).
-- [ ] Recentrer les jours sous le graphique mensuel.
+- [x] Recentrer les jours sous le graphique mensuel ([#109](https://github.com/vincentlauriat/ZendureMonitor/pull/109)).
 
 Code
 
-- [ ] Découper `Monitor.swift` en services spécialisés, sans dépendance à macOS pour le relevé et les calculs.
+- [ ] Découper `Monitor.swift` en services spécialisés, sans dépendance à macOS pour le relevé et les calculs. *Commencé : réparti en fichiers par domaine (`Sources/Monitoring/`), AppKit isolé au réveil ; ce n’est pas encore des services indépendants.*
 - [ ] Compiler et tester `ZendureCore` pour iOS. *Compilé en CI ([#92](https://github.com/vincentlauriat/ZendureMonitor/pull/92)) ; les tests tournent encore sur Mac seulement.*
 - [x] Ajouter au collecteur la mesure instantanée et un jeton d’accès facultatif ([#91](https://github.com/vincentlauriat/ZendureMonitor/pull/91)).
 - [ ] Corriger les avertissements de compilation Swift.

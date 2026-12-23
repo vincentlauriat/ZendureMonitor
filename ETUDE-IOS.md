@@ -154,7 +154,7 @@ La recherche n’a trouvé aucune application iPhone tierce dédiée au SolarFlo
 
 ## Avancement
 
-- Étape 0 : collecteur (`/now`, jeton, consommation corrigée, #91) et `ZendureCore` pour iOS (#92) livrés le 21 décembre 2026 ; découpage de `Monitor.swift` à faire.
+- Étape 0 : collecteur (`/now`, jeton, consommation corrigée, #91) et `ZendureCore` pour iOS (#92) livrés le 21 décembre 2026 ; `Monitor.swift` réparti par domaine dans `Sources/Monitoring/` le 23 décembre 2026.
 - Étape 1 : prototype « Maintenant » développé (dossier `Phone/`), vérifié au simulateur fermé, mi-ouvert et ouvert, et avec le vrai collecteur par Tailscale. Le pli est publié par le système en position mi-ouverte, pas toujours à plat : l’app garde le dernier pli connu. Validé par Vincent sur son iPhone Duo le 21 décembre 2026.
 - Étape 2 : sections Mesures (jour, semaine, mois) et Appareils (SolarFlow, Smart CT, santé du collecteur), onglets avec barre latérale adaptative, mode tente (afficheur permanent), cible de tests iPhone. Projections attend une décision : d’où viennent panneaux, position, capacité et limites (le Mac les détient).
 

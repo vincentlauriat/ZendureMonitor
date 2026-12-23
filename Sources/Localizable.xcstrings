@@ -2020,9 +2020,6 @@
     "pas de réponse au ping (connexion silencieuse)" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "no answer to ping (silent connection)" } } }
     },
-    "Wh" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Wh" } } }
-    },
     "Énergie %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Energy %@" } } }
     },
@@ -2250,9 +2247,6 @@
     },
     "Prise hors-réseau %@" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off-grid outlet %@" } } }
-    },
-    "Production quotidienne" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Daily production" } } }
     },
     "Prévu" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Forecast" } } }

@@ -215,8 +215,10 @@ Sources/
   Theme/EnergyPalette       one colour per source (solar amber, home blue, battery green,
                             grid orange), increased-contrast variants
   Monitor.swift             @MainActor ObservableObject: async polling loop (2–60 s, URLSession,
-                            5 s timeout), local/cloud data source switch, daily curve/peak
-                            persistence, savings, notifications
+                            5 s timeout), published state, persisted settings
+  Monitoring/               Monitor extensions, one per domain: Devices (local API, fallback host,
+                            control), Cloud, SmartCT, Collector (24/7 history and settings),
+                            Energy (daily totals, curves), Alerts, Widget, Wake (AppKit only here)
   EnergyStore.swift         actor: local history kept 2 years, one versioned JSON file per
                             month under Application Support (atomic writes, merge-only,
                             corrupt files set aside, cross-process safe), all disk work off
