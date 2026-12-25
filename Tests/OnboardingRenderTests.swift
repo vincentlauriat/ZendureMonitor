@@ -217,6 +217,32 @@ final class OnboardingRenderTests: XCTestCase {
         }
     }
 
+    /// Mois avec des jours mesurés à moitié (barres claires) et des jours sans mesure.
+    func testRenderPartialDays() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let anchor = try XCTUnwrap(Monitor.date(fromDayKey: "2026-11-15"))
+        var totals: [String: DayTotals] = [:]
+        for (index, key) in PeriodCalendar.dayKeys(.month, containing: anchor).enumerated() where index % 9 != 3 {
+            let isPartial = index % 6 == 1
+            totals[key] = DayTotals(day: key, solarWh: 0, homeWh: isPartial ? 3500 : 7000 + Double(index % 5) * 300,
+                                    chargedWh: 0, dischargedWh: 0, gridToHomeWh: 0,
+                                    homeSlots: isPartial ? 140 : 288, gridSamples: 0)
+        }
+        let root = PeriodBarChart(kind: .month, bars: PeriodCalendar.bars(.month, containing: anchor, totals: totals),
+                                  title: "Consommation", series: [
+                                      .init(name: "total", label: "Consommation", color: .blue) { $0.homeWh },
+                                  ])
+            .frame(width: 600)
+            .padding()
+            .background(Color(nsColor: .windowBackgroundColor))
+        try render(root, appearance: .darkAqua, to: "\(dir)/partial-days-dark.png")
+        try render(root, appearance: .aqua, to: "\(dir)/partial-days-light.png")
+    }
+
     /// Projections : solaire prévu et consommation type sur 24 h glissantes,
     /// puis niveau projeté avec réserve et plafond, survolés à 13:00.
     func testRenderProjectionCharts() throws {

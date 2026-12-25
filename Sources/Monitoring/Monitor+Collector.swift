@@ -162,13 +162,14 @@ extension Monitor {
     }
 
     /// Charge les courbes d'un jour depuis le collecteur (s'il est configuré).
-    /// Un jour passé ne change plus : il n'est téléchargé qu'une fois ;
+    /// Un jour passé ne change plus : il n'est téléchargé qu'une fois après sa fin ;
     /// aujourd'hui est rechargé à chaque rafraîchissement (`force`). Un
     /// collecteur ancien, sans `/curves`, est simplement ignoré.
     func loadServerCurves(day: String, force: Bool = false) async {
         let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !server.isEmpty else { return }
-        if !force, serverCurves[day] != nil { return }
+        let isOver = day < DayKey.string(from: now())
+        if !force, serverCurves[day] != nil, !(isOver && unfinishedServerCurves.contains(day)) { return }
         guard let curvesURL = URL(string: "http://\(server)/curves?day=\(day)"),
               let daysURL = URL(string: "http://\(server)/days") else { return }
         if let (data, response) = try? await collectorData(from: curvesURL),
@@ -176,6 +177,7 @@ extension Monitor {
            let curves = try? JSONDecoder().decode(DayCurves.self, from: data),
            curves.day == day, curves.isValid, isCurrentServer(server) {
             serverCurves[day] = curves
+            if isOver { unfinishedServerCurves.remove(day) } else { unfinishedServerCurves.insert(day) }
         }
         if let (data, _) = try? await collectorData(from: daysURL),
            let days = try? JSONDecoder().decode([String].self, from: data), isCurrentServer(server) {
@@ -190,15 +192,17 @@ extension Monitor {
     }
 
     /// Charge les totaux du collecteur pour `days`. Les jours passés ne
-    /// changent plus : seuls ceux qui manquent sont demandés, plus aujourd'hui.
+    /// changent plus : seuls sont demandés ceux qui manquent, ceux reçus avant leur
+    /// fin et aujourd'hui.
     /// Un collecteur ancien, sans `/totals`, est ignoré (données du Mac seules).
     func loadServerTotals(for days: [String]) async {
         let server = historyServer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !server.isEmpty, let first = days.first, let last = days.last else { return }
-        let today = todayCurves.day
+        // La date réelle : au réveil du Mac, `todayCurves` est encore à la veille.
+        let today = DayKey.string(from: now())
         guard first <= today else { return }
         let end = min(last, today)
-        let missing = days.filter { $0 <= end && ($0 == today || serverTotals[$0] == nil) }
+        let missing = days.filter { $0 <= end && ($0 == today || serverTotals[$0] == nil || unfinishedServerTotals.contains($0)) }
         guard !missing.isEmpty,
               let url = URL(string: "http://\(server)/totals?from=\(missing.first!)&to=\(missing.last!)"),
               let (data, response) = try? await collectorData(from: url),
@@ -207,6 +211,7 @@ extension Monitor {
               isCurrentServer(server) else { return }
         for row in rows where days.contains(row.day) {
             serverTotals[row.day] = row
+            if row.day < today { unfinishedServerTotals.remove(row.day) } else { unfinishedServerTotals.insert(row.day) }
         }
     }
 }

@@ -78,8 +78,8 @@ final class PeriodTotalsTests: XCTestCase {
     }
 
     func testPartialDayIsFlagged() {
-        XCTAssertTrue(totals("2026-11-30", homeSlots: 288).isComplete)
-        XCTAssertFalse(totals("2026-11-30", homeSlots: 48).isComplete)
+        XCTAssertFalse(totals("2026-11-30", homeSlots: 288).measured().isPartial)
+        XCTAssertTrue(totals("2026-11-30", homeSlots: 48).measured().isPartial)
         XCTAssertTrue(totals("2026-11-30", homeSlots: 48).isMeasured)
         XCTAssertFalse(totals("2026-11-30", homeSlots: 0).isMeasured)
     }
@@ -202,7 +202,7 @@ final class PeriodTotalsTests: XCTestCase {
             "2026-12-01": DayTotals(curves: curves("2026-12-01", slots: 0..<288, home: 300, grid: 300) { _ in true }),
             "2026-12-02": DayTotals(curves: curves("2026-12-02", slots: 0..<288) { _ in false }),
         ]
-        let summary = PeriodCalendar.summary(.week, containing: date("2026-12-01"), totals: data, today: "2026-12-02")
+        let summary = PeriodCalendar.summary(.week, containing: date("2026-12-01"), totals: data, now: at("2026-12-02", 23))
         XCTAssertEqual(try XCTUnwrap(summary.selfSufficiency), 0.25, accuracy: 0.001)
         XCTAssertEqual(summary.selfSufficiencyDays, 2)
         let bars = PeriodCalendar.bars(.week, containing: date("2026-12-01"), totals: data)
@@ -223,6 +223,83 @@ final class PeriodTotalsTests: XCTestCase {
         XCTAssertEqual(rows[0].day, "2026-11-29")
         XCTAssertEqual(rows[0].gridWh, 1.6)
         XCTAssertEqual(rows[0].homeSlots, 2)
+    }
+
+    // MARK: - Jours incomplets
+
+    private func at(_ day: String, _ hour: Double) -> Date { date(day).addingTimeInterval(hour * 3600) }
+
+    /// Aujourd'hui se juge sur le temps écoulé : à 8 h, 8 h de mesures suffisent.
+    func testTodayIsJudgedOnElapsedTime() {
+        let today = totals("2026-12-01", homeSlots: 96)
+        XCTAssertFalse(today.measured(now: at("2026-12-01", 8)).isPartial)
+        XCTAssertTrue(today.measured(now: at("2026-12-01", 16)).isPartial)
+        XCTAssertTrue(today.measured(now: at("2026-12-02", 1)).isPartial)
+        // Juste après minuit, quelques minutes de manque ne disent rien.
+        XCTAssertFalse(totals("2026-12-01", homeSlots: 2).measured(now: at("2026-12-01", 0.5)).isPartial)
+        XCTAssertEqual(PeriodCalendar.expectedSlots("2026-12-02", now: at("2026-12-01", 8)), 0)
+    }
+
+    /// Les 23 heures du passage à l'heure d'été ne rendent pas le jour partiel.
+    func testSpringDayIsComplete() {
+        XCTAssertFalse(totals("2026-03-29", homeSlots: 276).measured().isPartial)
+    }
+
+    func testBarsMarkPartialDaysAndMonths() {
+        let now = at("2026-12-04", 12)
+        let data = ["2026-11-30": totals("2026-11-30"), "2026-12-01": totals("2026-12-01", homeSlots: 144),
+                    "2026-12-04": totals("2026-12-04", homeSlots: 143)]
+        let week = PeriodCalendar.bars(.week, containing: date("2026-12-01"), totals: data, now: now)
+        XCTAssertEqual(week.map(\.measured.isPartial), [false, true, false, false, false, false, false])
+        // Un mois compte aussi ses jours sans aucune mesure, mais pas les jours à venir.
+        let year = PeriodCalendar.bars(.year, containing: date("2026-12-01"), totals: data, now: now)
+        XCTAssertTrue(year[10].measured.isPartial)
+        XCTAssertTrue(year[11].measured.isPartial)
+        var december: [String: DayTotals] = [:]
+        for day in 1...3 { december["2026-12-0\(day)"] = totals("2026-12-0\(day)") }
+        december["2026-12-04"] = totals("2026-12-04", homeSlots: 144)
+        XCTAssertFalse(PeriodCalendar.bars(.year, containing: now, totals: december, now: now)[11].measured.isPartial)
+    }
+
+    /// Le Smart CT décroche : le réseau est incomplet, la consommation non.
+    func testMeterGapMarksOnlyTheGrid() throws {
+        let day = DayTotals(curves: curves("2026-12-01", slots: 0..<288) { $0 < 100 })
+        XCTAssertFalse(day.measured().isPartial)
+        XCTAssertTrue(day.gridMeasured().isPartial)
+        XCTAssertEqual(try XCTUnwrap(day.meterGap()).measuredSlots, 100)
+        let bar = PeriodCalendar.bars(.week, containing: date("2026-12-01"), totals: [day.day: day])[1]
+        XCTAssertFalse(bar.measured.isPartial)
+        XCTAssertTrue(bar.gridMeasured.isPartial)
+        // Tout manque en même temps : l'avertissement du jour suffit.
+        XCTAssertNil(DayTotals(curves: curves("2026-12-01", slots: 0..<100) { _ in true }).meterGap())
+    }
+
+    /// Un Smart CT qui rate une mesure sur cinq toute la journée ne couvre aucune
+    /// tranche : c'est le pire cas, il doit être signalé.
+    func testUnstableMeterAllDayIsFlagged() throws {
+        let day = DayTotals(curves: house(samplesPerSlot: 20) { $0 % 5 != 0 })
+        XCTAssertEqual(day.matchedSlots, 0)
+        XCTAssertTrue(day.gridMeasured().isPartial)
+        XCTAssertEqual(try XCTUnwrap(day.meterGap()).measuredSlots, 0)
+        XCTAssertFalse(totals("2026-12-14", grid: 0, gridSamples: 0).gridMeasured().isPartial, "sans Smart CT, pas de barre")
+    }
+
+    /// Le soutirage retenu vient du collecteur : sa couverture aussi.
+    func testMergedGridCoverageFollowsTheBestSource() {
+        let old = totals("2026-12-14")
+        let mac = DayTotals(curves: curves("2026-12-14", slots: 0..<24) { _ in true })
+        XCTAssertFalse(old.gridMeasured().isPartial, "collecteur antérieur, sans matchedSlots")
+        XCTAssertTrue(mac.gridMeasured().isPartial)
+        XCTAssertFalse(mac.merging(old).gridMeasured().isPartial)
+        XCTAssertFalse(old.merging(mac).merging(mac).gridMeasured().isPartial)
+    }
+
+    /// 25 octobre 2026, 4 h à Paris : 5 heures réelles, 4 heures de tranches.
+    func testRepeatedHourIsExpectedOnce() throws {
+        try XCTSkipUnless(TimeZone.current.identifier == "Europe/Paris", "heure de Paris")
+        let now = at("2026-10-25", 5)
+        XCTAssertEqual(PeriodCalendar.expectedSlots("2026-10-25", now: now), 48)
+        XCTAssertFalse(totals("2026-10-25", homeSlots: 48).measured(now: now).isPartial)
     }
 
     // MARK: - Barres
@@ -257,7 +334,7 @@ final class PeriodTotalsTests: XCTestCase {
         let data = ["2026-11-30": totals("2026-11-30"),
                     "2026-12-01": totals("2026-12-01", homeSlots: 60)]
         let summary = PeriodCalendar.summary(.week, containing: date("2026-12-01"),
-                                             totals: data, today: "2026-12-01")
+                                             totals: data, now: at("2026-12-01", 20))
         XCTAssertEqual(summary.elapsedDays, 2)             // lundi et mardi
         XCTAssertEqual(summary.measuredDays, 2)
         XCTAssertEqual(summary.partialDays, 1)

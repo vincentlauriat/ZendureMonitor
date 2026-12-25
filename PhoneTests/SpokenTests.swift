@@ -79,6 +79,14 @@ final class SpokenTests: XCTestCase {
         XCTAssertEqual(PeriodBarChart.summary(kind: .week, bars: weekBars([]), series: [produced], unit: .kilowattHours), "")
     }
 
+    func testPeriodSummaryNamesPartialDays() {
+        let day = DayTotals(day: "2026-12-14", solarWh: 1000, homeWh: 2000, chargedWh: 0, dischargedWh: 0,
+                            gridToHomeWh: 0, homeSlots: 100, gridSamples: 0)
+        let bars = PeriodCalendar.bars(.week, containing: DayKey.date(from: "2026-12-14")!, totals: [day.day: day])
+        XCTAssertTrue(PeriodBarChart.summary(kind: .week, bars: bars, series: [.init(name: "Produit") { $0.solarWh.map { $0 / 1000 } }],
+                                             unit: .kilowattHours).contains("lundi 14 décembre, mesuré en partie"))
+    }
+
     func testPeriodSummaryOfOneDayGivesItsValueNotARange() {
         var row = DemoData.totals(days: ["2026-12-14"])[0]
         row.dischargedWh = 3120

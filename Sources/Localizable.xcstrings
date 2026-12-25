@@ -1801,8 +1801,20 @@
     "· dont %lld partiels" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "· %lld partial" } } }
     },
-    "Jours mesurés sur moins de 90 % de la journée (Mac en veille, collecteur arrêté…)" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Days measured over less than 90% of the day (Mac asleep, collector stopped…)" } } }
+    "Jours mesurés sur moins de 90 % du temps (Mac en veille, collecteur arrêté…)" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Days measured less than 90% of the time (Mac asleep, collector stopped…)" } } }
+    },
+    "Mesuré en partie : moins de 90 % du temps" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Partly measured: less than 90% of the time" } } }
+    },
+    "%@, mesuré en partie" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@, partly measured" } } }
+    },
+    "Mesuré %@ sur %@ : les totaux de ce jour sont incomplets." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured %1$@ out of %2$@: totals for this day are incomplete." } } }
+    },
+    "Smart CT fiable %@ sur %@ : le soutirage est incomplet." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT reliable %1$@ out of %2$@: grid draw is incomplete." } } }
     },
     "Aucune mesure sur cette période : les totaux viennent de l'app et du collecteur 24/7." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No measurements in this period: totals come from the app and the 24/7 collector." } } }

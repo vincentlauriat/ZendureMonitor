@@ -77,6 +77,10 @@ final class Monitor: ObservableObject {
     @Published var serverTotals: [String: DayTotals] = [:] {
         didSet { energyRevision += 1 }
     }
+    /// Jours reçus du collecteur avant leur fin : à redemander une fois passés
+    /// (le Mac a pu dormir jusqu'au lendemain).
+    var unfinishedServerCurves: Set<String> = []
+    var unfinishedServerTotals: Set<String> = []
     @Published var serverCurveDays: [String] = [] {
         didSet { energyRevision += 1 }
     }
