@@ -340,11 +340,9 @@ private struct TodayCard: View {
 
     var body: some View {
         let curves = monitor.mergedTodayCurves
-        let midnight = Monitor.date(fromDayKey: curves.day) ?? Calendar.current.startOfDay(for: .now)
-        let nextMidnight = Calendar.current.date(byAdding: .day, value: 1, to: midnight)
-            ?? midnight.addingTimeInterval(24 * 3600)
-        let solar = Self.points(curves.solar.means, series: "solar", from: midnight)
-        let home = Self.points(curves.home.means, series: "home", from: midnight)
+        let axis = DayAxis(day: curves.day)
+        let solar = Self.points(curves.solar.means, series: "solar", on: axis)
+        let home = Self.points(curves.home.means, series: "home", on: axis)
         // Même prévision que Mesures et Soleil, calée sur les jours mesurés.
         let forecast = (projections.snapshot?.today.solar ?? []).map {
             Point(id: "f\($0.date.timeIntervalSince1970)", series: "forecast", date: $0.date, kw: $0.value)
@@ -356,7 +354,7 @@ private struct TodayCard: View {
                     .foregroundStyle(.secondary)
             } else {
                 selfSufficiency(DayTotals(curves: curves).selfSufficiency)
-                chart(solar: solar, home: home, forecast: forecast, domain: midnight...nextMidnight)
+                chart(solar: solar, home: home, forecast: forecast, axis: axis)
                 HStack(spacing: 16) {
                     legend("Solaire", color: EnergyPalette.solar, dashed: false)
                     legend("Maison", color: EnergyPalette.home, dashed: false)
@@ -391,7 +389,7 @@ private struct TodayCard: View {
         }
     }
 
-    private func chart(solar: [Point], home: [Point], forecast: [Point], domain: ClosedRange<Date>) -> some View {
+    private func chart(solar: [Point], home: [Point], forecast: [Point], axis: DayAxis) -> some View {
         Chart {
             ForEach(solar) { point in
                 AreaMark(x: .value("Heure", point.date), y: .value("kW", point.kw),
@@ -419,9 +417,9 @@ private struct TodayCard: View {
                 .foregroundStyle(Color.primary.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 1))
         }
-        .chartXScale(domain: domain)
+        .chartXScale(domain: axis.domain)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 3)) { _ in
+            AxisMarks(values: axis.hourMarks(every: 3)) { _ in
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.hour())
             }
@@ -456,11 +454,10 @@ private struct TodayCard: View {
         .accessibilityHidden(true)
     }
 
-    private static func points(_ means: [Double?], series: String, from midnight: Date) -> [Point] {
-        means.enumerated().compactMap { index, value in
+    private static func points(_ means: [Double?], series: String, on axis: DayAxis) -> [Point] {
+        axis.values(means).enumerated().compactMap { index, value in
             guard let value else { return nil }
-            let date = midnight.addingTimeInterval(Double(index * DayCurves.bucketMinutes * 60))
-            return Point(id: "\(series)\(index)", series: series, date: date, kw: max(0, value) / 1000)
+            return Point(id: "\(series)\(index)", series: series, date: axis.date(ofSlot: index), kw: max(0, value) / 1000)
         }
     }
 }

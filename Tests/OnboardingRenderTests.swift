@@ -192,6 +192,31 @@ final class OnboardingRenderTests: XCTestCase {
         try render(root, appearance: .darkAqua, to: "\(dir)/soc-kwh-dark.png")
     }
 
+    /// Changements d'heure (23 et 25 h) : production maximale à 14:00, heure survolée.
+    func testRenderClockChangeDays() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let solar: [Double?] = (0..<DayCurves.bucketCount).map { bucket -> Double? in
+            let hour = Double(bucket) / 12
+            let distance: Double = abs(hour - 14)
+            return max(0, 1 - distance / 5) * 1.8
+        }
+        for (day, elapsed) in [("2026-03-29", 13.0), ("2026-10-25", 15.0)] {
+            let axis = DayAxis(day: day)
+            let hover = HoverState()
+            hover.date = axis.midnight.addingTimeInterval(elapsed * 3600)
+            let root = DayCurveChart(day: day, runs: DayCurvesView.runs(solar, on: axis), title: "Production solaire",
+                                     color: .orange, unit: "kW", hover: hover)
+                .frame(width: 600)
+                .padding()
+                .background(Color(nsColor: .windowBackgroundColor))
+            try render(root, appearance: .darkAqua, to: "\(dir)/clock-change-\(day).png")
+        }
+    }
+
     /// Projections : solaire prévu et consommation type sur 24 h glissantes,
     /// puis niveau projeté avec réserve et plafond, survolés à 13:00.
     func testRenderProjectionCharts() throws {
