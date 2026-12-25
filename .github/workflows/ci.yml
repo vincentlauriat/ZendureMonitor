@@ -5,13 +5,28 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run in progress; main runs always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
+  collector:
+    name: Collector tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest Scripts/collector/test_collector.py
+
   build-test:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Collector tests
-        run: python3 -m unittest Scripts/collector/test_collector.py
+      - uses: actions/checkout@v7
       - name: Install xcodegen
         run: brew install xcodegen
       - name: Generate project
@@ -24,8 +39,31 @@ jobs:
         run: >
           xcodebuild -project ZendureMonitor.xcodeproj -scheme ZendureMonitor
           -configuration Debug test CODE_SIGNING_ALLOWED=NO
-      - name: Build ZendureCore for iOS
-        working-directory: Packages/ZendureCore
+
+  # The runner lacks the iOS 27.1 SDK: DUO_SDK is left out, so the code that
+  # calls the iPhone Duo APIs is not compiled here.
+  iphone:
+    name: iPhone app
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick a simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          phones = [(r, d["udid"]) for r, ds in runtimes.items() if ".iOS-" in r
+                    for d in ds if d["name"].startswith("iPhone")]
+          key = lambda p: [int(n) for n in p[0].split(".iOS-")[1].split("-")]
+          print(max(phones, key=key)[1])')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Test
         run: >
-          xcodebuild -scheme ZendureCore -destination 'generic/platform=iOS Simulator'
-          build CODE_SIGNING_ALLOWED=NO
+          xcodebuild -project ZendureMonitor.xcodeproj -scheme ZendureMonitorPhone
+          -destination "platform=iOS Simulator,id=$SIMULATOR"
+          test CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG

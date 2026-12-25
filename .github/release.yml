@@ -1,0 +1,13 @@
+# Sections of the release notes GitHub generates from merged pull requests.
+changelog:
+  exclude:
+    labels: [ci]
+  categories:
+    - title: Nouveautés
+      labels: [enhancement]
+    - title: Corrections
+      labels: [bug]
+    - title: Documentation
+      labels: [documentation]
+    - title: Autres changements
+      labels: ['*']

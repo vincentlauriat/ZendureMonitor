@@ -1,0 +1,53 @@
+name: Signaler un problème / Bug report
+description: Quelque chose ne fonctionne pas comme prévu. English is welcome.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce dépôt est public : masquez adresses IP, numéros de série, clés, jetons et position avant d'envoyer.
+        *This repository is public: remove IP addresses, serial numbers, keys, tokens and location first.*
+  - type: dropdown
+    id: app
+    attributes:
+      label: Application / App
+      options: [Mac, iPhone, Collecteur / Collector, Widget]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 3.5.1
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: macOS ou iOS / OS version
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connexion / Connection
+      options: [Réseau local / Local network, Cloud Zendure, Home Assistant, Collecteur / Collector, Je ne sais pas / Not sure]
+  - type: input
+    id: device
+    attributes:
+      label: Appareil / Device
+      placeholder: SolarFlow 2400 Pro, Smart CT…
+  - type: textarea
+    id: actual
+    attributes:
+      label: Que se passe-t-il ? / What happens?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Qu'attendiez-vous ? / What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour le reproduire, captures / Steps, screenshots
