@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 import ZendureCore
 
@@ -978,6 +980,44 @@ final class MonitorBehaviourTests: XCTestCase {
         XCTAssertEqual(monitor.serverTotals[day]?.homeSlots, 288)
         XCTAssertEqual(transport.count("http://srv/totals?from=\(day)&to=\(day)"), 2)
         XCTAssertEqual(transport.count("http://srv/curves?day=\(day)"), 2)
+    }
+
+    /// Vue Jour d'un jour mesuré en partie : durée sous la date, note du Smart CT.
+    func testRenderPartialDayView() async throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENDER_ONBOARDING"] == "1", "RENDER_ONBOARDING=1 pour produire les PNG")
+        let dir = try XCTUnwrap(env["RENDER_DIR"], "RENDER_DIR manquant")
+        let monitor = makeCollectorMonitor { _ in }
+        let day = dayKey(-1)
+        var curves = DayCurves(day: day)
+        for minute in stride(from: 6 * 60, to: 24 * 60, by: 5) {
+            let solar = max(0, sin((Double(minute) / 60 - 6) / 14 * .pi)) * 1800
+            let meter: Double? = (12 * 60..<16 * 60).contains(minute) ? nil : max(0, 420 - solar)
+            curves.ingest(.init(solar: solar, home: 420, battery: 0, gridToHome: meter),
+                          at: Date(timeIntervalSince1970: Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
+        }
+        monitor.serverCurves[day] = curves
+        HistoryNavigation.shared.pendingDay = day
+
+        let root = DayCurvesView()
+            .environmentObject(monitor)
+            .environmentObject(ProjectionService(monitor: monitor, defaults: defaults))
+            .padding()
+            .frame(width: 700, height: 1700, alignment: .top)
+            .background(Color(nsColor: .windowBackgroundColor))
+        let host = NSHostingView(rootView: root)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 1700),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = host
+        window.layoutIfNeeded()
+        // Les courbes sont chargées par une tâche de la vue.
+        for _ in 0..<20 { try await Task.sleep(for: .milliseconds(50)) }
+        host.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        try png.write(to: URL(fileURLWithPath: "\(dir)/partial-day-view.png"))
     }
 
     func testCollectorMergeKeepsPerDayMax() async {

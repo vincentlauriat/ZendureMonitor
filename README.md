@@ -18,6 +18,8 @@ New in 3.0: a **new Mac app built around one main window** with a sidebar (*Now*
 
 New in 3.4: the Mac **shares the installation** (rounded location, panel arrays, learnt solar correction) with the 24/7 collector so the upcoming iPhone app can compute the same **Projections**; without a weather forecast, Projections simulates a **clear sky** and says so; optional **collector token**. See the [3.4 release notes](release/release-notes-3.4.0.md).
 
+New in 3.6: *Measurements* shows which values are **incomplete** — a day or month measured less than 90% of the time has a faded bar, and the Day view says how long was measured; day charts and the Sun scene follow the real 23 or 25 hours of **clock-change days**. See the [3.6 release notes](release/release-notes-3.6.0.md).
+
 New in 3.5: an optional **peak / off-peak tariff** priced hour by hour in *Projections*, with a simulated **off-peak grid charging** scenario; a **« Cloud: read-only »** badge and an *Adjust Limits…* shortcut on *Now*; today's projections include the collector's measurements. See the [3.5 release notes](release/release-notes-3.5.0.md). 3.5.1 puts the day numbers of the Month chart back under their bars and lets the collector read the Smart CT [through Home Assistant](release/release-notes-3.5.1.md).
 
 New in 3.3: **self-sufficiency** — the share of consumption covered without the grid — in *Now* and in *Measurements* (day curve, then one bar per day or month, past days included; Smart CT required); the Today chart, the daily grid total and the widget curves now include the **24/7 collector**'s measurements; a shorter **Connection** pane with *Advanced options*. See the [3.3 release notes](release/release-notes-3.3.0.md).

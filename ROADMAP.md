@@ -1,6 +1,6 @@
 # Roadmap — Zendure Monitor
 
-Mise à jour du 25 décembre 2026, après la publication de la version 3.5.1. Le suivi au quotidien se fait dans les [issues](https://github.com/vincentlauriat/ZendureMonitor/issues).
+Mise à jour du 25 décembre 2026, après la publication de la version 3.6.0. Le suivi au quotidien se fait dans les [issues](https://github.com/vincentlauriat/ZendureMonitor/issues).
 
 Faire évoluer Zendure Monitor vers un assistant énergétique personnel tout en conservant une application macOS native, complétée par une version iPhone, des calculs locaux et transparents et un accès au cloud facultatif.
 
