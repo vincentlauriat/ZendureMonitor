@@ -46,20 +46,32 @@ final class HistoryService: ObservableObject {
     /// mais une seule fois grâce au cache.
     private static let throttleNanoseconds: UInt64 = 150_000_000
 
-    init() {
+    /// Dépendances remplacées dans les tests : réseau, trousseau, cache, heure.
+    struct Dependencies {
+        var data: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+        var secret: (String) -> String? = { KeychainHelper.read(account: $0) }
+        var loadCache: (String) -> [EnergyDay] = { HistoryCache.load(deviceId: $0) }
+        var saveCache: ([EnergyDay], String) -> Void = { HistoryCache.save($0, deviceId: $1) }
+        var now: () -> Date = { Date() }
+    }
+
+    private let dependencies: Dependencies
+
+    init(dependencies: Dependencies = Dependencies()) {
+        self.dependencies = dependencies
         if isConfigured { phase = .idle }
     }
 
     var isConfigured: Bool {
-        KeychainHelper.read(account: Self.accountKeychainKey) != nil
-            && KeychainHelper.read(account: Self.passwordKeychainKey) != nil
+        dependencies.secret(Self.accountKeychainKey) != nil
+            && dependencies.secret(Self.passwordKeychainKey) != nil
     }
 
     /// E-mail du compte enregistré (affiché dans Réglages → Avancé), nil sans
     /// identifiants. Le mot de passe, lui, ne quitte jamais le trousseau.
     var accountEmail: String? {
         guard isConfigured else { return nil }
-        return KeychainHelper.read(account: Self.accountKeychainKey)
+        return dependencies.secret(Self.accountKeychainKey)
     }
 
     func saveCredentials(account: String, password: String) {
@@ -83,8 +95,8 @@ final class HistoryService: ObservableObject {
 
     /// La base API : celle du Cloud Key si configuré (même région), sinon EU.
     private var base: URL {
-        if let token = KeychainHelper.read(account: KeychainHelper.cloudKeyAccount),
-           let key = try? CloudKey.decode(token) {
+        if let token = dependencies.secret(KeychainHelper.cloudKeyAccount),
+           let key = try? CloudKey.decode(token), ZendureAppAPI.isTrusted(key.apiUrl) {
             return key.apiUrl
         }
         return ZendureAppAPI.defaultBase
@@ -99,23 +111,34 @@ final class HistoryService: ObservableObject {
             return
         }
         if case .loading = phase { return }  // déjà en cours
+        if phase == .connecting { return }
 
+        // Un jeton gardé d'un essai précédent a pu expirer : une seule
+        // reconnexion. Des identifiants refusés, eux, ne sont jamais renvoyés.
+        let reusesSession = session != nil
+        if await loadOnce(rangeDays: rangeDays), reusesSession {
+            _ = await loadOnce(rangeDays: rangeDays)
+        }
+    }
+
+    /// Vrai si le jeton a été refusé.
+    private func loadOnce(rangeDays: Int) async -> Bool {
         do {
             let session = try await ensureSession()
-            let dates = ZendureAppAPI.dateStrings(back: rangeDays)
-            guard !dates.isEmpty else { return }
+            let dates = ZendureAppAPI.dateStrings(back: rangeDays, from: dependencies.now())
+            guard !dates.isEmpty else { return false }
 
             // Plan de travail : jours manquants ou lus avant leur fin, par appareil.
             var plan: [(device: ZendureAppAPI.AppDevice, dates: [String])] = []
             for device in devices {
                 if days[device.id] == nil {
-                    days[device.id] = HistoryCache.load(deviceId: device.id)
+                    days[device.id] = dependencies.loadCache(device.id)
                 }
                 plan.append((device, EnergyDay.datesToFetch(dates, cached: days[device.id] ?? [])))
             }
             guard !plan.isEmpty else {
                 phase = .failed(String(localized: "Aucun appareil trouvé sur ce compte Zendure."))
-                return
+                return false
             }
 
             let total = plan.reduce(0) { $0 + $1.dates.count } + plan.count  // + totaux vie entière
@@ -124,6 +147,7 @@ final class HistoryService: ObservableObject {
 
             var lastDeviceError: String?
             for item in plan {
+                let doneBefore = done
                 do {
                     // Sonde d'abord les totaux vie entière : un appareil qui
                     // n'en a pas (SmartMeter…) n'a pas d'historique — inutile
@@ -143,7 +167,7 @@ final class HistoryService: ObservableObject {
                     if !ZendureAppAPI.hasEnergySignal(totals), !meaningfulDays {
                         unsupported.insert(item.device.id)
                         days[item.device.id] = []
-                        HistoryCache.save([], deviceId: item.device.id)
+                        dependencies.saveCache([], item.device.id)
                         done += item.dates.count
                         phase = .loading(done: done, total: total)
                         continue
@@ -153,8 +177,14 @@ final class HistoryService: ObservableObject {
                     phase = .loading(done: done, total: total)
 
                     var stored = days[item.device.id] ?? []
+                    // Aussi en cas d'erreur en route : les jours déjà lus restent.
+                    defer {
+                        stored.sort { $0.date < $1.date }
+                        days[item.device.id] = stored
+                        dependencies.saveCache(stored, item.device.id)
+                    }
                     for date in item.dates {
-                        let fetchedAt = Date()
+                        let fetchedAt = dependencies.now()
                         let data = try await send(
                             ZendureAppAPI.energyRequest(session: session, device: item.device, date: date),
                             label: String(localized: "Énergie \(date)")
@@ -167,9 +197,6 @@ final class HistoryService: ObservableObject {
                         phase = .loading(done: done, total: total)
                         try? await Task.sleep(nanoseconds: Self.throttleNanoseconds)
                     }
-                    stored.sort { $0.date < $1.date }
-                    days[item.device.id] = stored
-                    HistoryCache.save(stored, deviceId: item.device.id)
                     // Filet après coup : si même les jours fraîchement
                     // récupérés sont vides et les totaux aussi, l'appareil
                     // n'a réellement pas d'historique.
@@ -182,7 +209,7 @@ final class HistoryService: ObservableObject {
                 } catch {
                     // Un appareil en échec ne condamne pas les autres.
                     lastDeviceError = error.localizedDescription
-                    done += item.dates.count + 1
+                    done = doneBefore + item.dates.count + 1
                     phase = .loading(done: done, total: total)
                 }
             }
@@ -191,9 +218,11 @@ final class HistoryService: ObservableObject {
             } else {
                 phase = .idle
             }
+            return false
         } catch {
             session = nil  // jeton possiblement expiré : re-login au prochain essai
             phase = .failed(error.localizedDescription)
+            return (error as? ZendureAppAPI.APIError)?.isUnauthorized == true
         }
     }
 
@@ -218,18 +247,19 @@ final class HistoryService: ObservableObject {
     /// transformant les statuts HTTP non-2xx en erreurs lisibles.
     private func send(_ request: URLRequest, label: String) async throws -> Data {
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await dependencies.data(request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             // Masqué avant d'être tronqué : la réponse de connexion porte le jeton.
             let body = String(ZendureAppAPI.redactedBody(data).prefix(4000))
             record(label: label, request: request, status: status, responseBody: body)
             guard (200..<300).contains(status) else {
+                if status == 401 { throw ZendureAppAPI.APIError.unauthorized("HTTP 401") }
                 throw Failure(message:
                     String(localized: "\(label) : HTTP \(status) — \(String(body.prefix(300)))")
                 )
             }
             return data
-        } catch let error as Failure {
+        } catch let error where error is Failure || error is ZendureAppAPI.APIError {
             throw error
         } catch {
             record(label: label, request: request, status: 0,
@@ -259,8 +289,8 @@ final class HistoryService: ObservableObject {
 
     private func ensureSession() async throws -> ZendureAppAPI.Session {
         if let session { return session }
-        guard let account = KeychainHelper.read(account: Self.accountKeychainKey),
-              let password = KeychainHelper.read(account: Self.passwordKeychainKey) else {
+        guard let account = dependencies.secret(Self.accountKeychainKey),
+              let password = dependencies.secret(Self.passwordKeychainKey) else {
             throw Failure(message: String(localized: "Identifiants app absents du trousseau."))
         }
         phase = .connecting

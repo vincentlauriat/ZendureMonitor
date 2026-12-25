@@ -59,8 +59,8 @@ enum EnergyMetricCatalog {
 
 /// Cache disque des jours d'historique déjà récupérés — un fichier JSON par
 /// appareil dans Application Support. Évite de re-télécharger 365 jours à
-/// chaque lancement (les jours passés sont immuables, seul « aujourd'hui »
-/// est refait).
+/// chaque lancement (un jour lu après sa fin ne change plus ; les autres
+/// sont relus).
 enum HistoryCache {
     private static var directory: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first

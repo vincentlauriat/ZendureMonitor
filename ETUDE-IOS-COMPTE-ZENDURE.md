@@ -35,7 +35,7 @@ Séries de `energy`, vérifiées par leur somme : `1`, `5`, `14` entrées solair
 
 **Forme des réponses.** Enveloppe `{code, success, msg, data}`.
 
-- `energy` : `data.solar`, `home`, `batteryInput`, `batteryOutput`, `gridInputTotal`… (Wh), et `data.data["1"…"18"]`, listes de `{dateTime: "2026-12-24 00:00", data: 163.0, source, sortNo, reason}`. Une série inutilisée a un seul élément sans date. Avec `type: 1`, `dateTime` est un jour et `data` des Wh.
+- `energy` : `data.solar`, `home`, `batteryInput`, `batteryOutput`, `gridInputTotal`… (Wh), et `data.data["1"…"18"]`, listes de `{dateTime: "2026-12-24 00:00", data: 150.0, source, sortNo, reason}`. Une série inutilisée a un seul élément sans date. Avec `type: 1`, `dateTime` est un jour et `data` des Wh.
 - `electric` : même liste dans `data.energyVos`, niveau en %. Avec `type: 1`, le niveau moyen de chaque jour.
 - `detail` : `solarInputPower`, `outputHomePower`, `packInputPower` (décharge), `outputPackPower` (charge), `gridInputPower`, `electricLevel`, `minSoc` et `socSet` (dixièmes de %), `inputLimit`, `outputLimit`, `packNum`, `packDataList`, `updateTime` (UTC).
 - Un jour sans aucune donnée, ou un Smart CT, renvoie une réponse valide sans série. Un jour à venir vaut 0 dans les totaux par jour.

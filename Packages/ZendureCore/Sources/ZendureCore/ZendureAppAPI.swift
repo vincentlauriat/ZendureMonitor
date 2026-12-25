@@ -89,6 +89,12 @@ public enum ZendureAppAPI {
 
     public static let defaultBase = URL(string: "https://app.zendure.tech/eu")!
 
+    /// Seuls serveurs à qui confier identifiants et jeton.
+    public static func isTrusted(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
+        return host == "zendure.tech" || host.hasSuffix(".zendure.tech")
+    }
+
     /// En-têtes imitant l'app iOS (relevés dans FHEM/solarflow-statuspage).
     /// Avant login : Authorization Basic constante ; après : Blade-Auth.
     public static func headers(accessToken: String?) -> [String: String] {
@@ -139,8 +145,7 @@ public enum ZendureAppAPI {
             throw APIError.incompleteLogin
         }
         let normalized = nodeRaw.hasPrefix("http") ? nodeRaw : "https://\(nodeRaw)"
-        guard let node = URL(string: normalized), node.scheme == "https",
-              let host = node.host()?.lowercased(), host == "zendure.tech" || host.hasSuffix(".zendure.tech") else {
+        guard let node = URL(string: normalized), isTrusted(node) else {
             throw APIError.untrustedNode(nodeRaw)
         }
         return Session(accessToken: token, serverNodeUrl: node)
