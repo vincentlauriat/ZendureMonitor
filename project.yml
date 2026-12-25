@@ -190,8 +190,8 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
   # Prototype iPhone / iPhone Duo (ETUDE-IOS.md, étape 1) : « Maintenant » en
-  # lecture seule, alimenté par le collecteur 24/7. Schéma à part, hors CI :
-  # le runner n'a pas le SDK iOS 27.1 des API de l'iPhone Duo (DUO_SDK).
+  # lecture seule, alimenté par le collecteur 24/7. Schéma à part ; la CI
+  # le compile sans DUO_SDK, faute du SDK iOS 27.1 des API de l'iPhone Duo.
   ZendureMonitorPhone:
     type: application
     platform: iOS
@@ -254,7 +254,7 @@ targets:
         - ZendureMonitorPhoneTests
 
   # Widget de l'app iPhone : lit lui-même `/now` sur le collecteur (adresse dans
-  # l'App Group, jeton dans le trousseau partagé). Hors CI, comme l'app.
+  # l'App Group, jeton dans le trousseau partagé).
   ZendureWidgetPhone:
     type: app-extension
     platform: iOS

@@ -1,0 +1,25 @@
+enhancement:
+  - head-branch: ['^feat/']
+bug:
+  - head-branch: ['^fix/']
+mac:
+  - changed-files:
+      - any-glob-to-any-file: ['Sources/**', 'ZendureWidget/**', 'Tests/**']
+iphone:
+  - changed-files:
+      - any-glob-to-any-file: ['Phone/**', 'PhoneWidget/**', 'PhoneTests/**']
+collecteur:
+  - changed-files:
+      - any-glob-to-any-file: 'Scripts/collector/**'
+calculs:
+  - changed-files:
+      - any-glob-to-any-file: 'Packages/ZendureCore/**'
+soleil:
+  - changed-files:
+      - any-glob-to-any-file: 'Sources/SunRoad/**'
+ci:
+  - changed-files:
+      - any-glob-to-any-file: '.github/**'
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ['docs/**', '*.md']

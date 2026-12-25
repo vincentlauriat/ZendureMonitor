@@ -339,7 +339,7 @@ Alternative for Home Assistant users: keep HA as the single LAN client of the de
 
 - **Layout by width, not posture**: one column below 600 pt (any iPhone, iPhone Duo closed: 382 × 644 pt usable); two panels when the iPhone Duo is open, split on the hinge reported by `GeometryProxy.reservedRegions(kind: .division)` (iOS 27.1). The last known fold is kept, with a 40 pt band at the window centre before the system reports one, so nothing is drawn on the crease.
 - **Accessibility**: VoiceOver reads values with their units in words and each chart as one summarised element (with an audio-graph descriptor), announces an outage once it has lasted about 12 seconds, then the recovery; tiles stack and charts grow at large Dynamic Type sizes; with *Differentiate Without Color*, day curves get distinct dashes. The app has no custom animation.
-- **Build**: scheme `ZendureMonitorPhone`, iOS 26 deployment target, built with the iOS 27.1 SDK (`DUO_SDK` compilation condition for the iPhone Duo APIs). It is not built in CI, whose runner has Xcode 26.6. `ZendureMonitorPhoneTests` covers the model and address parsing, and renders views offscreen when `TEST_RUNNER_RENDER_DIR` is set. Fold the simulator with Xcode 27's Device Hub (Closed / Partially Open / Open).
+- **Build**: scheme `ZendureMonitorPhone`, iOS 26 deployment target, built with the iOS 27.1 SDK (`DUO_SDK` compilation condition for the iPhone Duo APIs). CI builds and tests it without `DUO_SDK`, because its runner has Xcode 26.6. `ZendureMonitorPhoneTests` covers the model and address parsing, and renders views offscreen when `TEST_RUNNER_RENDER_DIR` is set. Fold the simulator with Xcode 27's Device Hub (Closed / Partially Open / Open).
 
 ## Build from source
 
@@ -388,6 +388,8 @@ The key is read by `UpdaterDelegate.allowedChannels(for:)` on every check, so no
 To publish a beta: `CHANNEL=beta ./Scripts/release.sh 3.0.0-beta.1`. The script adds the item to `appcast.xml` with its channel tag and keeps the stable item; it takes the minimum macOS from the built app's `LSMinimumSystemVersion`. A stable release rewrites the feed.
 
 ## Roadmap
+
+Work is tracked in the [issues](https://github.com/vincentlauriat/ZendureMonitor/issues) and [milestones](https://github.com/vincentlauriat/ZendureMonitor/milestones); see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Upcoming versions: [ROADMAP.md](ROADMAP.md) (French). iPhone and iPhone Duo feasibility study: [ETUDE-IOS.md](ETUDE-IOS.md) (French).
 
