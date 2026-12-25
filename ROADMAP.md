@@ -42,7 +42,7 @@ Rendre chaque chiffre affiché vérifiable, même lorsqu’un appareil ne répon
 Données
 
 - [ ] Synchroniser les mesures Smart CT et SolarFlow. *Commencé : l’autosuffisance n’utilise que des mesures de la même source.* ([#119](https://github.com/vincentlauriat/ZendureMonitor/issues/119))
-- [ ] Signaler les données manquantes ou partielles dans l’historique. *Commencé : fait pour l’autosuffisance seulement.* ([#120](https://github.com/vincentlauriat/ZendureMonitor/issues/120))
+- [x] Signaler les données manquantes ou partielles dans l’historique : barres atténuées et temps mesuré, sur Mac et iPhone ([#120](https://github.com/vincentlauriat/ZendureMonitor/issues/120))
 - [ ] Détecter les mesures incohérentes et les valeurs aberrantes. ([#121](https://github.com/vincentlauriat/ZendureMonitor/issues/121))
 - [x] Comprendre pourquoi le Smart CT peut cesser de répondre plusieurs jours : il ne sert qu’un client à la fois, le collecteur le lit désormais par Home Assistant ([#111](https://github.com/vincentlauriat/ZendureMonitor/pull/111)).
 - [x] Déduire l’énergie injectée de la consommation calculée par le collecteur, comme sur le Mac ([#91](https://github.com/vincentlauriat/ZendureMonitor/pull/91)).
