@@ -27,6 +27,9 @@ Séries de `energy`, vérifiées par leur somme : `1`, `5`, `14` entrées solair
 
 - **Justesse :** sur le 24 décembre, moyennée par 5 minutes, chaque puissance s'écarte du collecteur d'environ 1 %, et le niveau de batterie est identique.
 - **Smart CT :** aucune donnée sur ces routes.
+- **Fraîcheur de `detail` :** 46 lectures en 6 minutes, app officielle fermée : retard moyen de 3 s, 8 s au plus.
+- **Jeton refusé :** HTTP 200 avec `code: 401` dans la réponse.
+- **Total d'un seul jour :** `type: 1` avec deux dates égales rend les mêmes totaux que `type: 0`, en 2 Ko.
 - **App officielle :** jamais déconnectée depuis que l'app Mac utilise ce compte.
 - **Poids :** environ 0,7 Mo par appareil et par jour pour les minutes, 17 Ko pour un mois de totaux.
 
@@ -39,7 +42,7 @@ Séries de `energy`, vérifiées par leur somme : `1`, `5`, `14` entrées solair
 
 Les réponses réelles révèlent les habitudes du foyer : elles ne sont pas publiées. Les tests utilisent des réponses fabriquées de même forme.
 
-Non vérifié : les autres modèles (800, 1600, Hub, Hyper), les régions hors Europe, la durée du jeton, la fraîcheur de `detail` quand l'app officielle est fermée, la réponse à un jeton ou un mot de passe refusé, l'ancienneté des données par minute, les jours de changement d'heure.
+Non vérifié : les autres modèles (800, 1600, Hub, Hyper), les régions hors Europe, la durée du jeton, la réponse à un mot de passe refusé, l'ancienneté des données par minute, les jours de changement d'heure.
 
 ## Approches étudiées
 
@@ -83,7 +86,7 @@ L'écran apparaît au premier lancement et dans Réglages. Une seule source à l
 - **Conversion.** Les minutes deviennent les tranches de 5 minutes de `DayCurves`, appareils additionnés. Une minute n'est mesurée que si le niveau de batterie y est supérieur à 0 ; sinon elle est absente. Pour les totaux par jour, un jour dont le niveau moyen vaut 0 n'est pas mesuré ; pour les autres, la durée mesurée est inconnue : aucune barre n'est atténuée et l'app n'écrit pas « N jours mesurés sur M ». Les entrées solaires sont additionnées puis comparées au total `solar` : au-delà de 5 % d'écart, l'app affiche le total sans la courbe.
 - **Modèles.** Toutes les batteries du compte sont acceptées (décision de Vincent). Un modèle non vérifié porte la mention « pas encore vérifié ». Chaque courbe est comparée au total de la même grandeur ; au-delà de 5 % d'écart, seule la valeur du total est affichée.
 - **Libellés de la batterie.** `batteryOutput` est la charge, `batteryInput` la décharge (inversés aujourd'hui sur le Mac, #152).
-- **Rythme, app ouverte seulement.** État toutes les 15 s, daté par `updateTime` et non par l'heure de la demande. Le seuil « mesure ancienne » se règle après avoir mesuré la fraîcheur réelle (première tâche). Courbes du jour à l'ouverture puis toutes les 5 minutes. Un jour passé est lu une fois après sa fin et gardé ; un jour lu avant sa fin est relu (#153). Totaux par plage, jamais jour par jour. En cas d'erreur répétée, l'intervalle double jusqu'à 5 minutes.
+- **Rythme, app ouverte seulement.** État toutes les 15 s, daté par `updateTime` et non par l'heure de la demande. Le seuil actuel de 60 s pour une mesure ancienne convient. Courbes du jour à l'ouverture puis toutes les 5 minutes. Un jour passé est lu une fois après sa fin et gardé ; un jour lu avant sa fin est relu (#153). Totaux par plage, jamais jour par jour. En cas d'erreur répétée, l'intervalle double jusqu'à 5 minutes.
 - **Identifiants.** Trousseau partagé avec le widget, lisible après le premier déverrouillage, sur cet appareil seulement, sans synchronisation. HTTPS uniquement ; le jeton n'est envoyé qu'à un serveur `zendure.tech`. Jamais dans un journal, une erreur ou les réglages.
 - **Jeton refusé.** Une seule nouvelle connexion, puis arrêt avec « Reconnectez-vous ». Un mot de passe refusé n'est jamais réessayé seul, pour ne pas bloquer le compte.
 - **Région.** Europe seulement à l'étape 1, et l'écran de connexion le dit. Les autres serveurs attendent un testeur.
@@ -92,7 +95,7 @@ L'écran apparaît au premier lancement et dans Réglages. Une seule source à l
 
 ## Étapes
 
-0. **Préparer :** client partagé et corrections du Mac ; mesurer la fraîcheur de `detail` et la réponse à un jeton refusé.
+0. **Préparer :** client partagé et corrections du Mac.
 1. **Compte Zendure :** source commune, connexion, Maintenant, Mesures, Appareils, widget. Livrable seule sur TestFlight.
 2. **Batterie sur le Wi-Fi :** détection du SolarFlow et du Smart CT, sans compte. Avec un compte, le Smart CT complète Maintenant à la maison. Mesures ne montre que ce que l'app a vu, signalé comme incomplet.
 3. **Projections :** saisie de la position et des panneaux sur l'iPhone ; consommation type tirée de la sortie vers la maison, et présentée comme telle.
