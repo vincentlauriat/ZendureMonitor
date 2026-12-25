@@ -1,0 +1,105 @@
+# iPhone sans collecteur — conception
+
+25 décembre 2026. À valider avant tout développement.
+
+## Pourquoi
+
+L'app iPhone ne fonctionne aujourd'hui qu'avec le collecteur 24/7 installé sur un Raspberry Pi. Elle doit aussi servir aux personnes qui n'ont que leur batterie Zendure, sans matériel ni installation à ajouter. Le collecteur reste possible et ne change pas.
+
+**Réussi si :** une personne sans Raspberry Pi installe l'app, se connecte à son compte Zendure et voit en moins de deux minutes sa production en direct et son historique, chez elle comme ailleurs.
+
+**Raté si :** ses identifiants sont exposés, l'app officielle est déconnectée, ou l'app présente comme mesurée une valeur qu'elle n'a pas.
+
+## Ce que l'essai a montré
+
+Essai en lecture seule du 25 décembre 2026, sur un compte réel avec deux SolarFlow 2400 Pro et un Smart CT. Toutes les routes sont celles de l'app officielle (API privée, non documentée par Zendure).
+
+| Route (`POST`) | Contenu |
+| --- | --- |
+| `auth/app/token` | Connexion : jeton et serveur de la région |
+| `productModule/device/queryDeviceListByConsumerId` | Appareils du compte |
+| `device/solarFlow/detail` | État en direct : puissances, niveau, réserve, plafond, limites, packs, heure de mise à jour |
+| `tdengine/device/solarFlow/energy`, `type: 0` | Un jour : totaux (Wh) et 1 440 puissances par minute (W) |
+| même route, `type: 1`, plage de dates | Un total par jour sur la plage |
+| `tdengine/device/solarFlow/electric`, `type: 0` | Niveau de batterie minute par minute (%) |
+
+Séries de `energy`, vérifiées par leur somme : `1`, `5`, `14` entrées solaires ; `2` décharge (`batteryInput`) ; `3` sortie vers la maison (`home`) ; `4` charge (`batteryOutput`) ; `9` charge depuis le réseau (`gridInputTotal`). Les autres étaient vides.
+
+- **Justesse :** sur le 24 décembre, moyennée par 5 minutes, chaque puissance s'écarte du collecteur d'environ 1 %, et le niveau de batterie est identique.
+- **Smart CT :** aucune donnée sur ces routes.
+- **App officielle :** jamais déconnectée depuis que l'app Mac utilise ce compte.
+- **Poids :** environ 0,7 Mo par appareil et par jour pour les minutes, 17 Ko pour un mois de totaux.
+
+Non vérifié : les autres modèles (800, 1600, Hub, Hyper), les régions hors Europe, la durée du jeton, l'ancienneté des données par minute, les jours de changement d'heure.
+
+## Approches étudiées
+
+| Approche | Avantage | Inconvénient |
+| --- | --- | --- |
+| A. Batterie en direct sur le Wi-Fi | Privé, API officielle | Rien hors de la maison, presque pas d'historique |
+| B. A et clé Zendure (temps réel) | Marche partout | Pas d'historique, une seule connexion par clé |
+| **C. Compte Zendure (retenue par Vincent)** | Direct, courbes et historique, partout | API privée, mot de passe confié à l'app |
+
+C devait compléter A et B. L'essai montre que **le compte suffit** : la clé Zendure est retirée, elle n'apporterait que quelques secondes de fraîcheur. La lecture directe sur le Wi-Fi reste utile pour le Smart CT et sans compte ; elle vient en deuxième étape.
+
+## Ce que verra l'utilisateur
+
+```
+D'où viennent vos mesures ?
+ ● Mon compte Zendure
+ ○ Ma batterie, sur le Wi-Fi          (étape 2)
+ ○ Un collecteur 24/7
+ ○ Démonstration
+```
+
+L'écran apparaît au premier lancement et dans Réglages. Une seule source à la fois. Un utilisateur du collecteur garde sa configuration sans rien faire.
+
+**Connexion au compte.** E-mail et mot de passe, avec ce texte : « Vos identifiants restent dans le trousseau de cet iPhone et ne servent qu'à lire vos données chez Zendure. Cette app n'est pas affiliée à Zendure. » Réglages propose « Se déconnecter », qui efface identifiants, jeton et données en cache.
+
+| Écran | Avec le compte Zendure |
+| --- | --- |
+| Maintenant | Solaire, batterie, sortie vers la maison, charge secteur. Heure de la mesure affichée |
+| Mesures, jour | Solaire, batterie, niveau, sortie vers la maison |
+| Mesures, semaine, mois, année | Totaux des mêmes grandeurs |
+| Appareils | SolarFlow du compte, état et réglages en lecture seule |
+| Projections | Étape 3 ; avant, l'écran explique ce qui manque |
+| Widget | Même contenu que Maintenant |
+
+**Sans Smart CT, on ne sait pas ce que la maison consomme en tout.** Le libellé est alors « Fourni par la batterie et le solaire », jamais « Consommation ». Réseau et autosuffisance sont masqués, avec une phrase qui dit pourquoi, et jamais affichés à zéro ou à 100 %.
+
+## Architecture
+
+- **Une source de mesures commune.** Un protocole donne l'état actuel (`CollectorNow`), les courbes d'un jour (`DayCurves`) et les totaux d'une plage (`DayTotals`), plus ce que la source sait fournir (consommation totale, réseau, installation, santé). Le collecteur, le compte Zendure, la démonstration, puis le Wi-Fi l'implémentent. Les écrans ne connaissent plus l'adresse d'un serveur.
+- **Le client du compte va dans `ZendureCore`**, à partir de `ZendureAppAPI` du Mac, et sert aux deux apps. Le Mac garde son comportement.
+- **Conversion.** Les minutes deviennent les tranches de 5 minutes de `DayCurves`, appareils additionnés. Une minute absente ou à venir n'est pas un zéro mesuré. Les entrées solaires sont additionnées puis comparées au total `solar` : au-delà de 5 % d'écart, l'app affiche le total sans la courbe.
+- **Libellés de la batterie.** `batteryOutput` est la charge, `batteryInput` la décharge (inversés aujourd'hui sur le Mac, #152).
+- **Rythme, app ouverte seulement.** État toutes les 15 s. Courbes du jour à l'ouverture puis toutes les 5 minutes. Un jour passé est lu une fois après sa fin et gardé ; un jour lu avant sa fin est relu (#153). Totaux par plage, jamais jour par jour. En cas d'erreur répétée, l'intervalle double jusqu'à 5 minutes.
+- **Identifiants.** Trousseau partagé avec le widget, lisible après le premier déverrouillage, sur cet appareil seulement, sans synchronisation. HTTPS uniquement ; le jeton n'est envoyé qu'à un serveur `zendure.tech`. Jamais dans un journal, une erreur ou les réglages.
+- **Jeton refusé.** Une seule nouvelle connexion, puis arrêt avec « Reconnectez-vous ». Un mot de passe refusé n'est jamais réessayé seul, pour ne pas bloquer le compte.
+- **Région.** Europe par défaut, choix « Autre région » (serveur global) dans l'écran de connexion.
+- **Zendure change son API.** L'app dit « Zendure ne répond plus comme prévu », garde les données en cache avec leur date, et propose les autres sources.
+
+## Étapes
+
+1. **Compte Zendure :** source commune, connexion, Maintenant, Mesures, Appareils, widget. Livrable seule sur TestFlight.
+2. **Batterie sur le Wi-Fi :** détection du SolarFlow et du Smart CT, sans compte. Avec un compte, le Smart CT complète Maintenant à la maison. Mesures ne montre que ce que l'app a vu, signalé comme incomplet.
+3. **Projections :** saisie de la position et des panneaux sur l'iPhone ; consommation type tirée de la sortie vers la maison, et présentée comme telle.
+
+## Hors périmètre
+
+- Piloter la batterie, recevoir des alertes, mesurer en arrière-plan.
+- La clé Zendure et le temps réel MQTT.
+- Mélanger le collecteur et le compte dans un même graphique.
+- La publication sur l'App Store (#139) : décision séparée. Une app qui demande le mot de passe d'un autre service peut être refusée, et le nom devra sans doute changer. L'étape 1 se teste sur TestFlight ; des testeurs externes demandent déjà une validation d'Apple.
+
+## Terminé quand (étape 1)
+
+- Les réponses types, anonymisées, sont couvertes par des tests : conversion, jour partiel, appareil vide, jeton refusé, mot de passe refusé, réponse inattendue.
+- Sur un compte réel, les totaux d'un jour passé s'écartent du collecteur de moins de 2 %.
+- Un utilisateur du collecteur ne voit aucun changement ; les tests existants passent.
+- Aucun identifiant n'apparaît dans les journaux ni dans les fichiers de l'app.
+- Vérifié sur un iPhone réel, à la maison et en 4G, avec l'app officielle toujours connectée.
+
+## Laissé au développeur
+
+Noms et découpage des types, forme du cache, présentation exacte des écrans dans le style actuel, textes d'erreur secondaires.
