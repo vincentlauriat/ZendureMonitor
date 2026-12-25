@@ -73,6 +73,20 @@ final class PhoneRenderTests: XCTestCase {
                    size: size, name: "measures-past-no-meter")
     }
 
+    /// Jour mesuré à partir de 6 h, Smart CT muet de 12 h à 16 h : les deux durées sont dites.
+    func testRenderMeasuresPartialDay() throws {
+        var curves = DayCurves(day: "2026-12-14")
+        for minute in stride(from: 6 * 60, to: 24 * 60, by: 5) {
+            let solar = max(0, sin((Double(minute) / 60 - 8) / 9 * .pi)) * 1800
+            let meter: Double? = (12 * 60..<16 * 60).contains(minute) ? nil : max(0, 420 - solar)
+            curves.ingest(.init(solar: solar, home: 420, battery: 0, gridToHome: meter),
+                          at: Date(timeIntervalSince1970: Double(minute) * 60), minuteOfDay: minute, maxDt: 600)
+        }
+        let size = CGSize(width: 382, height: 1900)
+        try render(measures(.day, day: DayKey.date(from: "2026-12-14")!, curves: curves, size: size),
+                   size: size, name: "measures-partial-day")
+    }
+
     /// Changements d'heure (23 et 25 h) : production maximale à 14:00, heure touchée.
     func testRenderMeasuresClockChangeDays() throws {
         for (key, elapsed) in [("2026-03-29", 13.0), ("2026-10-25", 15.0)] {

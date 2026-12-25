@@ -1,6 +1,6 @@
 # Roadmap — Zendure Monitor
 
-Mise à jour du 25 décembre 2026, après la publication de la version 3.5.1. Le suivi au quotidien se fait dans les [issues](https://github.com/vincentlauriat/ZendureMonitor/issues).
+Mise à jour du 25 décembre 2026, après la publication de la version 3.6.0. Le suivi au quotidien se fait dans les [issues](https://github.com/vincentlauriat/ZendureMonitor/issues).
 
 Faire évoluer Zendure Monitor vers un assistant énergétique personnel tout en conservant une application macOS native, complétée par une version iPhone, des calculs locaux et transparents et un accès au cloud facultatif.
 
@@ -76,6 +76,8 @@ Mesurer les économies réalisées et suivre l’amortissement de l’installati
 - [ ] Exporter un bilan énergétique mensuel en PDF. ([#135](https://github.com/vincentlauriat/ZendureMonitor/issues/135))
 
 ## v3.6 — Prévisions intelligentes
+
+La 3.6.0, publiée le 25 décembre 2026, a finalement porté sur les données incomplètes et les changements d’heure. Ce thème garde son contenu et sortira dans une version suivante.
 
 Suivi : [#141](https://github.com/vincentlauriat/ZendureMonitor/issues/141).
 
