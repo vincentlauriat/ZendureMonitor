@@ -401,7 +401,7 @@ struct DayCurvesView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     if let gap = DayTotals(curves: curves).meterGap() {
-                        note("Le Smart CT a répondu \(Format.duration(minutes: gap.measuredMinutes)) sur \(Format.duration(minutes: gap.expectedMinutes)) : le soutirage est incomplet.")
+                        note("Smart CT fiable \(Format.duration(minutes: gap.measuredMinutes)) sur \(Format.duration(minutes: gap.expectedMinutes)) : le soutirage est incomplet.")
                     }
                 }
             }

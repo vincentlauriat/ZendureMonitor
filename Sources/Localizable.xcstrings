@@ -1813,8 +1813,8 @@
     "Mesuré %@ sur %@ : les totaux de ce jour sont incomplets." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured %1$@ out of %2$@: totals for this day are incomplete." } } }
     },
-    "Le Smart CT a répondu %@ sur %@ : le soutirage est incomplet." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Smart CT responded %1$@ out of %2$@: grid draw is incomplete." } } }
+    "Smart CT fiable %@ sur %@ : le soutirage est incomplet." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Smart CT reliable %1$@ out of %2$@: grid draw is incomplete." } } }
     },
     "Aucune mesure sur cette période : les totaux viennent de l'app et du collecteur 24/7." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No measurements in this period: totals come from the app and the 24/7 collector." } } }

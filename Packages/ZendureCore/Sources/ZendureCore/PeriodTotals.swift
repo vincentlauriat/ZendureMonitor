@@ -4,18 +4,21 @@ import Foundation
 public struct MeasuredShare: Equatable {
     public private(set) var measuredSlots = 0
     public private(set) var expectedSlots = 0
+    /// Une valeur existe, même si aucune tranche n'est assez mesurée pour compter.
+    public private(set) var hasData = false
 
     public init() {}
 
-    public init(measuredSlots: Int, expectedSlots: Int) {
+    public init(measuredSlots: Int, expectedSlots: Int, hasData: Bool? = nil) {
         self.measuredSlots = measuredSlots
         self.expectedSlots = expectedSlots
+        self.hasData = hasData ?? (measuredSlots > 0)
     }
 
     /// Mesuré, mais sur moins de 90 % du temps : le total est incomplet. Moins
     /// d'une demi-heure de manque ne compte pas (les premières heures du jour).
     public var isPartial: Bool {
-        measuredSlots > 0 && expectedSlots - measuredSlots >= 6 && measuredSlots * 10 < expectedSlots * 9
+        hasData && expectedSlots - measuredSlots >= 6 && measuredSlots * 10 < expectedSlots * 9
     }
 
     public var measuredMinutes: Double { Double(measuredSlots * DayCurves.bucketMinutes) }
@@ -24,6 +27,7 @@ public struct MeasuredShare: Equatable {
     static func += (share: inout Self, other: Self) {
         share.measuredSlots += other.measuredSlots
         share.expectedSlots += other.expectedSlots
+        share.hasData = share.hasData || other.hasData
     }
 }
 
@@ -46,6 +50,12 @@ public struct DayTotals: Codable, Equatable {
     public var matchedHomeWh: Double?
     public var matchedGridWh: Double?
     public var matchedSlots: Int?
+    /// Tranches couvertes par le Smart CT après fusion de deux sources : le
+    /// soutirage gardé est le plus grand, `matchedSlots` suit l'autosuffisance.
+    private var mergedGridSlots: Int?
+
+    /// Un collecteur antérieur ne dit pas combien : on retient alors la maison.
+    private var gridSlots: Int { mergedGridSlots ?? (gridSamples > 0 ? matchedSlots ?? homeSlots : 0) }
 
     /// Soutirage réseau, nil quand aucun Smart CT n'a répondu ce jour-là.
     public var gridWh: Double? { gridSamples > 0 ? gridToHomeWh : nil }
@@ -57,10 +67,9 @@ public struct DayTotals: Codable, Equatable {
     }
 
     /// Même chose pour le réseau et l'autosuffisance, qui dépendent du Smart CT.
-    /// Un collecteur antérieur ne dit pas combien : on retient alors la maison.
     public func gridMeasured(now: Date = Date()) -> MeasuredShare {
-        MeasuredShare(measuredSlots: gridSamples > 0 ? matchedSlots ?? homeSlots : 0,
-                      expectedSlots: PeriodCalendar.expectedSlots(day, now: now))
+        MeasuredShare(measuredSlots: gridSlots, expectedSlots: PeriodCalendar.expectedSlots(day, now: now),
+                      hasData: gridSamples > 0)
     }
 
     /// Temps couvert par le Smart CT, quand il a nettement moins répondu que le
@@ -118,16 +127,18 @@ public struct DayTotals: Codable, Equatable {
         // Les trois valeurs de la même source, la mieux couverte : un maximum
         // champ par champ mélangerait deux périodes de mesure dans un ratio.
         let matched = (other.matchedSlots ?? 0) > (matchedSlots ?? 0) ? other : self
-        return DayTotals(day: day,
-                         solarWh: max(solarWh, other.solarWh),
-                         homeWh: max(homeWh, other.homeWh),
-                         chargedWh: max(chargedWh, other.chargedWh),
-                         dischargedWh: max(dischargedWh, other.dischargedWh),
-                         gridToHomeWh: max(gridToHomeWh, other.gridToHomeWh),
-                         homeSlots: max(homeSlots, other.homeSlots),
-                         gridSamples: max(gridSamples, other.gridSamples),
-                         matchedHomeWh: matched.matchedHomeWh, matchedGridWh: matched.matchedGridWh,
-                         matchedSlots: matched.matchedSlots)
+        var result = DayTotals(day: day,
+                               solarWh: max(solarWh, other.solarWh),
+                               homeWh: max(homeWh, other.homeWh),
+                               chargedWh: max(chargedWh, other.chargedWh),
+                               dischargedWh: max(dischargedWh, other.dischargedWh),
+                               gridToHomeWh: max(gridToHomeWh, other.gridToHomeWh),
+                               homeSlots: max(homeSlots, other.homeSlots),
+                               gridSamples: max(gridSamples, other.gridSamples),
+                               matchedHomeWh: matched.matchedHomeWh, matchedGridWh: matched.matchedGridWh,
+                               matchedSlots: matched.matchedSlots)
+        result.mergedGridSlots = max(gridSlots, other.gridSlots)
+        return result
     }
 }
 
@@ -222,11 +233,15 @@ public enum PeriodCalendar {
     public static func date(fromDayKey key: String) -> Date? { DayKey.date(from: key) }
 
     /// Tranches de 5 min attendues d'un jour : toutes pour un jour passé, celles
-    /// déjà écoulées pour aujourd'hui, aucune pour un jour à venir. 288 aussi aux
-    /// changements d'heure : une heure d'écart reste sous le seuil de 90 %.
+    /// déjà écoulées pour aujourd'hui, aucune pour un jour à venir. 288 aussi pour
+    /// un jour passé de changement d'heure : une heure d'écart reste sous le seuil.
     public static func expectedSlots(_ day: String, now: Date) -> Int {
         let today = dayKey(now)
-        if day == today { return min(DayAxis(containing: now).slot(at: now) ?? 0, DayCurves.bucketCount) }
+        if day == today {
+            // Tranches distinctes : l'heure répétée en automne partage les siennes.
+            let axis = DayAxis(containing: now)
+            return Set(axis.buckets.prefix(axis.slot(at: now) ?? 0)).count
+        }
         return day < today ? DayCurves.bucketCount : 0
     }
 

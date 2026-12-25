@@ -55,7 +55,7 @@ struct PeriodTotalsView: View {
                         bars: bars, value: \.solarWh, color: solarColor)
             }
         }
-        .task(id: "\(kind.rawValue)-\(days.first ?? "")-\(monitor.historyServer)") {
+        .task(id: "\(kind.rawValue)-\(days.first ?? "")-\(monitor.historyServer)-\(today)") {
             await monitor.loadServerTotals(for: days)
         }
         // Rechargé au changement de période et de données (relevé du jour,

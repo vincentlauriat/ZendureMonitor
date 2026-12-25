@@ -274,6 +274,34 @@ final class PeriodTotalsTests: XCTestCase {
         XCTAssertNil(DayTotals(curves: curves("2026-12-01", slots: 0..<100) { _ in true }).meterGap())
     }
 
+    /// Un Smart CT qui rate une mesure sur cinq toute la journée ne couvre aucune
+    /// tranche : c'est le pire cas, il doit être signalé.
+    func testUnstableMeterAllDayIsFlagged() throws {
+        let day = DayTotals(curves: house(samplesPerSlot: 20) { $0 % 5 != 0 })
+        XCTAssertEqual(day.matchedSlots, 0)
+        XCTAssertTrue(day.gridMeasured().isPartial)
+        XCTAssertEqual(try XCTUnwrap(day.meterGap()).measuredSlots, 0)
+        XCTAssertFalse(totals("2026-12-14", grid: 0, gridSamples: 0).gridMeasured().isPartial, "sans Smart CT, pas de barre")
+    }
+
+    /// Le soutirage retenu vient du collecteur : sa couverture aussi.
+    func testMergedGridCoverageFollowsTheBestSource() {
+        let old = totals("2026-12-14")
+        let mac = DayTotals(curves: curves("2026-12-14", slots: 0..<24) { _ in true })
+        XCTAssertFalse(old.gridMeasured().isPartial, "collecteur antérieur, sans matchedSlots")
+        XCTAssertTrue(mac.gridMeasured().isPartial)
+        XCTAssertFalse(mac.merging(old).gridMeasured().isPartial)
+        XCTAssertFalse(old.merging(mac).merging(mac).gridMeasured().isPartial)
+    }
+
+    /// 25 octobre 2026, 4 h à Paris : 5 heures réelles, 4 heures de tranches.
+    func testRepeatedHourIsExpectedOnce() throws {
+        try XCTSkipUnless(TimeZone.current.identifier == "Europe/Paris", "heure de Paris")
+        let now = at("2026-10-25", 5)
+        XCTAssertEqual(PeriodCalendar.expectedSlots("2026-10-25", now: now), 48)
+        XCTAssertFalse(totals("2026-10-25", homeSlots: 48).measured(now: now).isPartial)
+    }
+
     // MARK: - Barres
 
     func testWeekHasOneBarPerDayWithGapsForMissingDays() {

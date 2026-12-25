@@ -259,7 +259,7 @@ struct DayCards {
             if !curves.grid.isEmpty {
                 MeasureNote(String(localized: "Soutirage de la maison, hors charge secteur du SolarFlow."))
                 if let gap = DayTotals(curves: curves).meterGap() {
-                    MeasureNote(String(localized: "Le Smart CT a répondu \(Format.duration(minutes: gap.measuredMinutes)) sur \(Format.duration(minutes: gap.expectedMinutes)) : le soutirage est incomplet."))
+                    MeasureNote(String(localized: "Smart CT fiable \(Format.duration(minutes: gap.measuredMinutes)) sur \(Format.duration(minutes: gap.expectedMinutes)) : le soutirage est incomplet."))
                 }
             }
         }
