@@ -71,7 +71,9 @@ extension ZendureAppAPI {
     public static func parseDetail(_ data: Data) throws -> LiveState? {
         guard let fields = try rootObject(data)["data"] as? [String: Any] else { throw APIError.missingDetail }
         let listed = (fields["packDataList"] as? [Any] ?? []).count
-        let packCount = min(max(listed, Int(number(fields["packNum"]) ?? 0)), 64)
+        var packCount = min(max(listed, Int(number(fields["packNum"]) ?? 0)), 64)
+        // Un niveau sans pack annoncé reste une batterie.
+        if packCount == 0, let level = number(fields["electricLevel"]), level > 0 { packCount = 1 }
         guard packCount > 0 else { return nil }
         guard let level = number(fields["electricLevel"]),
               let solar = number(fields["solarInputPower"]), let supplied = number(fields["outputHomePower"]),
@@ -305,7 +307,7 @@ extension ZendureAppAPI {
 
     // MARK: - Totaux par jour
 
-    public struct DailyTotals: Equatable {
+    public struct DailyTotals: Codable, Equatable, Sendable {
         /// Du plus ancien au plus récent, jours mesurés seulement.
         public var days: [DayTotals]
         /// Grandeurs dont les jours ne retrouvent pas le total de la plage.

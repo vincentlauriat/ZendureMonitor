@@ -72,19 +72,25 @@ enum SharedStore {
     struct StoredSample: Codable, Equatable {
         var server: String
         var sample: CollectorNow
+        /// Batteries absentes de la mesure (compte Zendure).
+        var silentDevices: Int?
     }
 
-    static func saveLastSample(_ sample: CollectorNow, server: String, in defaults: UserDefaults) {
-        guard let data = try? JSONEncoder().encode(StoredSample(server: server, sample: sample)) else { return }
+    static func saveLastSample(_ sample: CollectorNow, silentDevices: Int = 0, server: String, in defaults: UserDefaults) {
+        guard let data = try? JSONEncoder().encode(StoredSample(server: server, sample: sample, silentDevices: silentDevices)) else { return }
         defaults.set(data, forKey: lastSampleKey)
     }
 
     /// Nil quand rien n'est enregistré ou que la mesure vient d'un autre collecteur.
     static func lastSample(for server: String, in defaults: UserDefaults) -> CollectorNow? {
+        lastReading(for: server, in: defaults)?.now
+    }
+
+    static func lastReading(for server: String, in defaults: UserDefaults) -> LiveReading? {
         guard let data = defaults.data(forKey: lastSampleKey),
               let stored = try? JSONDecoder().decode(StoredSample.self, from: data),
               stored.server == server else { return nil }
-        return stored.sample
+        return LiveReading(now: stored.sample, silentDevices: stored.silentDevices ?? 0)
     }
 
     static func clearLastSample(in defaults: UserDefaults) {

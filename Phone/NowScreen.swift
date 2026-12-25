@@ -49,7 +49,7 @@ struct NowScreen: View {
                     .frame(width: max(0, leading - 12))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        DayChart(curves: model.curves, height: 320, wholeHome: model.measuresWholeHome)
+                        DayChart(curves: model.curves, height: 320, wholeHome: model.measuresWholeHome, notes: chartNotes)
                         DeviceList(now: model.now)
                     }
                     .padding(.trailing)
@@ -60,11 +60,17 @@ struct NowScreen: View {
             ScrollView {
                 VStack(spacing: 16) {
                     figures
-                    DayChart(curves: model.curves, height: 180, wholeHome: model.measuresWholeHome)
+                    DayChart(curves: model.curves, height: 180, wholeHome: model.measuresWholeHome, notes: chartNotes)
                 }
                 .padding(.horizontal)
             }
         }
+    }
+
+    private var chartNotes: [String] {
+        guard let today = model.today else { return [] }
+        return [today.hidden.isDisjoint(with: [.solar, .supplied]) ? nil : DayCards.hiddenCurve,
+                MeasuresScreen.silence(today.silentDevices)].compactMap { $0 }
     }
 
     private var figures: some View {

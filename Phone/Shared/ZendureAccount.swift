@@ -82,10 +82,11 @@ actor ZendureAccount: MeasureSource {
     private var devices: (list: [ZendureAppAPI.AppDevice], readAt: Date)?
     /// Packs de chaque batterie ; absent tant que l'appareil n'a pas été lu.
     private var packs: [String: Int] = [:]
-    private var meters: Set<String> = []
+    /// Appareils sans pack ni niveau : compteurs, ou batteries éteintes.
+    private var packless: Set<String> = []
     private var dayTasks: [String: Task<MeasuredDay?, Error>] = [:]
-    private var days: [String: (day: MeasuredDay?, readAt: Date)] = [:]
-    private var ranges: [String: (totals: MeasuredDays, readAt: Date)] = [:]
+    private var days: [String: (day: MeasuredDay?, readAt: Date, isFinal: Bool)] = [:]
+    private var ranges: [String: (totals: [String: ZendureAppAPI.DailyTotals], readAt: Date, isFinal: Bool)] = [:]
 
     /// `id` : identifiant opaque tiré à la connexion, jamais l'adresse e-mail.
     init(id: String, secrets: SecretStore = .keychain, defaults: UserDefaults = SharedStore.defaults,
@@ -98,6 +99,19 @@ actor ZendureAccount: MeasureSource {
         self.directory = directory?.appending(path: id)
         self.clock = clock
     }
+
+    /// Exemplaire partagé du widget, dont les rafraîchissements peuvent se croiser :
+    /// ils ne doivent pas se connecter chacun de leur côté.
+    static func shared(id: String, urlSession: URLSession) -> ZendureAccount {
+        sharedLock.withLock {
+            if let current = sharedAccount, current.id == id { return current }
+            let account = ZendureAccount(id: id, urlSession: urlSession)
+            sharedAccount = account
+            return account
+        }
+    }
+    private static let sharedLock = NSLock()
+    private nonisolated(unsafe) static var sharedAccount: ZendureAccount?
 
     static var cacheDirectory: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appending(path: "ZendureAccount")
@@ -154,18 +168,19 @@ actor ZendureAccount: MeasureSource {
         return ZendureAppAPI.Session(accessToken: stored.token, serverNodeUrl: stored.node)
     }
 
-    /// Session valable ; `refused` est le jeton que Zendure vient de refuser. Les
-    /// demandes simultanées partagent une seule connexion.
-    private func currentSession(refused: String? = nil) async throws -> ZendureAppAPI.Session {
+    /// Session valable, hors des jetons `refused` que Zendure vient de refuser.
+    /// `isNew` : tirée d'une connexion faite pendant cet appel. Les demandes
+    /// simultanées partagent une seule connexion.
+    private func currentSession(refused: Set<String>) async throws -> (session: ZendureAppAPI.Session, isNew: Bool) {
         guard !closed else { throw CancellationError() }
         guard defaults.string(forKey: Self.refusedKey) != id else { throw Failure.signInRequired }
-        if let session, session.accessToken != refused { return session }
+        if let session, !refused.contains(session.accessToken) { return (session, false) }
         // L'app ou le widget a pu se reconnecter entre-temps.
-        if let stored = storedSession(), stored.accessToken != refused {
+        if let stored = storedSession(), !refused.contains(stored.accessToken) {
             session = stored
-            return stored
+            return (stored, false)
         }
-        if let loginTask { return try await loginTask.value }
+        if let loginTask { return (try await loginTask.value, true) }
         let credentials: Credentials
         switch secrets.read(Self.credentialsKey) {
         case .found(let text):
@@ -183,7 +198,7 @@ actor ZendureAccount: MeasureSource {
             let fresh = try await task.value
             guard !closed else { throw CancellationError() }
             keep(fresh)
-            return fresh
+            return (fresh, true)
         } catch Failure.signInRequired {
             refuse()
             throw Failure.signInRequired
@@ -196,7 +211,9 @@ actor ZendureAccount: MeasureSource {
         defaults.set(id, forKey: Self.refusedKey)
     }
 
-    /// Tout refus de Zendure vaut « identifiants à revoir » ; une panne, non.
+    /// Tout refus explicite de Zendure vaut « identifiants à revoir », même d'un
+    /// code inconnu : renvoyer un mot de passe refusé pourrait bloquer le compte.
+    /// Une panne (HTTP) n'est pas un refus.
     private static func login(_ credentials: Credentials, urlSession: URLSession) async throws -> ZendureAppAPI.Session {
         let request = ZendureAppAPI.loginRequest(base: ZendureAppAPI.defaultBase, account: credentials.account,
                                                  password: credentials.password)
@@ -207,7 +224,7 @@ actor ZendureAccount: MeasureSource {
             case .unauthorized, .refused: throw Failure.signInRequired
             default: throw Failure.unexpected
             }
-        } catch Failure.http(let code) where [400, 403, 404, 422].contains(code) {
+        } catch Failure.http(let code) where [400, 422].contains(code) {
             throw Failure.signInRequired
         }
     }
@@ -223,22 +240,25 @@ actor ZendureAccount: MeasureSource {
         }
     }
 
-    /// Envoie puis lit une réponse ; un jeton refusé vaut une seule reconnexion.
+    /// Envoie puis lit une réponse. Un jeton refusé est remplacé : d'abord par celui
+    /// qu'a pu garder l'autre processus, puis par une connexion, une seule.
     private func call<T>(_ request: (ZendureAppAPI.Session) -> URLRequest,
                          _ parse: (Data) throws -> T) async throws -> T {
-        let session = try await currentSession()
-        do {
-            return try parse(try await Self.send(request(session), urlSession: urlSession))
-        } catch let error as ZendureAppAPI.APIError where error.isUnauthorized {
-            let fresh = try await currentSession(refused: session.accessToken)
+        var refused: Set<String> = []
+        for _ in 0..<3 {
+            let (session, isNew) = try await currentSession(refused: refused)
             do {
-                return try parse(try await Self.send(request(fresh), urlSession: urlSession))
+                return try parse(try await Self.send(request(session), urlSession: urlSession))
             } catch let error as ZendureAppAPI.APIError where error.isUnauthorized {
-                // Un jeton tout neuf refusé : insister ne servirait à rien.
-                refuse()
-                throw Failure.signInRequired
+                guard !isNew else {
+                    // Un jeton tout neuf refusé : insister ne servirait à rien.
+                    refuse()
+                    throw Failure.signInRequired
+                }
+                refused.insert(session.accessToken)
             }
         }
+        throw Failure.unexpected
     }
 
     /// Erreur montrée à l'utilisateur : jamais le texte du serveur.
@@ -252,6 +272,7 @@ actor ZendureAccount: MeasureSource {
                                   ZendureAppAPI.parseAppDevices)
         guard !closed else { throw CancellationError() }
         devices = (list, clock())
+        packless = []  // une batterie éteinte a pu revenir
         return list
     }
 
@@ -262,7 +283,7 @@ actor ZendureAccount: MeasureSource {
     }
 
     private func readNow() async throws -> LiveReading {
-        let candidates = try await deviceList().filter { !meters.contains($0.id) }
+        let candidates = try await deviceList().filter { !Self.isMeter($0) }
         // Une batterie illisible ne masque pas les autres.
         let results = await withTaskGroup(of: (Int, Result<ZendureAppAPI.LiveState?, Error>).self) { group in
             for (index, device) in candidates.enumerated() {
@@ -285,10 +306,10 @@ actor ZendureAccount: MeasureSource {
             switch results[index] {
             case .success(let state):
                 guard let state else {
-                    // Ni pack ni niveau : un compteur.
-                    meters.insert(device.id)
+                    packless.insert(device.id)
                     continue
                 }
+                packless.remove(device.id)
                 packs[device.id] = state.device.packs
                 states.append(state)
                 batteries.append(BatteryInfo(model: model, isVerified: verified, device: state.device, updatedAt: state.updatedAt))
@@ -306,50 +327,89 @@ actor ZendureAccount: MeasureSource {
                            silentDevices: installation.silentDevices + batteries.count - states.count)
     }
 
-    /// Batteries du compte et leurs packs. Une batterie dont l'état ne se lit pas
-    /// compte pour un pack : ses courbes, elles, peuvent être lisibles.
-    private func batteries() async throws -> [(device: ZendureAppAPI.AppDevice, packs: Int)] {
-        let list = try await deviceList()
-        if !list.allSatisfy({ meters.contains($0.id) || packs[$0.id] != nil }) { _ = try await readNow() }
-        let batteries = list.filter { !meters.contains($0.id) }.map { ($0, packs[$0.id] ?? 1) }
-        guard !batteries.isEmpty else { throw Failure.noBattery }
-        return batteries
+    private static func isMeter(_ device: ZendureAppAPI.AppDevice) -> Bool {
+        device.model?.lowercased().contains("meter") == true
+    }
+
+    private struct Installation {
+        /// `isBattery` faux : ni pack ni niveau en direct ; ne compte que si des
+        /// mesures prouvent le contraire.
+        var devices: [(device: ZendureAppAPI.AppDevice, packs: Int, isBattery: Bool)]
+        /// Tous les appareils ont pu être identifiés.
+        var isComplete: Bool
+    }
+
+    private func installation() async throws -> Installation {
+        let list = try await deviceList().filter { !Self.isMeter($0) }
+        func known(_ device: ZendureAppAPI.AppDevice) -> Bool { packs[device.id] != nil || packless.contains(device.id) }
+        if !list.allSatisfy(known) {
+            do { _ = try await readNow() } catch Failure.signInRequired { throw Failure.signInRequired } catch {
+                // Aucun état lisible : les courbes, elles, le sont peut-être.
+                guard !closed, !Task.isCancelled else { throw CancellationError() }
+            }
+        }
+        guard !list.isEmpty else { throw Failure.noBattery }
+        return Installation(devices: list.map { ($0, packs[$0.id] ?? 1, !packless.contains($0.id)) },
+                            isComplete: list.allSatisfy(known))
+    }
+
+    /// Une lecture définitive : faite après la fin du jour, tous les appareils
+    /// identifiés, et sans batterie manquante, à moins que Zendure n'ait eu trois
+    /// jours pour recevoir ses mesures.
+    private static func isFinal(_ day: String, readAt: Date, isComplete: Bool, hasGaps: Bool) -> Bool {
+        guard isComplete, let settled = DayKey.settled(day) else { return false }
+        return readAt >= (hasGaps ? settled.addingTimeInterval(3 * 86_400) : settled)
+    }
+
+    private func isFresh(_ readAt: Date, _ isFinal: Bool) -> Bool {
+        isFinal || clock().timeIntervalSince(readAt) < dayInterval
+    }
+
+    /// Les jours se découpent selon le fuseau : une lecture en voyage n'est pas
+    /// celle de la maison.
+    private static func key(_ name: String) -> String {
+        name + "-" + TimeZone.current.identifier.replacingOccurrences(of: "/", with: "_")
     }
 
     // MARK: - Un jour
 
     func day(_ day: String) async throws -> MeasuredDay? {
-        if let known = days[day], known.readAt >= Self.freshness(day, now: clock(), interval: dayInterval) { return known.day }
-        if let kept: MeasuredDay = load("day-\(day)") {
-            days[day] = (kept, clock())
+        let key = Self.key("day-\(day)")
+        if let known = days[key], isFresh(known.readAt, known.isFinal) { return known.day }
+        if let kept: MeasuredDay = load(key) {
+            days[key] = (kept, clock(), true)
             return kept
         }
-        if let running = dayTasks[day] { return try await running.value }
-        let task = Task { try await self.readDay(day) }
-        dayTasks[day] = task
-        defer { dayTasks[day] = nil }
-        do { return try await task.value } catch { throw Self.shown(error) }
+        do {
+            if let running = dayTasks[key] { return try await running.value }
+            let task = Task { try await self.readDay(day, key) }
+            dayTasks[key] = task
+            defer { dayTasks[key] = nil }
+            return try await task.value
+        } catch { throw Self.shown(error) }
     }
 
-    private func readDay(_ day: String) async throws -> MeasuredDay? {
+    private func readDay(_ day: String, _ key: String) async throws -> MeasuredDay? {
         let readAt = clock()
+        let installation = try await installation()
         // Une batterie manquante fausserait la somme : l'échec d'une seule arrête tout.
-        let read = try await withThrowingTaskGroup(of: (ZendureAppAPI.DeviceDay, Int).self) { group in
-            for (device, packs) in try await batteries() {
+        let read = try await withThrowingTaskGroup(of: (day: ZendureAppAPI.DeviceDay, packs: Int, isBattery: Bool).self) { group in
+            for (device, packs, isBattery) in installation.devices {
                 group.addTask {
                     async let energy = self.call({ ZendureAppAPI.energyRequest(session: $0, device: device, date: day, minutes: true) }, Self.checked)
                     async let level = self.call({ ZendureAppAPI.levelRequest(session: $0, device: device, date: day) }, Self.checked)
-                    return (try ZendureAppAPI.parseDay(day, energy: try await energy, level: try await level), packs)
+                    return (try ZendureAppAPI.parseDay(day, energy: try await energy, level: try await level), packs, isBattery)
                 }
             }
             return try await group.reduce(into: []) { $0.append($1) }
         }
         guard !closed, !Task.isCancelled else { throw CancellationError() }
-        let result = ZendureAppAPI.combinedDay(day, batteries: read).map {
+        let result = ZendureAppAPI.combinedDay(day, batteries: read.filter { $0.isBattery || $0.day.isMeasured }.map { ($0.day, $0.packs) }).map {
             MeasuredDay(curves: $0.curves, totals: $0.totals, hidden: $0.hidden, silentDevices: $0.silentDevices)
         }
-        days[day] = (result, readAt)
-        if let result, Self.isFinal(day, readAt) { save(result, "day-\(day)") }
+        let isFinal = Self.isFinal(day, readAt: readAt, isComplete: installation.isComplete, hasGaps: result?.silentDevices != 0)
+        days[key] = (result, readAt, isFinal)
+        if let result, isFinal { save(result, key) }
         return result
     }
 
@@ -363,38 +423,45 @@ actor ZendureAccount: MeasureSource {
 
     func totals(from: String, to: String) async throws -> MeasuredDays {
         do {
-            var result = MeasuredDays()
+            // Réunis par batterie sur toute la plage : une batterie muette un mois
+            // entier ne se voit qu'à côté des autres mois.
+            var batteries: [String: ZendureAppAPI.DailyTotals] = [:]
             for chunk in Self.chunks(from: from, to: to) {
-                result.formUnion(try await chunkTotals(from: chunk.from, to: chunk.to))
+                for (id, totals) in try await chunkTotals(from: chunk.from, to: chunk.to) {
+                    batteries[id, default: .init(days: [], hidden: [])].days += totals.days
+                    batteries[id]?.hidden.formUnion(totals.hidden)
+                }
             }
-            return result
+            let combined = ZendureAppAPI.combinedTotals(Array(batteries.values))
+            return MeasuredDays(days: Dictionary(combined.days.map { ($0.day, $0) }, uniquingKeysWith: { $1 }),
+                                hidden: combined.hidden, incompleteDays: combined.incompleteDays)
         } catch { throw Self.shown(error) }
     }
 
-    private func chunkTotals(from: String, to: String) async throws -> MeasuredDays {
-        let key = "totals-\(from)-\(to)"
-        if let known = ranges[key], known.readAt >= Self.freshness(to, now: clock(), interval: dayInterval) { return known.totals }
-        if let kept: MeasuredDays = load(key) {
-            ranges[key] = (kept, clock())
+    private func chunkTotals(from: String, to: String) async throws -> [String: ZendureAppAPI.DailyTotals] {
+        let key = Self.key("totals-\(from)-\(to)")
+        if let known = ranges[key], isFresh(known.readAt, known.isFinal) { return known.totals }
+        if let kept: [String: ZendureAppAPI.DailyTotals] = load(key) {
+            ranges[key] = (kept, clock(), true)
             return kept
         }
         let readAt = clock()
-        let read = try await withThrowingTaskGroup(of: ZendureAppAPI.DailyTotals.self) { group in
-            for (device, _) in try await batteries() {
+        let installation = try await installation()
+        let result = try await withThrowingTaskGroup(of: (String, ZendureAppAPI.DailyTotals).self) { group in
+            for (device, _, _) in installation.devices {
                 group.addTask {
                     async let energy = self.call({ ZendureAppAPI.dailyTotalsRequest(session: $0, device: device, from: from, to: to) }, Self.checked)
                     async let levels = self.call({ ZendureAppAPI.dailyLevelsRequest(session: $0, device: device, from: from, to: to) }, Self.checked)
-                    return try ZendureAppAPI.parseDailyTotals(energy: try await energy, levels: try await levels, now: readAt)
+                    return (device.id, try ZendureAppAPI.parseDailyTotals(energy: try await energy, levels: try await levels, now: readAt))
                 }
             }
-            return try await group.reduce(into: []) { $0.append($1) }
+            return try await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
         }
         guard !closed, !Task.isCancelled else { throw CancellationError() }
-        let combined = ZendureAppAPI.combinedTotals(read)
-        let result = MeasuredDays(days: Dictionary(combined.days.map { ($0.day, $0) }, uniquingKeysWith: { $1 }),
-                                  hidden: combined.hidden, incompleteDays: combined.incompleteDays)
-        ranges[key] = (result, readAt)
-        if Self.isFinal(to, readAt) { save(result, key) }
+        let hasGaps = !ZendureAppAPI.combinedTotals(Array(result.values)).incompleteDays.isEmpty
+        let isFinal = Self.isFinal(to, readAt: readAt, isComplete: installation.isComplete, hasGaps: hasGaps)
+        ranges[key] = (result, readAt, isFinal)
+        if isFinal { save(result, key) }
         return result
     }
 
@@ -414,15 +481,6 @@ actor ZendureAccount: MeasureSource {
         }
         return result
     }
-
-    /// Une lecture plus ancienne que cette date est à refaire : jamais pour un
-    /// jour lu après sa fin.
-    private static func freshness(_ day: String, now: Date, interval: TimeInterval) -> Date {
-        let recent = now.addingTimeInterval(-interval)
-        return DayKey.settled(day).map { min(recent, $0) } ?? recent
-    }
-
-    private static func isFinal(_ day: String, _ readAt: Date) -> Bool { DayKey.settled(day).map { readAt >= $0 } ?? false }
 
     // MARK: - Mesures gardées
 

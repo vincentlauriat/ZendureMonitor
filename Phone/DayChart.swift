@@ -12,6 +12,8 @@ struct DayChart: View {
     var isToday = true
     /// Faux sans consommation totale ni réseau (compte Zendure).
     var wholeHome = true
+    /// Ce qui manque à la courbe : grandeur masquée, batterie muette.
+    var notes: [String] = []
 
     private struct Point: Identifiable {
         let minute: Int
@@ -26,7 +28,7 @@ struct DayChart: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(isToday ? "Aujourd'hui" : "Puissances du jour").font(.headline).accessibilityAddTraits(.isHeader)
             if points.isEmpty {
-                Text(isToday ? "Pas encore de courbe pour aujourd'hui." : "Aucune courbe pour ce jour.")
+                Text(!notes.isEmpty ? "Pas de courbe à montrer." : isToday ? "Pas encore de courbe pour aujourd'hui." : "Aucune courbe pour ce jour.")
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: height / 2)
             } else {
@@ -66,6 +68,7 @@ struct DayChart: View {
                                             : "Produit \(Spoken.energy(curves.solarWh)), fourni \(Spoken.energy(curves.homeWh))")
                 }
             }
+            ForEach(notes, id: \.self) { MeasureNote($0) }
         }
         .padding()
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))

@@ -31,7 +31,9 @@ struct PhoneApp: App {
         // Lancée en arrière-plan avant le premier déverrouillage, l'app n'a pas pu
         // lire le trousseau : la migration est reprise au premier plan.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Self.migrateToken() }
+            guard phase == .active else { return }
+            Self.migrateToken()
+            if UIApplication.shared.isProtectedDataAvailable { model.forgetOrphanAccount() }
         }
     }
 

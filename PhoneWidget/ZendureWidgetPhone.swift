@@ -45,8 +45,8 @@ struct PhoneNowProvider: TimelineProvider {
 
     private static func load(address: String) async -> PhoneWidgetEntry {
         if SharedStore.sourceKind(in: SharedStore.defaults) == .account, !address.isEmpty {
-            return await PhoneWidgetLoader.entry(date: .now, address: address, defaults: SharedStore.defaults, wholeHome: false) {
-                try await ZendureAccount(id: address, urlSession: PhoneWidgetLoader.session).now().now
+            return await PhoneWidgetLoader.accountEntry(date: .now, id: address, defaults: SharedStore.defaults) {
+                try await ZendureAccount.shared(id: address, urlSession: PhoneWidgetLoader.session).now()
             }
         }
         return await PhoneWidgetLoader.entry(date: .now, address: address, defaults: SharedStore.defaults) {

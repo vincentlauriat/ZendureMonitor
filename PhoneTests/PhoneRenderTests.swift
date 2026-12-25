@@ -53,14 +53,16 @@ final class PhoneRenderTests: XCTestCase {
         now.gridIn = 120
         let figures = VStack(spacing: 16) {
             NowFigures(now: now, status: .live, updatedAt: Date(), selfSufficiency: nil, wholeHome: false, silentDevices: 1)
-            DayChart(curves: curves, height: 180, wholeHome: false)
+            DayChart(curves: curves, height: 180, wholeHome: false, notes: [DayCards.hiddenCurve])
         }
         try render(figures.padding(), size: CGSize(width: 382, height: 860), name: "account-now")
-        try render(TentView(now: now, status: .accountError(ZendureAccount.Failure.signInRequired.localizedDescription), wholeHome: false),
+        try render(TentView(now: now, status: .accountError(ZendureAccount.Failure.signInRequired.localizedDescription), wholeHome: false, silentDevices: 1),
                    size: CGSize(width: 644, height: 382), name: "account-tent")
-        let sample = PhoneWidgetSample(now, stale: false, wholeHome: false)
+        let sample = PhoneWidgetSample(now, stale: false, wholeHome: false, silentDevices: 1)
         try render(PhoneWidgetView(entry: PhoneWidgetEntry(date: Date(), content: .sample(sample)), family: .systemMedium).padding(),
                    size: CGSize(width: 338, height: 158), name: "account-widget")
+        try render(PhoneWidgetView(entry: PhoneWidgetEntry(date: Date(), content: .sample(sample)), family: .systemSmall).padding(),
+                   size: CGSize(width: 158, height: 158), name: "account-widget-small")
     }
 
     /// Aujourd'hui à 11 h : mesuré, prévision en pointillés, heure touchée.

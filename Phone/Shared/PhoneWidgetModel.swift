@@ -36,8 +36,11 @@ struct PhoneWidgetSample: Equatable {
     var measuredAt: Date
     /// Mesure ancienne, ou dernière connue faute de réponse du collecteur.
     var stale: Bool
+    /// Batteries absentes des chiffres.
+    var silentDevices = 0
 
-    init(_ now: CollectorNow, stale: Bool, wholeHome: Bool = true) {
+    init(_ now: CollectorNow, stale: Bool, wholeHome: Bool = true, silentDevices: Int = 0) {
+        self.silentDevices = silentDevices
         soc = now.soc
         solar = now.solar
         home = now.home
@@ -79,22 +82,41 @@ enum PhoneWidgetLoader {
     /// Entrée pour `address` : `fetch` lit `/now` ; en cas d'échec, la dernière
     /// mesure valable du même collecteur est reprise, marquée ancienne. Un jeton
     /// refusé est toujours signalé : la dernière mesure le masquerait.
-    static func entry(date: Date, address: String, defaults: UserDefaults, wholeHome: Bool = true,
+    static func entry(date: Date, address: String, defaults: UserDefaults,
                       fetch: () async throws -> CollectorNow) async -> PhoneWidgetEntry {
+        await entry(date: date, address: address, defaults: defaults, wholeHome: true) { LiveReading(now: try await fetch()) }
+    }
+
+    /// Entrée du compte Zendure `id`. Déconnecté pendant la lecture : rien n'est gardé.
+    static func accountEntry(date: Date, id: String, defaults: UserDefaults,
+                             fetch: () async throws -> LiveReading) async -> PhoneWidgetEntry {
+        let entry = await entry(date: date, address: id, defaults: defaults, wholeHome: false, reading: fetch)
+        guard defaults.string(forKey: SharedStore.accountIDKey) == id else {
+            SharedStore.clearLastSample(in: defaults)
+            return PhoneWidgetEntry(date: date, content: .notConfigured)
+        }
+        return entry
+    }
+
+    private static func entry(date: Date, address: String, defaults: UserDefaults, wholeHome: Bool,
+                              reading: () async throws -> LiveReading) async -> PhoneWidgetEntry {
         let server = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if server.isEmpty { return PhoneWidgetEntry(date: date, content: .notConfigured) }
         if server == SharedStore.demoServer { return demo(date: date) }
         do {
-            let now = try await fetch()
-            SharedStore.saveLastSample(now, server: server, in: defaults)
-            return PhoneWidgetEntry(date: date, content: .sample(PhoneWidgetSample(now, stale: now.age > staleAge, wholeHome: wholeHome)))
+            let live = try await reading()
+            let now = live.now
+            SharedStore.saveLastSample(now, silentDevices: live.silentDevices, server: server, in: defaults)
+            return PhoneWidgetEntry(date: date, content: .sample(PhoneWidgetSample(now, stale: now.age > staleAge, wholeHome: wholeHome,
+                                                                                 silentDevices: live.silentDevices)))
         } catch CollectorClient.Failure.unauthorized {
             return PhoneWidgetEntry(date: date, content: .unavailable(message(for: CollectorClient.Failure.unauthorized)))
         } catch ZendureAccount.Failure.signInRequired {
             return PhoneWidgetEntry(date: date, content: .unavailable(message(for: ZendureAccount.Failure.signInRequired)))
         } catch {
-            if let last = SharedStore.lastSample(for: server, in: defaults) {
-                return PhoneWidgetEntry(date: date, content: .sample(PhoneWidgetSample(last, stale: true, wholeHome: wholeHome)))
+            if let last = SharedStore.lastReading(for: server, in: defaults) {
+                return PhoneWidgetEntry(date: date, content: .sample(PhoneWidgetSample(last.now, stale: true, wholeHome: wholeHome,
+                                                                                     silentDevices: last.silentDevices)))
             }
             return PhoneWidgetEntry(date: date, content: .unavailable(wholeHome ? message(for: error) : accountMessage(for: error)))
         }

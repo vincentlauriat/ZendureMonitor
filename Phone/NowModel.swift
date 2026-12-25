@@ -68,6 +68,8 @@ final class NowModel {
 
     private let defaults: UserDefaults
     private let tokens: TokenStore
+    private let secrets: SecretStore
+    private var isSigningIn = false
     private let makeAccount: (String) -> ZendureAccount
     private var token: String?
     private var lastCurvesFetch: Date = .distantPast
@@ -79,6 +81,7 @@ final class NowModel {
          secrets: SecretStore = .keychain, makeAccount: ((String) -> ZendureAccount)? = nil) {
         self.defaults = defaults
         self.tokens = tokens
+        self.secrets = secrets
         let makeAccount = makeAccount ?? { ZendureAccount(id: $0, secrets: secrets, defaults: defaults) }
         self.makeAccount = makeAccount
         chosenKind = defaults.string(forKey: SharedStore.sourceKey).flatMap(SharedStore.SourceKind.init)
@@ -108,6 +111,8 @@ final class NowModel {
 
     /// Se connecte au compte Zendure et en fait la source. En cas de refus, rien ne change.
     func signIn(account name: String, password: String) async throws {
+        isSigningIn = true
+        defer { isSigningIn = false }
         let id = UUID().uuidString
         let fresh = makeAccount(id)
         try await fresh.signIn(.init(account: name.trimmingCharacters(in: .whitespacesAndNewlines), password: password))
@@ -117,6 +122,15 @@ final class NowModel {
         defaults.set(id, forKey: SharedStore.accountIDKey)
         defaults.set(SharedStore.SourceKind.account.rawValue, forKey: SharedStore.sourceKey)
         sourceChanged()
+    }
+
+    /// Le trousseau survit à la suppression de l'app, pas le reste : des identifiants
+    /// que rien ne rattache à un compte sont effacés. À n'appeler que l'appareil
+    /// déverrouillé, sinon les réglages paraîtraient absents.
+    func forgetOrphanAccount() {
+        guard account == nil, !isSigningIn, defaults.string(forKey: SharedStore.accountIDKey) == nil else { return }
+        secrets.delete(ZendureAccount.credentialsKey)
+        secrets.delete(ZendureAccount.sessionKey)
     }
 
     /// Zendure a refusé les identifiants gardés : il faut les saisir à nouveau.
@@ -226,7 +240,8 @@ final class NowModel {
             let sample = try await source.now()
             guard isCurrent() else { return }
             live = sample
-            updatedAt = Date()
+            // Le compte date chaque mesure ; le collecteur, lui, est relevé en continu.
+            updatedAt = source.measuresWholeHome ? Date() : Date(timeIntervalSince1970: TimeInterval(sample.now.ts))
             status = sample.now.age > 60 ? .stale(seconds: sample.now.age) : .live
         } catch {
             guard isCurrent(), (error as? URLError)?.code != .cancelled else { return }
@@ -238,14 +253,24 @@ final class NowModel {
             case let failure as ZendureAccount.Failure:
                 status = .accountError(failure.localizedDescription)
             default:
-                status = .unreachable(error.localizedDescription)
+                status = source.measuresWholeHome ? .unreachable(error.localizedDescription)
+                    : .accountError(String(localized: "Zendure injoignable — \(error.localizedDescription)"))
             }
             return
         }
+        let key = DayKey.string(from: Date())
+        if let shown = today, shown.curves.day != key {
+            // Passé minuit, la veille n'est plus « aujourd'hui ».
+            today = nil
+            lastCurvesFetch = .distantPast
+        }
         if Date().timeIntervalSince(lastCurvesFetch) >= source.dayInterval {
             lastCurvesFetch = Date()
-            if let day = try? await source.day(DayKey.string(from: Date())), id == sourceID {
-                today = day
+            do {
+                if let day = try await source.day(key), id == sourceID { today = day }
+            } catch {
+                // Nouvel essai dans une minute au plus.
+                if id == sourceID { lastCurvesFetch = Date().addingTimeInterval(60 - max(60, source.dayInterval)) }
             }
         }
     }

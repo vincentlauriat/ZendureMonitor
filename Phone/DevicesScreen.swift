@@ -19,7 +19,13 @@ struct DevicesScreen: View {
                                 if let low = device.socMin { row("Réserve", "\(Int(low.rounded())) %") }
                                 if let high = device.socMax { row("Plafond", "\(Int(high.rounded())) %") }
                                 if let date = battery.updatedAt {
-                                    row("Mesuré à", date.formatted(date: .omitted, time: .standard))
+                                    if Date().timeIntervalSince(date) > 600 {
+                                        Label("Ancienne mesure, non comptée dans les totaux", systemImage: "clock.badge.exclamationmark")
+                                            .font(.footnote)
+                                    }
+                                    row("Mesuré", Calendar.current.isDateInToday(date)
+                                        ? date.formatted(date: .omitted, time: .standard)
+                                        : date.formatted(date: .abbreviated, time: .shortened))
                                 }
                             } else {
                                 Text("État illisible pour l'instant.").foregroundStyle(.secondary)

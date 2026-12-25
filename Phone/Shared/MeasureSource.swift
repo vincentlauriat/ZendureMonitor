@@ -48,18 +48,12 @@ struct BatteryInfo: Equatable, Sendable {
 }
 
 /// Totaux par jour d'une période.
-struct MeasuredDays: Codable, Equatable, Sendable {
+struct MeasuredDays: Equatable, Sendable {
     var days: [String: DayTotals] = [:]
     /// Grandeurs dont les jours contredisent le total de la source.
     var hidden: Set<ZendureAppAPI.Quantity> = []
     /// Jours où il manque une batterie.
     var incompleteDays: Set<String> = []
-
-    mutating func formUnion(_ other: MeasuredDays) {
-        days.merge(other.days) { $1 }
-        hidden.formUnion(other.hidden)
-        incompleteDays.formUnion(other.incompleteDays)
-    }
 }
 
 /// Un jour mesuré. Les totaux sont portés à part : une source peut les connaître

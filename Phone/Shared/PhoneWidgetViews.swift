@@ -37,7 +37,9 @@ struct PhoneWidgetView: View {
 
     @ViewBuilder
     private func content(_ sample: PhoneWidgetSample) -> some View {
+        // Une batterie manque aux chiffres : dit partout où tient l'heure.
         let time = PhoneWidgetFormat.measureTime(sample.measuredAt, now: entry.date)
+            + (sample.silentDevices > 0 ? " · incomplet" : "")
         switch family {
         case .accessoryCircular:
             // Ancienne : jauge estompée, horloge sous le pourcentage.
@@ -46,6 +48,9 @@ struct PhoneWidgetView: View {
             } currentValueLabel: {
                 VStack(spacing: 0) {
                     Text(verbatim: sample.soc.map { "\(Int($0.rounded()))" } ?? "–")
+                    if sample.silentDevices > 0, !sample.stale {
+                        Image(systemName: "exclamationmark.circle").font(.system(size: 9))
+                    }
                     if sample.stale {
                         Image(systemName: "clock.badge.exclamationmark")
                             .font(.system(size: 9))
@@ -55,7 +60,8 @@ struct PhoneWidgetView: View {
             .gaugeStyle(.accessoryCircularCapacity)
             .widgetAccentable()
             .opacity(sample.stale ? 0.6 : 1)
-            .accessibilityLabel(sample.stale ? Text("Batterie, dernière mesure connue \(time)") : Text("Batterie"))
+            .accessibilityLabel(sample.stale ? Text("Batterie, dernière mesure connue \(time)")
+                                : sample.silentDevices > 0 ? Text("Batterie, mesure incomplète") : Text("Batterie"))
             .accessibilityValue(Text(verbatim: Spoken.level(sample.soc)))
         case .accessoryInline:
             Label {

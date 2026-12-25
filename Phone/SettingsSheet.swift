@@ -102,6 +102,7 @@ struct SettingsSheet: View {
 
     private var signOutButton: some View {
         Button("Se déconnecter", role: .destructive) { askingSignOut = true }
+            .disabled(signingIn != nil)
             .confirmationDialog("Se déconnecter du compte Zendure ?", isPresented: $askingSignOut, titleVisibility: .visible) {
                 Button("Se déconnecter", role: .destructive) { Task { await model.signOut() } }
             } message: {
@@ -123,6 +124,7 @@ struct SettingsSheet: View {
                 password = ""
                 dismiss()
             } catch is CancellationError {
+            } catch let error as URLError where error.code == .cancelled {
             } catch ZendureAccount.Failure.signInRequired {
                 signInError = String(localized: "Zendure a refusé cet e-mail ou ce mot de passe.")
                 AccessibilityNotification.Announcement(signInError ?? "").post()

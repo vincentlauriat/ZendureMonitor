@@ -14,6 +14,9 @@ final class FakeZendure: @unchecked Sendable {
     /// Appareils dont l'état est illisible, ou dont les courbes échouent.
     var unreadable: Set<String> = []
     var failingCurves: Set<String> = []
+    /// Batteries sans mesure, toujours ou certains mois (la 2).
+    var silent: Set<String> = []
+    var silentMonths: Set<String> = []
     var level = 50.0
 
     var logins: Int { lock.withLock { _logins } }
@@ -64,7 +67,7 @@ final class FakeZendure: @unchecked Sendable {
             stamps = list
         }
         func series(_ value: Double) -> [[String: Any]] { stamps.map { ["dateTime": $0, "data": value] } }
-        if path.hasSuffix("electric") { return ok(["energyVos": series(level)]) }
+        if path.hasSuffix("electric") { return ok(["energyVos": series(silent.contains(device) || (device == "2" && silentMonths.contains(String(from.prefix(7)))) ? 0 : level)]) }
         let hours = body["type"] as? Int == 0 ? 24.0 : Double(stamps.count)
         return ok(["solar": 60 * hours, "home": 30 * hours, "batteryOutput": 20 * hours, "batteryInput": 10 * hours,
                    "data": ["1": series(10), "5": series(20), "14": series(30), "2": series(10), "3": series(30), "4": series(20)]])
@@ -117,10 +120,20 @@ final class MemorySecrets: @unchecked Sendable {
     }
 }
 
+/// L'heure réelle tant qu'un test n'en fixe pas une.
+final class TestClock: @unchecked Sendable {
+    private var fixed: Date?
+    var now: Date {
+        get { fixed ?? Date() }
+        set { fixed = newValue }
+    }
+}
+
 @MainActor
 final class ZendureAccountTests: XCTestCase {
     private let server = FakeZendure()
     private let secrets = MemorySecrets()
+    private let clock = TestClock()
     private let suite = "account-tests-\(UUID().uuidString)"
     private lazy var defaults = UserDefaults(suiteName: suite)!
     private lazy var directory = FileManager.default.temporaryDirectory.appending(path: suite)
@@ -132,7 +145,8 @@ final class ZendureAccountTests: XCTestCase {
     }
 
     private func account(_ id: String = "compte") -> ZendureAccount {
-        ZendureAccount(id: id, secrets: secrets.store, defaults: defaults, urlSession: session, directory: directory)
+        ZendureAccount(id: id, secrets: secrets.store, defaults: defaults, urlSession: session, directory: directory,
+                       clock: { [clock] in clock.now })
     }
 
     private func signedIn() async throws -> ZendureAccount {
@@ -205,6 +219,21 @@ final class ZendureAccountTests: XCTestCase {
         _ = try await account.now()
     }
 
+    /// L'app garde le jeton 1, le widget a enregistré le 2, tous deux expirés :
+    /// le mot de passe, lui, est bon.
+    func testTwoExpiredTokensAreNotARefusal() async throws {
+        let app = try await signedIn()
+        _ = try await app.now()
+        server.refusedTokens = ["jeton-1"]
+        let widget = account()
+        _ = try await widget.now()
+        XCTAssertEqual(server.logins, 2)
+        server.refusedTokens = ["jeton-1", "jeton-2"]
+        _ = try await app.now()
+        XCTAssertEqual(server.logins, 3)
+        XCTAssertNil(defaults.string(forKey: ZendureAccount.refusedKey))
+    }
+
     /// Une panne de Zendure ne fait pas ressaisir le mot de passe.
     func testOutageIsNotARefusal() async throws {
         _ = try await signedIn()
@@ -259,6 +288,49 @@ final class ZendureAccountTests: XCTestCase {
         XCTAssertEqual(day?.totals.solarWh, 2880)
     }
 
+    /// Batterie muette : relue pendant trois jours, puis gardée.
+    func testDayWithASilentBatteryIsReadAgain() async throws {
+        clock.now = DayKey.settled("2026-06-15")!.addingTimeInterval(60)
+        server.silent = ["2"]
+        let first = try await signedIn().day("2026-06-15")
+        XCTAssertEqual(first?.silentDevices, 1)
+        server.silent = []
+        let second = try await account().day("2026-06-15")
+        XCTAssertEqual(second?.silentDevices, 0)
+    }
+
+    /// Lu avant sa fin, un jour est relu ensuite.
+    func testDayReadBeforeItsEndIsReadAgain() async throws {
+        clock.now = DayKey.settled("2026-06-15")!.addingTimeInterval(-1800)
+        let account = try await signedIn()
+        _ = try await account.day("2026-06-15")
+        clock.now += 60
+        _ = try await account.day("2026-06-15")
+        XCTAssertEqual(server.count("energy"), 2, "encore frais")
+        clock.now += 7200
+        _ = try await account.day("2026-06-15")
+        XCTAssertEqual(server.count("energy"), 4)
+        clock.now += 86_400
+        _ = try await account.day("2026-06-15")
+        XCTAssertEqual(server.count("energy"), 4, "définitif")
+    }
+
+    /// Un appareil non identifié : le jour s'affiche, mais n'est pas gardé.
+    func testUnidentifiedDeviceIsNotKept() async throws {
+        server.unreadable = ["2"]
+        let day = try await signedIn().day("2026-06-15")
+        XCTAssertEqual(day?.totals.solarWh, 2880)
+        server.forget()
+        _ = try await account().day("2026-06-15")
+        XCTAssertEqual(server.count("energy"), 2)
+    }
+
+    func testBatterySilentForAWholeMonthIsReported() async throws {
+        server.silentMonths = ["2025-02"]
+        let totals = try await signedIn().totals(from: "2025-01-01", to: "2025-12-31")
+        XCTAssertEqual(totals.incompleteDays.count, 28)
+    }
+
     func testEmptyDay() async throws {
         server.level = 0
         let day = try await signedIn().day("2026-06-15")
@@ -283,7 +355,9 @@ final class ZendureAccountTests: XCTestCase {
     func testSignOutErasesEverything() async throws {
         let account = try await signedIn()
         _ = try await account.day("2026-06-15")
+        server.forget()
         let running = Task { try await account.totals(from: "2025-01-01", to: "2025-12-31") }
+        while server.count("energy") == 0 { try await Task.sleep(for: .milliseconds(1)) }
         await account.signOut()
         _ = try? await running.value
         XCTAssertTrue(secrets.all.isEmpty)
@@ -311,14 +385,27 @@ final class ZendureAccountTests: XCTestCase {
         XCTAssertNil(model.client)
 
         XCTAssertEqual(self.model().sourceKind, .account, "retrouvé au lancement suivant")
-        let plain = defaults.dictionaryRepresentation().filter { "\($0.value)".contains("a@b.c") || "\($0.value)".contains("mot-de-passe") }
-        XCTAssertTrue(plain.isEmpty, "rien de personnel hors du trousseau")
+        let plain = try PropertyListSerialization.data(fromPropertyList: defaults.persistentDomain(forName: suite) ?? [:], format: .xml, options: 0)
+        XCTAssertFalse(["a@b.c", "mot-de-passe", "jeton-1"].contains { text in
+            plain.range(of: Data(text.utf8)) != nil || plain.range(of: Data(Data(text.utf8).base64EncodedString().dropLast(4).utf8)) != nil
+        }, "rien de personnel hors du trousseau")
 
         await model.signOut()
         XCTAssertEqual(model.status, .notConfigured)
         XCTAssertNil(model.now)
         model.choose(.collector)
         XCTAssertEqual(model.sourceID, "pi.local:8897", "l'adresse du collecteur est restée")
+    }
+
+    /// L'app réinstallée ne garde pas des identifiants qu'elle ne montre plus.
+    func testOrphanCredentialsAreErased() async throws {
+        _ = try await signedIn()
+        defaults.set("compte", forKey: SharedStore.accountIDKey)
+        model().forgetOrphanAccount()
+        XCTAssertFalse(secrets.all.isEmpty)
+        defaults.removeObject(forKey: SharedStore.accountIDKey)
+        model().forgetOrphanAccount()
+        XCTAssertTrue(secrets.all.isEmpty)
     }
 
     func testRefusedSignInChangesNothing() async {
@@ -350,11 +437,17 @@ final class ZendureAccountTests: XCTestCase {
 
     func testWidgetNeverCallsItConsumption() async throws {
         let account = try await signedIn()
-        let entry = await PhoneWidgetLoader.entry(date: .now, address: "compte", defaults: defaults, wholeHome: false) {
-            try await account.now().now
-        }
+        server.unreadable = ["2"]
+        defaults.set("compte", forKey: SharedStore.accountIDKey)
+        let entry = await PhoneWidgetLoader.accountEntry(date: .now, id: "compte", defaults: defaults) { try await account.now() }
         guard case .sample(let sample) = entry.content else { return XCTFail("\(entry.content)") }
         XCTAssertEqual(sample.grid, .unknown)
-        XCTAssertEqual(sample.home, 300)
+        XCTAssertEqual(sample.home, 150)
+        XCTAssertEqual(sample.silentDevices, 1)
+        XCTAssertEqual(SharedStore.lastReading(for: "compte", in: defaults)?.silentDevices, 1)
+        defaults.removeObject(forKey: SharedStore.accountIDKey)
+        let gone = await PhoneWidgetLoader.accountEntry(date: .now, id: "compte", defaults: defaults) { try await account.now() }
+        XCTAssertEqual(gone.content, .notConfigured)
+        XCTAssertNil(SharedStore.lastReading(for: "compte", in: defaults), "rien n'est gardé après la déconnexion")
     }
 }
