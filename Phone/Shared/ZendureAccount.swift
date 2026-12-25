@@ -306,7 +306,12 @@ actor ZendureAccount: MeasureSource {
             switch results[index] {
             case .success(let state):
                 guard let state else {
-                    packless.insert(device.id)
+                    // Déjà vue comme batterie, elle est muette ; sinon, sans doute un compteur.
+                    if packs[device.id] != nil {
+                        batteries.append(BatteryInfo(model: model, isVerified: verified))
+                    } else {
+                        packless.insert(device.id)
+                    }
                     continue
                 }
                 packless.remove(device.id)
@@ -458,7 +463,9 @@ actor ZendureAccount: MeasureSource {
             return try await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
         }
         guard !closed, !Task.isCancelled else { throw CancellationError() }
-        let hasGaps = !ZendureAppAPI.combinedTotals(Array(result.values)).incompleteDays.isEmpty
+        // Une batterie sans aucun jour sur la plage est une absence elle aussi.
+        let isSilent = installation.devices.contains { $0.isBattery && result[$0.device.id]?.days.isEmpty != false }
+        let hasGaps = isSilent || !ZendureAppAPI.combinedTotals(Array(result.values)).incompleteDays.isEmpty
         let isFinal = Self.isFinal(to, readAt: readAt, isComplete: installation.isComplete, hasGaps: hasGaps)
         ranges[key] = (result, readAt, isFinal)
         if isFinal { save(result, key) }

@@ -230,6 +230,12 @@ final class NowModel {
             return
         }
         let id = sourceID
+        let key = DayKey.string(from: Date())
+        if let shown = today, shown.curves.day != key {
+            // Passé minuit, la veille n'est plus « aujourd'hui », même en panne.
+            today = nil
+            lastCurvesFetch = .distantPast
+        }
         if now == nil { status = .loading }
         // Une réponse (ou une erreur) d'une source remplacée, ou d'une requête
         // annulée, ne touche pas à l'état.
@@ -257,12 +263,6 @@ final class NowModel {
                     : .accountError(String(localized: "Zendure injoignable — \(error.localizedDescription)"))
             }
             return
-        }
-        let key = DayKey.string(from: Date())
-        if let shown = today, shown.curves.day != key {
-            // Passé minuit, la veille n'est plus « aujourd'hui ».
-            today = nil
-            lastCurvesFetch = .distantPast
         }
         if Date().timeIntervalSince(lastCurvesFetch) >= source.dayInterval {
             lastCurvesFetch = Date()

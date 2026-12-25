@@ -20,7 +20,9 @@ struct DevicesScreen: View {
                                 if let high = device.socMax { row("Plafond", "\(Int(high.rounded())) %") }
                                 if let date = battery.updatedAt {
                                     if Date().timeIntervalSince(date) > 600 {
-                                        Label("Ancienne mesure, non comptée dans les totaux", systemImage: "clock.badge.exclamationmark")
+                                        // Comptée quand même si toutes les batteries sont en retard.
+                                        let isLeftOut = Int(date.timeIntervalSince1970) < model.now?.ts ?? 0
+                                        Label(isLeftOut ? "Ancienne mesure, non comptée dans les totaux" : "Ancienne mesure", systemImage: "clock.badge.exclamationmark")
                                             .font(.footnote)
                                     }
                                     row("Mesuré", Calendar.current.isDateInToday(date)

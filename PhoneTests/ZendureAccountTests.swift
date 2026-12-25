@@ -13,6 +13,8 @@ final class FakeZendure: @unchecked Sendable {
     var loginStatus = 200
     /// Appareils dont l'état est illisible, ou dont les courbes échouent.
     var unreadable: Set<String> = []
+    /// Batteries qui n'annoncent plus ni pack ni niveau.
+    var packless: Set<String> = []
     var failingCurves: Set<String> = []
     /// Batteries sans mesure, toujours ou certains mois (la 2).
     var silent: Set<String> = []
@@ -45,7 +47,7 @@ final class FakeZendure: @unchecked Sendable {
                        ["id": 3, "modelName": "Smart Meter 3CT"]])
         }
         if path.hasSuffix("detail") {
-            if device == "3" { return ok(["packNum": 0, "packDataList": [Any](), "electricLevel": 0]) }
+            if device == "3" || packless.contains(device) { return ok(["packNum": 0, "packDataList": [Any](), "electricLevel": 0]) }
             if unreadable.contains(device) { return ok(["packNum": 1]) }
             return ok(["solarInputPower": 500, "outputHomePower": 150, "packInputPower": 0, "outputPackPower": 350,
                        "gridInputPower": 0, "electricLevel": 80, "minSoc": 200, "socSet": 1000, "packNum": 2,
@@ -297,6 +299,48 @@ final class ZendureAccountTests: XCTestCase {
         server.silent = []
         let second = try await account().day("2026-06-15")
         XCTAssertEqual(second?.silentDevices, 0)
+        server.silent = ["2"]
+        clock.now = DayKey.settled("2026-06-14")!.addingTimeInterval(3 * 86_400)
+        _ = try await account().day("2026-06-14")
+        server.forget()
+        let kept = try await account().day("2026-06-14")
+        XCTAssertEqual(kept?.silentDevices, 1, "gardé au bout de trois jours")
+        XCTAssertTrue(server.requests.isEmpty)
+    }
+
+    func testMonthWithASilentBatteryIsReadAgain() async throws {
+        clock.now = DayKey.settled("2026-05-31")!.addingTimeInterval(60)
+        server.silent = ["2"]
+        _ = try await signedIn().totals(from: "2026-05-01", to: "2026-05-31")
+        server.silent = []
+        let totals = try await account().totals(from: "2026-05-01", to: "2026-05-31")
+        XCTAssertEqual(totals.days["2026-05-10"]?.solarWh, 120)
+    }
+
+    func testKnownBatteryGoingPacklessIsSilent() async throws {
+        let account = try await signedIn()
+        _ = try await account.now()
+        server.packless = ["2"]
+        let reading = try await account.now()
+        XCTAssertEqual(reading.silentDevices, 1)
+        XCTAssertEqual(reading.now.solar, 500)
+    }
+
+    func testLockedKeychainIsNotARefusal() async throws {
+        let locked = SecretStore(read: { _ in .unavailable(-25308) }, save: { _, _ in false }, delete: { _ in })
+        let account = ZendureAccount(id: "compte", secrets: locked, defaults: defaults, urlSession: session, directory: nil)
+        await assertFails(.credentialsUnavailable) { _ = try await account.now() }
+        XCTAssertEqual(server.logins, 0)
+        XCTAssertNil(defaults.string(forKey: ZendureAccount.refusedKey))
+    }
+
+    func testBlockedLoginPageIsNotARefusal() async throws {
+        _ = try await signedIn()
+        server.refusedTokens = ["jeton-1"]
+        server.loginStatus = 403
+        let account = account()
+        await assertFails(.http(403)) { _ = try await account.now() }
+        XCTAssertNil(defaults.string(forKey: ZendureAccount.refusedKey))
     }
 
     /// Lu avant sa fin, un jour est relu ensuite.
