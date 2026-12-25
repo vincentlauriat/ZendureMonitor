@@ -30,7 +30,8 @@ Ces courbes sont **enregistrées par l'app elle-même** : elles se remplissent t
 *Depuis la 2.5.* Une barre par jour (par mois sur l'année), avec le total de la période en gros : **Batterie** (chargé au-dessus, déchargé en dessous), **Consommation**, **Réseau** (Smart CT) et **Production solaire**. Les flèches ‹ › changent de période ; les semaines vont du lundi au dimanche.
 
 - Un jour sans mesure n'a **pas de barre** : il n'est jamais compté comme un zéro.
-- La ligne « *N* jours mesurés sur *M* · dont *P* partiels » dit ce que valent les totaux : un jour **partiel** a été mesuré sur moins de 90 % de la journée (Mac en veille, collecteur arrêté…).
+- La ligne « *N* jours mesurés sur *M* · dont *P* partiels » dit ce que valent les totaux : un jour **partiel** a été mesuré sur moins de 90 % du temps (Mac en veille, collecteur arrêté…). Aujourd'hui est jugé sur le temps déjà écoulé.
+- Un jour ou un mois partiel a une **barre atténuée** : sa valeur est incomplète. Pour le réseau et l'autosuffisance, c'est le temps de réponse du Smart CT qui compte. En vue Jour, une ligne sous la date indique le temps mesuré.
 - Les jours sans Smart CT joignable n'ont pas de barre Réseau.
 - La carte **Autosuffisance** donne le taux de chaque jour (ou mois) et celui de la période, pondéré par l'énergie. Un jour trop peu couvert par le Smart CT n'a pas de barre. Les jours mesurés par le seul collecteur demandent un collecteur à jour.
 

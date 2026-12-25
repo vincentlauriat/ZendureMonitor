@@ -94,12 +94,19 @@ final class PhoneRenderTests: XCTestCase {
 
     func testRenderMeasuresPeriods() throws {
         let anchor = DayKey.date(from: "2026-11-18")!
-        let closed = CGSize(width: 382, height: 1620)
+        let closed = CGSize(width: 382, height: 1800)
         for period in [MeasuresScreen.Period.week, .month, .year] {
             var totals: [String: DayTotals] = [:]
             // Un jour sur neuf manque : un trou, pas un zéro.
             for (index, row) in DemoData.totals(days: MeasuresRange(period: period, anchor: anchor).days).enumerated()
             where index % 9 != 3 { totals[row.day] = row }
+            // Et un jour sur six n'est mesuré qu'à moitié : un bâton clair.
+            for (index, key) in totals.keys.sorted().enumerated() where index % 6 == 1 {
+                totals[key]?.homeSlots = 140
+                totals[key]?.matchedSlots = 140
+                totals[key]?.solarWh /= 2
+                totals[key]?.homeWh /= 2
+            }
             try render(measures(period, day: anchor, totals: totals, size: closed), size: closed,
                        name: "measures-\(period.rawValue)")
             if period == .month {

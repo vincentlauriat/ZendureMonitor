@@ -258,6 +258,9 @@ struct DayCards {
             }
             if !curves.grid.isEmpty {
                 MeasureNote(String(localized: "Soutirage de la maison, hors charge secteur du SolarFlow."))
+                if let gap = DayTotals(curves: curves).meterGap() {
+                    MeasureNote(String(localized: "Le Smart CT a répondu \(Format.duration(minutes: gap.measuredMinutes)) sur \(Format.duration(minutes: gap.expectedMinutes)) : le soutirage est incomplet."))
+                }
             }
         }
     }
@@ -603,7 +606,8 @@ struct PeriodCards {
             if let wh = summary.gridWh {
                 MeasureTotals(totals: [.energy(String(localized: "Du réseau"), wh)])
                 PeriodBarChart(kind: kind, bars: bars, title: String(localized: "Réseau"), color: Palette.grid,
-                               series: [.init(name: String(localized: "Du réseau")) { $0.gridWh.map { $0 / 1000 } }])
+                               series: [.init(name: String(localized: "Du réseau")) { $0.gridWh.map { $0 / 1000 } }],
+                               measured: \.gridMeasured)
                 MeasureNote(String(localized: "Soutirage de la maison, hors charge secteur du SolarFlow. Les jours sans mesure du Smart CT n'ont pas de bâton."))
             } else {
                 MeasureNote(String(localized: "Aucune mesure du Smart CT sur cette période."))
@@ -617,7 +621,7 @@ struct PeriodCards {
                 MeasureTotals(totals: [.rate(summary.selfSufficiency)])
                 PeriodBarChart(kind: kind, bars: bars, title: String(localized: "Autosuffisance"), color: Palette.battery,
                                series: [.init(name: String(localized: "Autosuffisance")) { $0.selfSufficiency.map { $0 * 100 } }],
-                               unit: .percent, yDomain: 0...100)
+                               measured: \.gridMeasured, unit: .percent, yDomain: 0...100)
                 MeasureNote(String(localized: "Jours pris en compte : \(summary.selfSufficiencyDays). Le Smart CT doit avoir répondu au moins la moitié du temps mesuré."))
             } else {
                 MeasureNote(String(localized: "Pas assez de mesures du Smart CT sur cette période."))
@@ -648,6 +652,8 @@ struct PeriodBarChart: View {
     let title: String
     let color: Color
     let series: [Series]
+    /// Temps mesuré qui vaut pour ces valeurs : la maison, ou le Smart CT.
+    var measured: KeyPath<PeriodBar, MeasuredShare> = \.measured
     var unit = MeasureUnit.kilowattHours
     var yDomain: ClosedRange<Double>?
 
@@ -655,19 +661,21 @@ struct PeriodBarChart: View {
         let id: String
         let date: Date
         let value: Double
+        let isPartial: Bool
     }
 
     var body: some View {
         let component: Calendar.Component = kind == .year ? .month : .day
         let points = series.flatMap { serie in
-            bars.compactMap { bar in serie.value(bar).map { Point(id: "\(serie.name)-\(bar.id)", date: bar.start, value: $0) } }
+            bars.compactMap { bar in serie.value(bar).map { Point(id: "\(serie.name)-\(bar.id)", date: bar.start, value: $0,
+                                                                            isPartial: bar[keyPath: measured].isPartial) } }
         }
         let first = bars.first?.start ?? Date(), last = bars.last?.start ?? first
         let end = PeriodCalendar.calendar.date(byAdding: component, value: 1, to: last) ?? last
-        let summary = Self.summary(kind: kind, bars: bars, series: series, unit: unit)
+        let summary = Self.summary(kind: kind, bars: bars, series: series, unit: unit, measured: measured)
         Chart(points) { point in
             BarMark(x: .value("Date", point.date, unit: component), y: .value(unit.symbol, point.value))
-                .foregroundStyle(color)
+                .foregroundStyle(color.opacity(point.isPartial ? 0.35 : 1))
                 .cornerRadius(2)
         }
         .chartXScale(domain: first...end)
@@ -698,25 +706,40 @@ struct PeriodBarChart: View {
             title: title, summary: summary, xTitle: String(localized: "Date"), unit: unit.symbol,
             series: series.map { serie in
                 .init(name: serie.name, points: bars.compactMap { bar in
-                    serie.value(bar).map { (Self.name(bar.start, kind), $0) }
+                    serie.value(bar).map { (Self.name(bar, kind, measured), $0) }
                 }, isContinuous: false)
             },
             spokenValue: unit.spoken))
+        if points.contains(where: \.isPartial) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(color.opacity(0.35))
+                    .frame(width: 11, height: 11)
+                    .accessibilityHidden(true)
+                MeasureNote(String(localized: "Mesuré en partie : moins de 90 % du temps"))
+            }
+        }
     }
 
     /// Extrêmes de chaque série : « Produit : de 3,1 kilowatt-heures (lundi 14
     /// décembre) à … » ; un seul bâton : sa valeur et sa date.
-    static func summary(kind: PeriodKind, bars: [PeriodBar], series: [Series], unit: MeasureUnit) -> String {
+    static func summary(kind: PeriodKind, bars: [PeriodBar], series: [Series], unit: MeasureUnit,
+                        measured: KeyPath<PeriodBar, MeasuredShare> = \.measured) -> String {
         series.compactMap { serie -> String? in
-            let known = bars.compactMap { bar in serie.value(bar).map { (date: bar.start, value: $0) } }
+            let known = bars.compactMap { bar in serie.value(bar).map { (name: name(bar, kind, measured), value: $0) } }
             guard let low = known.min(by: { abs($0.value) < abs($1.value) }),
                   let high = known.max(by: { abs($0.value) < abs($1.value) }) else { return nil }
             if known.count == 1 {
-                return String(localized: "\(serie.name) : \(unit.spoken(low.value)) (\(name(low.date, kind))).")
+                return String(localized: "\(serie.name) : \(unit.spoken(low.value)) (\(low.name)).")
             }
-            return String(localized: "\(serie.name) : de \(unit.spoken(low.value)) (\(name(low.date, kind))) à \(unit.spoken(high.value)) (\(name(high.date, kind))).")
+            return String(localized: "\(serie.name) : de \(unit.spoken(low.value)) (\(low.name)) à \(unit.spoken(high.value)) (\(high.name)).")
         }
         .joined(separator: " ")
+    }
+
+    private static func name(_ bar: PeriodBar, _ kind: PeriodKind, _ measured: KeyPath<PeriodBar, MeasuredShare>) -> String {
+        let name = name(bar.start, kind)
+        return bar[keyPath: measured].isPartial ? String(localized: "\(name), mesuré en partie") : name
     }
 
     private static func name(_ date: Date, _ kind: PeriodKind) -> String {

@@ -30,7 +30,8 @@ These curves are **recorded by the app itself**: they fill in while it runs (the
 *Since 2.5.* One bar per day (per month over a year), with the period's total on top: **Battery** (charged above, discharged below), **Consumption**, **Grid** (Smart CT) and **Solar production**. ‹ › move between periods; weeks run Monday to Sunday.
 
 - A day without measurements has **no bar**: it is never counted as zero.
-- The line "*N* days measured out of *M* · *P* partial" tells you what the totals are worth: a **partial** day was measured over less than 90% of the day (Mac asleep, collector stopped…).
+- The line "*N* days measured out of *M* · *P* partial" tells you what the totals are worth: a **partial** day was measured less than 90% of the time (Mac asleep, collector stopped…). Today is judged on the time elapsed so far.
+- A partial day or month has a **faded bar**: its value is incomplete. For grid and self-sufficiency, what counts is how long the Smart CT responded. In Day view, a line under the date gives the measured time.
 - Days without a reachable Smart CT have no Grid bar.
 - The **Self-sufficiency** card gives the rate of each day (or month) and of the period, weighted by energy. A day the Smart CT barely covered has no bar. Days measured only by the collector need an up-to-date collector.
 
