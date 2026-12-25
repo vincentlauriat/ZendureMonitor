@@ -92,7 +92,18 @@ struct DayCurvesView: View {
 
     private var dayContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            dayNavigator
+            VStack(spacing: 4) {
+                dayNavigator
+                if let curves {
+                    let measured = DayTotals(curves: curves).measured()
+                    if measured.isPartial {
+                        Label("Mesuré \(Format.duration(minutes: measured.measuredMinutes)) sur \(Format.duration(minutes: measured.expectedMinutes)) : les totaux de ce jour sont incomplets.",
+                              systemImage: "exclamationmark.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
             if isToday {
                 todaySolarCard
             } else if let curves, !curves.solar.isEmpty {
@@ -389,6 +400,9 @@ struct DayCurvesView: View {
                     Text("Soutirage de la maison, hors charge secteur du SolarFlow.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                    if let gap = DayTotals(curves: curves).meterGap() {
+                        note("Smart CT fiable \(Format.duration(minutes: gap.measuredMinutes)) sur \(Format.duration(minutes: gap.expectedMinutes)) : le soutirage est incomplet.")
+                    }
                 }
             }
         }

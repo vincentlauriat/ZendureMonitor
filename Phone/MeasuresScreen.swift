@@ -313,7 +313,7 @@ struct MeasuresContent: View {
 
     private var summary: PeriodSummary? {
         guard let kind = period.kind, let totals else { return nil }
-        return PeriodCalendar.summary(kind, containing: anchor, totals: totals, today: range.today)
+        return PeriodCalendar.summary(kind, containing: anchor, totals: totals)
     }
 
     private var cards: [AnyView] {
@@ -338,6 +338,10 @@ struct MeasuresContent: View {
             navigator
             if let summary, summary.measuredDays > 0 {
                 Text(Self.coverage(summary)).font(.caption).foregroundStyle(.secondary)
+            } else if period == .day, let note = curves.flatMap({ Self.partialNote(DayTotals(curves: $0).measured()) }) {
+                Label(note, systemImage: "exclamationmark.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         if let failure {
@@ -375,7 +379,13 @@ struct MeasuresContent: View {
         .buttonStyle(.bordered)
     }
 
-    /// « 22 jours mesurés sur 23, dont 2 partiels » (moins de 90 % de la journée).
+    /// « Mesuré 14 h 00 sur 24 h 00 » ; nil quand la journée est assez mesurée.
+    static func partialNote(_ measured: MeasuredShare) -> String? {
+        guard measured.isPartial else { return nil }
+        return String(localized: "Mesuré \(Format.duration(minutes: measured.measuredMinutes)) sur \(Format.duration(minutes: measured.expectedMinutes)) : les totaux de ce jour sont incomplets.")
+    }
+
+    /// « 22 jours mesurés sur 23, dont 2 partiels » (moins de 90 % du temps écoulé).
     static func coverage(_ summary: PeriodSummary) -> String {
         let base = summary.measuredDays == 1
             ? String(localized: "1 jour mesuré sur \(summary.elapsedDays)")

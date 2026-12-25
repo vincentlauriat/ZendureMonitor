@@ -952,6 +952,34 @@ final class MonitorBehaviourTests: XCTestCase {
         XCTAssertTrue(monitor.mergedTodayCurves.solar.isEmpty)
     }
 
+    /// Reçu en cours de journée, un jour est redemandé une fois terminé, puis plus.
+    func testCollectorDayFetchedBeforeItsEndIsFetchedAgain() async throws {
+        let monitor = makeCollectorMonitor { _ in }
+        let day = dayKey(0)
+        func serve(slots: Int) throws {
+            let row = DayTotals(day: day, solarWh: 0, homeWh: Double(slots), chargedWh: 0, dischargedWh: 0,
+                                gridToHomeWh: 0, homeSlots: slots, gridSamples: 0)
+            transport.set("http://srv/totals?from=\(day)&to=\(day)",
+                          json: String(decoding: try JSONEncoder().encode([row]), as: UTF8.self))
+            transport.set("http://srv/curves?day=\(day)",
+                          json: String(decoding: try JSONEncoder().encode(DayCurves(day: day)), as: UTF8.self))
+        }
+        try serve(slots: 120)
+        await monitor.loadServerTotals(for: [day])
+        await monitor.loadServerCurves(day: day)
+        XCTAssertEqual(monitor.serverTotals[day]?.homeSlots, 120)
+
+        clock.now.addTimeInterval(86_400)
+        try serve(slots: 288)
+        for _ in 0..<2 {
+            await monitor.loadServerTotals(for: [day])
+            await monitor.loadServerCurves(day: day)
+        }
+        XCTAssertEqual(monitor.serverTotals[day]?.homeSlots, 288)
+        XCTAssertEqual(transport.count("http://srv/totals?from=\(day)&to=\(day)"), 2)
+        XCTAssertEqual(transport.count("http://srv/curves?day=\(day)"), 2)
+    }
+
     func testCollectorMergeKeepsPerDayMax() async {
         let monitor = makeCollectorMonitor {
             $0.set(500.0, forKey: "energyWh-\(self.dayKey(-4))")

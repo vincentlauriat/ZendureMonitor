@@ -31,7 +31,7 @@ struct PeriodTotalsView: View {
         let isLoaded = loaded?.key == loadKey
         let totals = isLoaded ? loaded?.totals ?? [:] : [:]
         let bars = PeriodCalendar.bars(kind, containing: anchor, totals: totals)
-        let summary = PeriodCalendar.summary(kind, containing: anchor, totals: totals, today: today)
+        let summary = PeriodCalendar.summary(kind, containing: anchor, totals: totals)
         VStack(alignment: .leading, spacing: 16) {
             navigator(summary, isLoaded: isLoaded)
             if !isLoaded {
@@ -55,7 +55,7 @@ struct PeriodTotalsView: View {
                         bars: bars, value: \.solarWh, color: solarColor)
             }
         }
-        .task(id: "\(kind.rawValue)-\(days.first ?? "")-\(monitor.historyServer)") {
+        .task(id: "\(kind.rawValue)-\(days.first ?? "")-\(monitor.historyServer)-\(today)") {
             await monitor.loadServerTotals(for: days)
         }
         // Rechargé au changement de période et de données (relevé du jour,
@@ -101,7 +101,7 @@ struct PeriodTotalsView: View {
                 Text("\(summary.measuredDays) jours mesurés sur \(summary.elapsedDays)")
                 if summary.partialDays > 0 {
                     Text("· dont \(summary.partialDays) partiels")
-                        .help("Jours mesurés sur moins de 90 % de la journée (Mac en veille, collecteur arrêté…)")
+                        .help("Jours mesurés sur moins de 90 % du temps (Mac en veille, collecteur arrêté…)")
                 }
             }
             .font(.caption)
@@ -156,7 +156,7 @@ struct PeriodTotalsView: View {
                     total("Du réseau", grid)
                     PeriodBarChart(kind: kind, bars: bars, title: String(localized: "Réseau"), series: [
                         .init(name: "grid", label: String(localized: "Du réseau"), color: gridColor) { $0.gridWh },
-                    ])
+                    ], measured: \.gridMeasured)
                     Text("Soutirage de la maison, hors charge secteur du SolarFlow. Les jours sans Smart CT joignable n'ont pas de barre.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -178,7 +178,7 @@ struct PeriodTotalsView: View {
                     PeriodBarChart(kind: kind, bars: bars, title: String(localized: "Autosuffisance"), series: [
                         .init(name: "selfSufficiency", label: String(localized: "Autosuffisance"),
                               color: batteryColor) { $0.selfSufficiency },
-                    ], unitLabel: "%", scale: 100, fixedDomain: 0...100)
+                    ], measured: \.gridMeasured, unitLabel: "%", scale: 100, fixedDomain: 0...100)
                     Text("Jours pris en compte : \(summary.selfSufficiencyDays). Le Smart CT doit avoir répondu au moins la moitié du temps mesuré.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -222,7 +222,7 @@ struct PeriodTotalsView: View {
 }
 
 /// Histogramme (kWh, ou % pour l'autosuffisance) : une barre par jour, ou par mois sur l'année.
-private struct PeriodBarChart: View {
+struct PeriodBarChart: View {
     struct Series {
         let name: String
         /// Nom lu par VoiceOver.
@@ -236,6 +236,8 @@ private struct PeriodBarChart: View {
     /// Titre lu par VoiceOver (description du graphique).
     let title: String
     let series: [Series]
+    /// Temps mesuré qui vaut pour ces valeurs : la maison, ou le Smart CT.
+    var measured: KeyPath<PeriodBar, MeasuredShare> = \.measured
     var unitLabel = "kWh"
     /// Des valeurs de la barre vers l'unité affichée.
     var scale = 1.0 / 1000
@@ -246,6 +248,7 @@ private struct PeriodBarChart: View {
         let series: String
         let date: Date
         let value: Double
+        let isPartial: Bool
     }
 
     private var unit: Calendar.Component { kind == .year ? .month : .day }
@@ -254,58 +257,78 @@ private struct PeriodBarChart: View {
         let points = series.flatMap { serie in
             bars.compactMap { bar in
                 serie.value(bar).map {
-                    Point(id: "\(serie.name)-\(bar.id)", series: serie.name, date: bar.start, value: $0 * scale)
+                    Point(id: "\(serie.name)-\(bar.id)", series: serie.name, date: bar.start, value: $0 * scale,
+                          isPartial: bar[keyPath: measured].isPartial)
                 }
             }
         }
         let colors = Dictionary(series.map { ($0.name, $0.color) }, uniquingKeysWith: { first, _ in first })
         let domain = (bars.first?.start ?? .now)...(PeriodCalendar.calendar.date(
             byAdding: unit, value: 1, to: bars.last?.start ?? .now) ?? .now)
-        Chart(points) { point in
-            BarMark(x: .value("Date", point.date, unit: unit),
-                    y: .value(unitLabel, point.value))
-                .foregroundStyle(colors[point.series] ?? .accentColor)
-                .cornerRadius(2)
-        }
-        .chartXScale(domain: domain)
-        .chartXAxis {
-            switch kind {
-            case .week:
-                AxisMarks(values: .stride(by: .day)) { _ in
-                    AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
-                }
-            case .month:
-                AxisMarks(preset: .aligned, values: PeriodCalendar.dayTicks(bars, every: 5)) { _ in
-                    AxisValueLabel(format: .dateTime.day())
-                }
-            case .year:
-                AxisMarks(values: .stride(by: .month)) { _ in
-                    AxisValueLabel(format: .dateTime.month(.narrow), centered: true)
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            Chart(points) { point in
+                BarMark(x: .value("Date", point.date, unit: unit),
+                        y: .value(unitLabel, point.value))
+                    .foregroundStyle((colors[point.series] ?? .accentColor).opacity(point.isPartial ? 0.35 : 1))
+                    .cornerRadius(2)
             }
-        }
-        .chartYAxis {
-            AxisMarks(position: .trailing) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text("\(number.formatted(.number.precision(.fractionLength(0...1)))) \(unitLabel)")
+            .chartXScale(domain: domain)
+            .chartXAxis {
+                switch kind {
+                case .week:
+                    AxisMarks(values: .stride(by: .day)) { _ in
+                        AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
+                    }
+                case .month:
+                    AxisMarks(preset: .aligned, values: PeriodCalendar.dayTicks(bars, every: 5)) { _ in
+                        AxisValueLabel(format: .dateTime.day())
+                    }
+                case .year:
+                    AxisMarks(values: .stride(by: .month)) { _ in
+                        AxisValueLabel(format: .dateTime.month(.narrow), centered: true)
                     }
                 }
             }
+            .chartYAxis {
+                AxisMarks(position: .trailing) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                    AxisValueLabel {
+                        if let number = value.as(Double.self) {
+                            Text("\(number.formatted(.number.precision(.fractionLength(0...1)))) \(unitLabel)")
+                        }
+                    }
+                }
+            }
+            .modifier(OptionalYDomain(domain: fixedDomain))
+            .frame(height: 170)
+            .accessibilityChartDescriptor(ChartDescriptor(
+                title: title, xTitle: String(localized: "Date"), unit: unitLabel,
+                series: series.map { serie in
+                    .init(name: serie.label, points: bars.compactMap { bar in
+                        serie.value(bar).map { (axisLabel(bar), $0 * scale) }
+                    }, isContinuous: false)
+                }))
+            if points.contains(where: \.isPartial) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill((series.first?.color ?? .accentColor).opacity(0.35))
+                        .frame(width: 10, height: 10)
+                        .accessibilityHidden(true)
+                    Text("Mesuré en partie : moins de 90 % du temps")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
-        .modifier(OptionalYDomain(domain: fixedDomain))
-        .frame(height: 170)
-        .accessibilityChartDescriptor(ChartDescriptor(
-            title: title, xTitle: String(localized: "Date"), unit: unitLabel,
-            series: series.map { serie in
-                .init(name: serie.label, points: bars.compactMap { bar in
-                    serie.value(bar).map { (axisLabel(bar.start), $0 * scale) }
-                }, isContinuous: false)
-            }))
     }
 
-    private func axisLabel(_ date: Date) -> String {
+    private func axisLabel(_ bar: PeriodBar) -> String {
+        let name = dateLabel(bar.start)
+        return bar[keyPath: measured].isPartial ? String(localized: "\(name), mesuré en partie") : name
+    }
+
+    private func dateLabel(_ date: Date) -> String {
         kind == .year
             ? date.formatted(.dateTime.month(.wide).year())
             : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))

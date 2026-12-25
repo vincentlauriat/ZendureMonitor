@@ -84,6 +84,12 @@ final class MeasuresTests: XCTestCase {
         XCTAssertNil(DayCurveChart.clamp(midnight.addingTimeInterval(-1), to: domain))
     }
 
+    func testPartialDayNote() {
+        XCTAssertNil(MeasuresContent.partialNote(MeasuredShare(measuredSlots: 280, expectedSlots: 288)))
+        XCTAssertEqual(MeasuresContent.partialNote(MeasuredShare(measuredSlots: 168, expectedSlots: 288)),
+                       "Mesuré 14 h 00 sur 24 h 00 : les totaux de ce jour sont incomplets.")
+    }
+
     func testCoverage() {
         var summary = PeriodSummary()
         summary.elapsedDays = 23
