@@ -22,7 +22,7 @@ final class DayAxisTests: XCTestCase {
         let axis = DayAxis(day: "2026-12-22", timeZone: paris)
         XCTAssertEqual(axis.buckets, Array(0..<DayCurves.bucketCount))
         XCTAssertEqual(axis.values(means), means)
-        XCTAssertEqual(axis.hourMarks(every: 6).count, 5)
+        XCTAssertEqual(axis.hourMarks(every: 6), [0, 6, 12, 18, 24].map { axis.midnight.addingTimeInterval($0 * 3600) })
     }
 
     func testSpringDaySkipsTheMissingHour() {
@@ -54,6 +54,34 @@ final class DayAxisTests: XCTestCase {
             XCTAssertEqual(axis.buckets.count, slots)
             assertWallClock(axis, in: zone)
         }
+    }
+
+    /// Some zones change at midnight: the day starts at 01:00, or repeats 00:00–01:00.
+    func testChangeAtMidnight() {
+        for (name, day, slots) in [("Africa/Cairo", "2026-04-24", 276), ("America/Havana", "2026-03-08", 276),
+                                   ("Atlantic/Azores", "2026-03-29", 276), ("Atlantic/Azores", "2026-10-25", 300)] {
+            let zone = TimeZone(identifier: name)!
+            let axis = DayAxis(day: day, timeZone: zone)
+            XCTAssertEqual(axis.buckets.count, slots, name)
+            assertWallClock(axis, in: zone)
+        }
+    }
+
+    /// The Mac curves: 14:00 on 25 October is 15 hours (180 slots) after midnight.
+    func testMacRunsFollowTheClock() {
+        var solar = [Double?](repeating: nil, count: DayCurves.bucketCount)
+        solar[14 * 12] = 1800
+        let runs = DayCurvesView.runs(solar, on: DayAxis(day: "2026-10-25", timeZone: paris), scale: 1 / 1000)
+        XCTAssertEqual(runs.count, 1)
+        XCTAssertEqual(runs[0].firstIndex { $0 != nil }, 180)
+        XCTAssertEqual(runs[0][180]!, 1.8, accuracy: 0.001)
+    }
+
+    func testValueAtDate() {
+        let axis = DayAxis(day: "2026-10-25", timeZone: paris)
+        XCTAssertEqual(axis.value(at: axis.midnight.addingTimeInterval(15 * 3600), in: means), 14 * 12)
+        XCTAssertNil(axis.value(at: axis.domain.upperBound, in: means))
+        XCTAssertNil(axis.value(at: axis.midnight.addingTimeInterval(3600), in: [50]))
     }
 
     func testOutsideTheDayAndShortSeries() {

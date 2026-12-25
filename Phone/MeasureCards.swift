@@ -455,7 +455,7 @@ struct DayCurveChart: View, @MainActor Equatable {
 
     /// « 13:05 · 1,84 kW », et la prévision au quart d'heure le plus proche.
     func readout(at date: Date, axis: DayAxis) -> String {
-        let measured = axis.slot(at: date).flatMap { axis.values(values)[$0] }.map { value in
+        let measured = axis.value(at: date, in: values).map { value in
             let text = unit.text(value)
             return capacityWh.map {
                 "\(text) · \(Format.kilowattHours(BatteryPack.storedWh(percent: value, capacityWh: $0)))"

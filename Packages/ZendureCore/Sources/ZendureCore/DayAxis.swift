@@ -5,31 +5,39 @@ import Foundation
 /// on clock-change days. This maps each real 5-minute slot to its bucket.
 ///
 /// In spring the skipped hour has no slot. In autumn the repeated hour has
-/// two, and both show the same bucket: it holds the average of the two passes.
+/// two, and both show the same bucket: it holds the average of the two passes. While
+/// the first pass is under way, its values therefore also show one hour ahead.
 public struct DayAxis: Equatable {
     private static let step = TimeInterval(DayCurves.bucketMinutes * 60)
 
+    /// First instant of the day (01:00 where the clock change skips midnight).
     public let midnight: Date
     /// Bucket of each real slot, in order from midnight.
     public let buckets: [Int]
 
     /// Today's axis when `day` is malformed.
     public init(day: String, timeZone: TimeZone = .current) {
+        self.init(containing: DayKey.date(from: day, in: timeZone) ?? Date(), timeZone: timeZone)
+    }
+
+    public init(containing date: Date, timeZone: TimeZone = .current) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let midnight = DayKey.date(from: day, in: timeZone) ?? calendar.startOfDay(for: Date())
-        let end = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(24 * 3600)
-        self.midnight = midnight
+        let interval = calendar.dateInterval(of: .day, for: date)
+            ?? DateInterval(start: calendar.startOfDay(for: date), duration: 24 * 3600)
+        midnight = interval.start
+        let time = calendar.dateComponents([.hour, .minute], from: interval.start)
+        let first = ((time.hour ?? 0) * 60 + (time.minute ?? 0)) / DayCurves.bucketMinutes
 
         // One lookup per day rather than one per slot: charts build this on each render.
         var changeSlot = Int.max
         var shift = 0
-        if let change = timeZone.nextDaylightSavingTimeTransition(after: midnight), change < end {
-            changeSlot = Int(change.timeIntervalSince(midnight) / Self.step)
-            shift = (timeZone.secondsFromGMT(for: change) - timeZone.secondsFromGMT(for: midnight)) / Int(Self.step)
+        if let change = timeZone.nextDaylightSavingTimeTransition(after: interval.start), change < interval.end {
+            changeSlot = Int(change.timeIntervalSince(interval.start) / Self.step)
+            shift = (timeZone.secondsFromGMT(for: change) - timeZone.secondsFromGMT(for: interval.start)) / Int(Self.step)
         }
-        buckets = (0..<Int(end.timeIntervalSince(midnight) / Self.step)).map {
-            min(max(0, $0 >= changeSlot ? $0 + shift : $0), DayCurves.bucketCount - 1)
+        buckets = (0..<Int(interval.duration / Self.step)).map {
+            min(max(0, first + ($0 >= changeSlot ? $0 + shift : $0)), DayCurves.bucketCount - 1)
         }
     }
 
@@ -46,6 +54,12 @@ public struct DayAxis: Equatable {
     /// Bucket values laid out by real slot.
     public func values(_ means: [Double?]) -> [Double?] {
         buckets.map { means.indices.contains($0) ? means[$0] : nil }
+    }
+
+    /// Bucket value at `date`, nil outside the day or when not measured.
+    public func value(at date: Date, in means: [Double?]) -> Double? {
+        guard let slot = slot(at: date), means.indices.contains(buckets[slot]) else { return nil }
+        return means[buckets[slot]]
     }
 
     /// Tick marks every `hours` on the wall clock (0:00, 3:00…), closing

@@ -477,13 +477,14 @@ struct DayCurvesView: View {
     /// Segments mesurés du jour affiché, placés sur son axe des heures réelles
     /// (23 ou 25 h aux changements d'heure).
     private func measuredRuns(_ means: [Double?], scale: Double = 1) -> [[Double?]] {
-        Self.runs(DayAxis(day: day).values(means), scale: scale)
+        Self.runs(means, on: DayAxis(day: day), scale: scale)
     }
 
     /// Tranches contiguës mesurées, en points datés : une coupure par trou.
-    static func runs(_ means: [Double?], scale: Double = 1) -> [[Double?]] {
-        // Conservé sous forme de tableau aligné sur les tranches : le graphe
-        // retrouve l'heure par l'indice.
+    static func runs(_ means: [Double?], on axis: DayAxis, scale: Double = 1) -> [[Double?]] {
+        // Conservé sous forme de tableau aligné sur les tranches réelles : le
+        // graphe retrouve l'heure par l'indice.
+        let means = axis.values(means)
         var result: [[Double?]] = []
         var current = [Double?](repeating: nil, count: means.count)
         var hasValue = false

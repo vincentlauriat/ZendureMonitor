@@ -208,7 +208,7 @@ final class OnboardingRenderTests: XCTestCase {
             let axis = DayAxis(day: day)
             let hover = HoverState()
             hover.date = axis.midnight.addingTimeInterval(elapsed * 3600)
-            let root = DayCurveChart(day: day, runs: DayCurvesView.runs(axis.values(solar)), title: "Production solaire",
+            let root = DayCurveChart(day: day, runs: DayCurvesView.runs(solar, on: axis), title: "Production solaire",
                                      color: .orange, unit: "kW", hover: hover)
                 .frame(width: 600)
                 .padding()
