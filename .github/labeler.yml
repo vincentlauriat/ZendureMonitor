@@ -1,3 +1,7 @@
+enhancement:
+  - head-branch: ['^feat/']
+bug:
+  - head-branch: ['^fix/']
 mac:
   - changed-files:
       - any-glob-to-any-file: ['Sources/**', 'ZendureWidget/**', 'Tests/**']
