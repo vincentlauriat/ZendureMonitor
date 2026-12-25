@@ -46,7 +46,7 @@ final class NowModel {
             SharedStore.clearLastSample(in: defaults)
             WidgetCenter.shared.reloadAllTimelines()
             now = nil
-            curves = nil
+            today = nil
             updatedAt = nil
             lastCurvesFetch = .distantPast
             status = server.trimmingCharacters(in: .whitespaces).isEmpty ? .notConfigured : .loading
@@ -57,7 +57,9 @@ final class NowModel {
     /// Change à chaque jeton enregistré : les écrans rechargent ce qui avait été refusé.
     private(set) var tokenRevision = 0
     private(set) var now: CollectorNow?
-    private(set) var curves: DayCurves?
+    /// Mesures du jour, rafraîchies par le relevé.
+    private(set) var today: MeasuredDay?
+    var curves: DayCurves? { today?.curves }
     private(set) var status: Status = .notConfigured
     private(set) var updatedAt: Date?
     /// Session des requêtes au collecteur (remplacée dans les tests).
@@ -83,6 +85,15 @@ final class NowModel {
     var isConfigured: Bool { !server.trimmingCharacters(in: .whitespaces).isEmpty }
     var isDemo: Bool { server.trimmingCharacters(in: .whitespaces) == Self.demoServer }
 
+    /// Source affichée : quand il change, les écrans rechargent tout. Vide sans source.
+    var sourceID: String { server.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// D'où lire les mesures ; nil tant que rien n'est configuré.
+    var source: (any MeasureSource)? {
+        if isDemo { return DemoSource() }
+        return client.map { CollectorSource(client: $0) }
+    }
+
     /// Client du collecteur configuré (nil sans adresse ou en démonstration).
     var client: CollectorClient? {
         let address = server.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -91,13 +102,12 @@ final class NowModel {
     }
 
     /// Autosuffisance depuis minuit (nil sans Smart CT suffisant).
-    var selfSufficiency: Double? { curves.map { DayTotals(curves: $0).selfSufficiency } ?? nil }
+    var selfSufficiency: Double? { today?.totals.selfSufficiency }
 
     /// Vrai quand la journée est mesurée mais que le Smart CT en couvre moins de
     /// la moitié : le taux manque pour cette raison, pas faute de relevé.
     var lacksMeterSamples: Bool {
-        guard let curves else { return false }
-        let totals = DayTotals(curves: curves)
+        guard let totals = today?.totals else { return false }
         return totals.isMeasured && totals.lacksMeterSamples
     }
 
@@ -119,29 +129,28 @@ final class NowModel {
     func run() async {
         while !Task.isCancelled {
             await refresh()
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(source?.liveInterval ?? 5))
         }
     }
 
     func refresh() async {
-        let address = server.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !address.isEmpty else {
-            status = .notConfigured
-            return
-        }
-        if address == Self.demoServer {
+        if isDemo {
             loadDemo()
             return
         }
+        guard let source else {
+            status = .notConfigured
+            return
+        }
+        let id = sourceID
         if now == nil { status = .loading }
-        let client = CollectorClient(server: address, token: token, session: session)
-        // Une réponse (ou une erreur) d'une adresse remplacée, ou d'une requête
+        // Une réponse (ou une erreur) d'une source remplacée, ou d'une requête
         // annulée, ne touche pas à l'état.
         func isCurrent() -> Bool {
-            !Task.isCancelled && address == server.trimmingCharacters(in: .whitespacesAndNewlines)
+            !Task.isCancelled && id == sourceID
         }
         do {
-            let sample = try await client.now()
+            let sample = try await source.now()
             guard isCurrent() else { return }
             now = sample
             updatedAt = Date()
@@ -158,18 +167,17 @@ final class NowModel {
             }
             return
         }
-        if Date().timeIntervalSince(lastCurvesFetch) >= 60 {
+        if Date().timeIntervalSince(lastCurvesFetch) >= source.dayInterval {
             lastCurvesFetch = Date()
-            if let day = try? await client.curves(day: DayKey.string(from: Date())),
-               address == server.trimmingCharacters(in: .whitespacesAndNewlines) {
-                curves = day
+            if let day = try? await source.day(DayKey.string(from: Date())), id == sourceID {
+                today = day
             }
         }
     }
 
     private func loadDemo() {
         now = DemoData.now
-        curves = DemoData.curves()
+        today = MeasuredDay(curves: DemoData.curves())
         updatedAt = Date()
         status = .live
     }

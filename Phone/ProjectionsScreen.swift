@@ -23,7 +23,7 @@ struct ProjectionsScreen: View {
             }
             .navigationTitle("Projections")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: scenePhase == .active ? source.server : nil) {
+            .task(id: scenePhase == .active ? source.sourceID : nil) {
                 guard scenePhase == .active else { return }
                 await model.run(source: source)
             }

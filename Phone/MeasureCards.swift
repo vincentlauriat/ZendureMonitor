@@ -154,6 +154,8 @@ final class TouchedTime {
 struct DayCards {
     let day: String
     let curves: DayCurves?
+    /// Totaux du jour ; à défaut, ceux des courbes.
+    var dayTotals: DayTotals?
     /// Prévision du jour affiché ; nil pour un jour passé ou tant qu'elle manque.
     var forecast: TodayForecast?
     /// Pourquoi la prévision d'aujourd'hui manque.
@@ -164,7 +166,8 @@ struct DayCards {
 
     /// Quelque chose a été mesuré ce jour-là.
     var isMeasured: Bool {
-        curves.map { !$0.home.isEmpty || !$0.battery.isEmpty || !$0.solar.isEmpty } ?? false
+        if dayTotals?.isMeasured == true { return true }
+        return curves.map { !$0.home.isEmpty || !$0.battery.isEmpty || !$0.solar.isEmpty } ?? false
     }
 
     var cards: [AnyView] {
@@ -173,7 +176,7 @@ struct DayCards {
             return forecast?.solar.isEmpty == false ? [AnyView(solar(DayCurves(day: day)))] : []
         }
         var cards: [AnyView] = []
-        if !curves.solar.isEmpty || forecast != nil { cards.append(AnyView(solar(curves))) }
+        if !curves.solar.isEmpty || totals(curves).solarWh > 0 || forecast != nil { cards.append(AnyView(solar(curves))) }
         cards.append(AnyView(battery(curves)))
         cards.append(AnyView(level(curves)))
         cards.append(AnyView(home(curves)))
@@ -183,8 +186,10 @@ struct DayCards {
         return cards
     }
 
+    private func totals(_ curves: DayCurves) -> DayTotals { dayTotals ?? DayTotals(curves: curves) }
+
     private func solar(_ curves: DayCurves) -> some View {
-        var totals = [MeasureTotal.energy(String(localized: "Produit"), curves.solarWh)]
+        var totals = [MeasureTotal.energy(String(localized: "Produit"), totals(curves).solarWh)]
         if let forecast, forecast.status == .ready {
             totals.append(.energy(String(localized: "Encore attendu"), forecast.upcomingSolarWh))
             if let tomorrow = forecast.tomorrowSolarWh {
@@ -205,8 +210,8 @@ struct DayCards {
 
     private func battery(_ curves: DayCurves) -> some View {
         MeasureCard(title: "Batterie", symbol: "battery.75percent", color: Palette.battery) {
-            MeasureTotals(totals: [.energy(String(localized: "Chargé"), curves.chargedWh),
-                                   .energy(String(localized: "Déchargé"), curves.dischargedWh)])
+            MeasureTotals(totals: [.energy(String(localized: "Chargé"), totals(curves).chargedWh),
+                                   .energy(String(localized: "Déchargé"), totals(curves).dischargedWh)])
             // Enregistrée décharge > 0 ; affichée charge en haut, décharge en bas.
             chart(String(localized: "Batterie"), curves.battery.means, scale: -1 / 1000, .kilowatts,
                   Palette.battery, signed: true, forecast: forecast?.battery)
@@ -238,7 +243,7 @@ struct DayCards {
 
     private func home(_ curves: DayCurves) -> some View {
         MeasureCard(title: "Consommation", symbol: "house.fill", color: Palette.home) {
-            MeasureTotals(totals: [.energy(String(localized: "Consommé"), curves.homeWh)])
+            MeasureTotals(totals: [.energy(String(localized: "Consommé"), totals(curves).homeWh)])
             chart(String(localized: "Consommation"), curves.home.means, scale: 1 / 1000, .kilowatts,
                   Palette.home, forecast: forecast?.home)
             simulationLegend(Palette.home)
@@ -250,7 +255,7 @@ struct DayCards {
             if curves.grid.isEmpty {
                 MeasureNote(String(localized: "Aucune mesure du Smart CT ce jour-là."))
             } else {
-                MeasureTotals(totals: [.energy(String(localized: "Du réseau"), curves.gridToHomeWh)])
+                MeasureTotals(totals: [.energy(String(localized: "Du réseau"), totals(curves).gridToHomeWh)])
             }
             if !curves.grid.isEmpty || forecast?.grid.isEmpty == false {
                 chart(String(localized: "Réseau"), curves.grid.means, .watts, Palette.grid, forecast: forecast?.grid)
@@ -258,7 +263,7 @@ struct DayCards {
             }
             if !curves.grid.isEmpty {
                 MeasureNote(String(localized: "Soutirage de la maison, hors charge secteur du SolarFlow."))
-                if let gap = DayTotals(curves: curves).meterGap() {
+                if let gap = totals(curves).meterGap() {
                     MeasureNote(String(localized: "Smart CT fiable \(Format.duration(minutes: gap.measuredMinutes)) sur \(Format.duration(minutes: gap.expectedMinutes)) : le soutirage est incomplet."))
                 }
             }
@@ -266,7 +271,7 @@ struct DayCards {
     }
 
     private func selfSufficiency(_ curves: DayCurves) -> some View {
-        let ratio = DayTotals(curves: curves).selfSufficiency
+        let ratio = totals(curves).selfSufficiency
         return MeasureCard(title: "Autosuffisance", symbol: "leaf.fill", color: .green) {
             MeasureTotals(totals: [.rate(ratio)])
             chart(String(localized: "Autosuffisance"), curves.selfSufficiencyMeans, scale: 100, .percent,

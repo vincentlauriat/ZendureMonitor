@@ -112,14 +112,13 @@ final class ProjectionsModel {
     /// L'adresse du collecteur a changé : rien de l'ancien ne reste affiché,
     /// même sur un onglet masqué.
     func sourceChanged(_ source: NowModel) {
-        let address = source.server.trimmingCharacters(in: .whitespacesAndNewlines)
-        if address != server { reset(for: address) }
+        if source.sourceID != server { reset(for: source.sourceID) }
     }
 
     /// Le niveau ou les réglages de la batterie ont changé : recalcul sans
     /// réseau, au plus toutes les `batteryThrottle` secondes.
     func batteryChanged(source: NowModel) {
-        guard source.server.trimmingCharacters(in: .whitespacesAndNewlines) == server, settings != nil else { return }
+        guard source.sourceID == server, settings != nil else { return }
         let wait = Self.batteryThrottle - Date().timeIntervalSince(lastBatteryRecompute)
         guard wait > 0 else {
             lastBatteryRecompute = Date()

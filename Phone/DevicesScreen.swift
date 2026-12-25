@@ -65,7 +65,7 @@ struct DevicesScreen: View {
             }
             .navigationTitle("Appareils")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: model.server) { await loadHealth() }
+            .task(id: model.sourceID) { await loadHealth() }
             .refreshable { await loadHealth() }
         }
     }
@@ -86,18 +86,18 @@ struct DevicesScreen: View {
     }
 
     private func loadHealth() async {
-        let server = model.server
+        let server = model.sourceID
         healthError = nil
         health = nil
         guard let client = model.client else { return }
         do {
             let result = try await client.health()
-            guard server == model.server, !Task.isCancelled else { return }
+            guard server == model.sourceID, !Task.isCancelled else { return }
             health = result
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
-            guard server == model.server else { return }
+            guard server == model.sourceID else { return }
             healthError = error.localizedDescription
         }
     }
