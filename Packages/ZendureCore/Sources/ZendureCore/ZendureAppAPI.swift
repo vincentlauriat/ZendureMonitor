@@ -28,12 +28,15 @@ public enum ZendureAppAPI {
         public let idIsNumeric: Bool
         public let snNumber: String?
         public let name: String?
+        /// Modèle donné par Zendure, contrairement à `name` que l'utilisateur choisit.
+        public let model: String?
 
-        public init(id: String, idIsNumeric: Bool, snNumber: String?, name: String?) {
+        public init(id: String, idIsNumeric: Bool, snNumber: String?, name: String?, model: String? = nil) {
             self.id = id
             self.idIsNumeric = idIsNumeric
             self.snNumber = snNumber
             self.name = name
+            self.model = model
         }
 
         public var displayName: String {
@@ -176,7 +179,8 @@ public enum ZendureAppAPI {
                 id: describe(rawId),
                 idIsNumeric: isNumeric,
                 snNumber: entry["snNumber"] as? String,
-                name: entry["name"] as? String ?? entry["deviceName"] as? String
+                name: entry["name"] as? String ?? entry["deviceName"] as? String,
+                model: entry["modelName"] as? String ?? entry["productName"] as? String
             )
         }
     }
@@ -270,6 +274,9 @@ public enum ZendureAppAPI {
         if let number = value as? NSNumber { return number.stringValue }
         return String(describing: value)
     }
+
+    /// Lève l'erreur que porte une réponse, sans en lire le contenu.
+    public static func checkEnvelope(_ data: Data) throws { _ = try rootObject(data) }
 
     static func rootObject(_ data: Data) throws -> [String: Any] {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {

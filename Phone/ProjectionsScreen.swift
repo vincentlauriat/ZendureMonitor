@@ -163,6 +163,9 @@ struct ProjectionsContent: View {
             return (nil, String(localized: "Calcul des projections…"))
         case .notConfigured:
             return ("gearshape", String(localized: "Collecteur non configuré : renseigne son adresse dans les réglages."))
+        case .needsCollector:
+            return ("chart.line.uptrend.xyaxis",
+                    String(localized: "Les projections ne sont pas disponibles avec le compte Zendure : elles demandent un collecteur, et la position et les panneaux renseignés sur le Mac."))
         case .collectorTooOld:
             return ("arrow.down.circle", String(localized: "Mets à jour le collecteur pour voir les projections."))
         case .noSettings:

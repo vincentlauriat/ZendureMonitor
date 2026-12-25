@@ -90,12 +90,6 @@ struct CollectorClient: Sendable {
         default: throw Failure.http(status)
         }
     }
-
-    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask,
-                        willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest) async -> URLRequest? { nil }
-    }
 }
 
 /// Santé du collecteur (`/health`) : dernier relevé et dernière erreur.

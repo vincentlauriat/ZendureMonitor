@@ -12,13 +12,13 @@ import Foundation
 ///
 /// Le jour (`day`) est fixé par l'appelant, qui crée une nouvelle instance à
 /// la bascule de jour.
-public struct DayCurves: Codable, Equatable {
+public struct DayCurves: Codable, Equatable, Sendable {
     public static let bucketMinutes = 5
     public static let bucketCount = 24 * 60 / bucketMinutes
 
     /// Somme et nombre d'échantillons par tranche — la moyenne reste exacte
     /// après un redémarrage, puisque l'état persistant est la somme.
-    public struct Series: Codable, Equatable {
+    public struct Series: Codable, Equatable, Sendable {
         public private(set) var sum = [Double](repeating: 0, count: DayCurves.bucketCount)
         public private(set) var count = [Int](repeating: 0, count: DayCurves.bucketCount)
 

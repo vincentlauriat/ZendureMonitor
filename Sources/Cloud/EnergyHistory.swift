@@ -15,9 +15,7 @@ struct EnergyDay: Codable, Equatable, Identifiable {
     /// Vrai si une lecture à `fetchedAt` voit le jour entier. Une heure de marge :
     /// les derniers relevés arrivent après minuit.
     static func isFinal(_ date: String, fetchedAt: Date) -> Bool {
-        guard let start = DayKey.date(from: date),
-              let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return false }
-        return fetchedAt >= end.addingTimeInterval(3600)
+        DayKey.settled(date).map { fetchedAt >= $0 } ?? false
     }
 
     /// Jours à demander : absents, ou reçus avant leur fin.

@@ -42,7 +42,7 @@ struct RootView: View {
                 .accessibilityHidden(tent && !tentDismissed)
 
                 if tent && !tentDismissed {
-                    TentView(now: model.now, status: model.status)
+                    TentView(now: model.now, status: model.status, wholeHome: model.measuresWholeHome)
                         .background(Color(uiColor: .systemBackground))
                         .contentShape(Rectangle())
                         .onTapGesture { tentDismissed = true }

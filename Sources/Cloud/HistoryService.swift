@@ -48,7 +48,7 @@ final class HistoryService: ObservableObject {
 
     /// Dépendances remplacées dans les tests : réseau, trousseau, cache, heure.
     struct Dependencies {
-        var data: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+        var data: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0, delegate: NoRedirect()) }
         var secret: (String) -> String? = { KeychainHelper.read(account: $0) }
         var loadCache: (String) -> [EnergyDay] = { HistoryCache.load(deviceId: $0) }
         var saveCache: ([EnergyDay], String) -> Void = { HistoryCache.save($0, deviceId: $1) }

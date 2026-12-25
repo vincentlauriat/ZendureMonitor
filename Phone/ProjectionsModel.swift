@@ -18,6 +18,8 @@ final class ProjectionsModel {
     enum Status: Equatable {
         case idle
         case notConfigured
+        /// Le compte Zendure ne dit ni la position, ni les panneaux, ni la consommation.
+        case needsCollector
         case loading
         /// Le collecteur ne connaît pas `/settings`.
         case collectorTooOld
@@ -140,6 +142,10 @@ final class ProjectionsModel {
         let address = server
         guard !address.isEmpty else {
             status = .notConfigured
+            return
+        }
+        guard source.measuresWholeHome else {
+            status = .needsCollector
             return
         }
         let daysKey = "\(address)|\(DayKey.string(from: now))"

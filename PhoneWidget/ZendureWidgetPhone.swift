@@ -34,12 +34,22 @@ struct PhoneNowProvider: TimelineProvider {
         }
     }
 
+    /// Source choisie dans l'app : adresse du collecteur, « demo » ou compte Zendure.
     private static var address: String {
-        SharedStore.defaults.string(forKey: SharedStore.serverKey) ?? ""
+        switch SharedStore.sourceKind(in: SharedStore.defaults) {
+        case .account: SharedStore.defaults.string(forKey: SharedStore.accountIDKey) ?? ""
+        case .demo: SharedStore.demoServer
+        case .collector, nil: SharedStore.defaults.string(forKey: SharedStore.serverKey) ?? ""
+        }
     }
 
     private static func load(address: String) async -> PhoneWidgetEntry {
-        await PhoneWidgetLoader.entry(date: .now, address: address, defaults: SharedStore.defaults) {
+        if SharedStore.sourceKind(in: SharedStore.defaults) == .account, !address.isEmpty {
+            return await PhoneWidgetLoader.entry(date: .now, address: address, defaults: SharedStore.defaults, wholeHome: false) {
+                try await ZendureAccount(id: address, urlSession: PhoneWidgetLoader.session).now().now
+            }
+        }
+        return await PhoneWidgetLoader.entry(date: .now, address: address, defaults: SharedStore.defaults) {
             let token: String?
             switch Keychain.read(Keychain.collectorTokenAccount) {
             case .found(let value): token = value
@@ -59,7 +69,7 @@ struct PhoneNowWidget: Widget {
             PhoneNowWidgetView(entry: entry)
         }
         .configurationDisplayName("Batterie et production")
-        .description("Niveau de la batterie, production solaire et maison, lus sur le collecteur.")
+        .description("Niveau de la batterie, production solaire et maison.")
         .supportedFamilies([.systemSmall, .systemMedium,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }

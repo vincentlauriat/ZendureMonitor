@@ -49,7 +49,7 @@ struct NowScreen: View {
                     .frame(width: max(0, leading - 12))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        DayChart(curves: model.curves, height: 320)
+                        DayChart(curves: model.curves, height: 320, wholeHome: model.measuresWholeHome)
                         DeviceList(now: model.now)
                     }
                     .padding(.trailing)
@@ -60,7 +60,7 @@ struct NowScreen: View {
             ScrollView {
                 VStack(spacing: 16) {
                     figures
-                    DayChart(curves: model.curves, height: 180)
+                    DayChart(curves: model.curves, height: 180, wholeHome: model.measuresWholeHome)
                 }
                 .padding(.horizontal)
             }
@@ -69,7 +69,8 @@ struct NowScreen: View {
 
     private var figures: some View {
         NowFigures(now: model.now, status: model.status, updatedAt: model.updatedAt,
-                   selfSufficiency: model.selfSufficiency, lacksMeterSamples: model.lacksMeterSamples)
+                   selfSufficiency: model.selfSufficiency, lacksMeterSamples: model.lacksMeterSamples,
+                   wholeHome: model.measuresWholeHome, silentDevices: model.live?.silentDevices ?? 0)
     }
 }
 
@@ -81,23 +82,42 @@ struct NowFigures: View {
     let updatedAt: Date?
     let selfSufficiency: Double?
     var lacksMeterSamples = false
+    /// Faux sans consommation totale ni réseau (compte Zendure).
+    var wholeHome = true
+    var silentDevices = 0
 
     var body: some View {
         VStack(spacing: 14) {
             StatusPill(status: status, updatedAt: updatedAt)
             BatteryHero(now: now)
+            if let note = MeasuresScreen.silence(silentDevices) {
+                Label(note, systemImage: "exclamationmark.circle")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             TileGrid {
                 Tile(title: "Solaire", value: now.map { Format.watts($0.solar) },
                      spoken: now.map { Spoken.power($0.solar) },
                      symbol: "sun.max.fill", color: Palette.solar)
-                Tile(title: "Maison", value: now.map { Format.watts($0.home) },
+                Tile(title: wholeHome ? "Maison" : "Fourni", value: now.map { Format.watts($0.home) },
                      spoken: now.map { Spoken.power($0.home) },
-                     symbol: "house.fill", color: Palette.home)
+                     symbol: "house.fill", color: Palette.home,
+                     caption: wholeHome ? nil : "par la batterie et le solaire")
+                if wholeHome {
                 Tile(title: gridTitle, value: gridValue(Format.watts), spoken: gridValue(Spoken.power),
                      symbol: "bolt.horizontal.fill", color: Palette.grid)
                 Tile(title: "Autosuffisance", value: selfSufficiency.map { Format.percent($0) },
                      symbol: "leaf.fill", color: .green,
                      caption: lacksMeterSamples ? Tile.lacksMeterSamples : "depuis minuit")
+                } else if let gridIn = now?.gridIn, gridIn > 0 {
+                    Tile(title: "Charge secteur", value: Format.watts(gridIn), spoken: Spoken.power(gridIn),
+                         symbol: "bolt.horizontal.fill", color: Palette.grid)
+                }
+            }
+            if !wholeHome {
+                Text(HomeWording.missingMeter).font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -148,14 +168,15 @@ struct StatusPill: View {
 
     private var text: String {
         switch status {
-        case .notConfigured: return String(localized: "Collecteur non configuré")
-        case .loading: return String(localized: "Connexion au collecteur…")
+        case .notConfigured: return String(localized: "Aucune source de mesures")
+        case .loading: return String(localized: "Connexion…")
         case .live:
             return updatedAt.map { String(localized: "En direct · \($0.formatted(date: .omitted, time: .standard))") }
                 ?? String(localized: "En direct")
         case .stale(let seconds): return String(localized: "Dernière mesure il y a \(seconds / 60) min")
         case .unauthorized: return String(localized: "Jeton refusé par le collecteur")
         case .unreachable(let reason): return String(localized: "Injoignable — \(reason)")
+        case .accountError(let reason): return reason
         }
     }
 
@@ -167,6 +188,7 @@ struct StatusPill: View {
         case .stale: "clock.badge.exclamationmark"
         case .unauthorized: "lock.trianglebadge.exclamationmark"
         case .unreachable: "wifi.exclamationmark"
+        case .accountError: "person.crop.circle.badge.exclamationmark"
         }
     }
 
@@ -174,7 +196,7 @@ struct StatusPill: View {
         switch status {
         case .live: .green
         case .loading, .notConfigured: .secondary
-        case .stale, .unauthorized, .unreachable: .orange
+        case .stale, .unauthorized, .unreachable, .accountError: .orange
         }
     }
 }
@@ -188,7 +210,7 @@ extension NowModel.Status {
         case .stale(let seconds): String(localized: "Dernière mesure il y a \(Spoken.minutes(seconds / 60))")
         case .unauthorized: String(localized: "Jeton refusé par le collecteur")
         case .unreachable(let reason): String(localized: "Collecteur injoignable. \(reason)")
-        case .notConfigured, .loading: nil
+        case .notConfigured, .loading, .accountError: nil
         }
     }
 }
@@ -201,7 +223,7 @@ struct StatusAnnouncer {
     /// Un relevé manqué (toutes les 5 s) ne suffit pas à annoncer une panne.
     static let delay = Duration.seconds(12)
 
-    private enum Kind { case live, stale, unauthorized, unreachable }
+    private enum Kind { case live, stale, unauthorized, unreachable, account }
     private var announced = Kind.live
     private var pending: (kind: Kind, text: String?)?
 
@@ -217,6 +239,13 @@ struct StatusAnnouncer {
         case .stale: kind = .stale
         case .unauthorized: kind = .unauthorized
         case .unreachable: kind = .unreachable
+        case .accountError(let reason):
+            guard announced != .account else {
+                pending = nil
+                return nil
+            }
+            pending = (.account, reason)
+            return nil
         }
         guard kind != announced else {
             pending = nil

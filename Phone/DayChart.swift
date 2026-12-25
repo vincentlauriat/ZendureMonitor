@@ -10,6 +10,8 @@ struct DayChart: View {
     let height: CGFloat
     /// Faux pour un jour passé (Mesures).
     var isToday = true
+    /// Faux sans consommation totale ni réseau (compte Zendure).
+    var wholeHome = true
 
     private struct Point: Identifiable {
         let minute: Int
@@ -38,13 +40,13 @@ struct DayChart: View {
                 }
                 .chartForegroundStyleScale([
                     String(localized: "Solaire"): Palette.solar,
-                    String(localized: "Maison"): Palette.home,
+                    Self.homeName(wholeHome): Palette.home,
                     String(localized: "Réseau"): Palette.grid,
                 ])
                 // Tirets distincts quand les couleurs ne doivent pas suffire.
                 .chartLineStyleScale([
                     String(localized: "Solaire"): StrokeStyle(lineWidth: 2),
-                    String(localized: "Maison"): StrokeStyle(lineWidth: 2, dash: differentiate ? [6, 3] : []),
+                    Self.homeName(wholeHome): StrokeStyle(lineWidth: 2, dash: differentiate ? [6, 3] : []),
                     String(localized: "Réseau"): StrokeStyle(lineWidth: 2, dash: differentiate ? [2, 3] : []),
                 ])
                 .chartXScale(domain: 0...(24 * 60))
@@ -58,12 +60,14 @@ struct DayChart: View {
                 .frame(height: typeSize.stacks ? height * 1.7 : height)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Puissances du jour")
-                .accessibilityValue(curves.map { Self.summary($0) } ?? "")
+                .accessibilityValue(curves.map { Self.summary($0, wholeHome: wholeHome) } ?? "")
                 .accessibilityChartDescriptor(descriptor)
                 if let curves {
-                    Text("Produit \(Format.kilowattHours(curves.solarWh)) · consommé \(Format.kilowattHours(curves.homeWh))")
+                    Text(wholeHome ? "Produit \(Format.kilowattHours(curves.solarWh)) · consommé \(Format.kilowattHours(curves.homeWh))"
+                         : "Produit \(Format.kilowattHours(curves.solarWh)) · fourni \(Format.kilowattHours(curves.homeWh))")
                         .font(.caption).foregroundStyle(.secondary)
-                        .accessibilityLabel("Produit \(Spoken.energy(curves.solarWh)), consommé \(Spoken.energy(curves.homeWh))")
+                        .accessibilityLabel(wholeHome ? "Produit \(Spoken.energy(curves.solarWh)), consommé \(Spoken.energy(curves.homeWh))"
+                                            : "Produit \(Spoken.energy(curves.solarWh)), fourni \(Spoken.energy(curves.homeWh))")
                 }
             }
         }
@@ -71,18 +75,22 @@ struct DayChart: View {
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private static func series(_ curves: DayCurves) -> [(name: String, means: [Double?])] {
+    private static func homeName(_ wholeHome: Bool) -> String {
+        wholeHome ? String(localized: "Maison") : String(localized: "Fourni")
+    }
+
+    private static func series(_ curves: DayCurves, _ wholeHome: Bool) -> [(name: String, means: [Double?])] {
         [
             (String(localized: "Solaire"), curves.solar.means),
-            (String(localized: "Maison"), curves.home.means),
+            (homeName(wholeHome), curves.home.means),
             (String(localized: "Réseau"), curves.grid.means),
         ]
     }
 
     /// Courbes résumées : « Solaire : de 0 watt à 1,8 kilowatt, maximum à
     /// 13:05, dernière valeur 450 watts. »
-    static func summary(_ curves: DayCurves) -> String {
-        series(curves).compactMap { name, means in
+    static func summary(_ curves: DayCurves, wholeHome: Bool = true) -> String {
+        series(curves, wholeHome).compactMap { name, means in
             let values = means.enumerated().compactMap { bucket, value in value.map { (bucket, $0) } }
             guard let low = values.min(by: { $0.1 < $1.1 }), let high = values.max(by: { $0.1 < $1.1 }),
                   let last = values.last else { return nil }
@@ -98,9 +106,9 @@ struct DayChart: View {
 
     private var descriptor: ChartDescriptor {
         ChartDescriptor(
-            title: String(localized: "Puissances du jour"), summary: curves.map { Self.summary($0) },
+            title: String(localized: "Puissances du jour"), summary: curves.map { Self.summary($0, wholeHome: wholeHome) },
             xTitle: String(localized: "Heure"), unit: String(localized: "watts"),
-            series: (curves.map { Self.series($0) } ?? []).map { name, means in
+            series: (curves.map { Self.series($0, wholeHome) } ?? []).map { name, means in
                 .init(name: name, points: means.enumerated().compactMap { bucket, value in
                     value.map { (Self.clock(bucket), $0) }
                 })
@@ -111,7 +119,7 @@ struct DayChart: View {
     private var points: [Point] {
         guard let curves else { return [] }
         var result: [Point] = []
-        for (name, means) in Self.series(curves) {
+        for (name, means) in Self.series(curves, wholeHome) {
             var segment = 0
             for (bucket, value) in means.enumerated() {
                 if let value {

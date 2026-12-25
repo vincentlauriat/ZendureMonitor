@@ -9,7 +9,7 @@ import Foundation
 /// réseau n'est jamais renseigné.
 extension ZendureAppAPI {
     /// Grandeur dont la courbe peut être écartée.
-    public enum Quantity: CaseIterable, Sendable {
+    public enum Quantity: String, Codable, CaseIterable, Sendable {
         case solar, supplied, battery
     }
 

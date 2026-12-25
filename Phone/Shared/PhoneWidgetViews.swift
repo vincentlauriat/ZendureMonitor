@@ -29,7 +29,7 @@ struct PhoneWidgetView: View {
         case .sample(let sample):
             content(sample)
         case .notConfigured:
-            message(Text("Ouvre Zendure pour choisir le collecteur"), short: "À régler", symbol: "gearshape")
+            message(Text("Ouvre l'app pour choisir d'où viennent les mesures"), short: "À régler", symbol: "gearshape")
         case .unavailable(let reason):
             message(Text(verbatim: reason), short: "Injoignable", symbol: "wifi.exclamationmark")
         }
@@ -90,7 +90,7 @@ struct PhoneWidgetView: View {
                 PowerValue(watts: sample.solar, symbol: "sun.max.fill", color: Palette.solar,
                            label: "Production solaire")
                 PowerValue(watts: sample.home, symbol: "house.fill", color: Palette.home,
-                           label: "Maison")
+                           label: sample.grid == .unknown ? "Fourni par la batterie et le solaire" : "Maison")
             }
             .opacity(sample.stale ? 0.55 : 1)
             MeasureTime(text: time, stale: sample.stale)
@@ -115,7 +115,7 @@ struct PhoneWidgetView: View {
                 Group {
                     Row(title: "Solaire", watts: sample.solar,
                         symbol: "sun.max.fill", color: Palette.solar)
-                    Row(title: "Maison", watts: sample.home,
+                    Row(title: sample.grid == .unknown ? "Fourni" : "Maison", watts: sample.home,
                         symbol: "house.fill", color: Palette.home)
                     gridRow(sample.grid)
                 }
@@ -139,6 +139,8 @@ struct PhoneWidgetView: View {
         case .toGrid(let watts):
             Row(title: "Vers le réseau", watts: watts,
                 symbol: "bolt.horizontal.fill", color: Palette.grid)
+        case .unknown:
+            EmptyView()
         case .unmeasured:
             Row(title: "Réseau", watts: nil,
                 symbol: "bolt.horizontal.fill", color: Palette.grid)

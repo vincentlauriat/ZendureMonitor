@@ -23,12 +23,12 @@ final class MeasureSourceTests: XCTestCase {
         let json = String(decoding: try JSONEncoder().encode(rows), as: UTF8.self)
         StubProtocol.respond { _ in (200, json) }
         let totals = try await collector().totals(from: "2026-06-14", to: "2026-06-15")
-        XCTAssertEqual(totals["2026-06-15"], rows.last)
+        XCTAssertEqual(totals.days["2026-06-15"], rows.last)
     }
 
     func testDemoCoversTheWholeRange() async throws {
         let totals = try await DemoSource().totals(from: "2026-06-29", to: "2026-07-02")
-        XCTAssertEqual(totals.keys.sorted(), ["2026-06-29", "2026-06-30", "2026-07-01", "2026-07-02"])
+        XCTAssertEqual(totals.days.keys.sorted(), ["2026-06-29", "2026-06-30", "2026-07-01", "2026-07-02"])
     }
 
     @MainActor

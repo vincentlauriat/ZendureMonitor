@@ -52,7 +52,7 @@ struct MeasuresScreen: View {
     @Binding var anchor: Date
     /// Données affichées, avec la requête (période, jours, source) qui les a
     /// produites : rien d'une autre période ne s'affiche sous le titre courant.
-    @State private var loaded: (key: String, day: MeasuredDay?, totals: [String: DayTotals])?
+    @State private var loaded: (key: String, day: MeasuredDay?, totals: MeasuredDays?)?
     @State private var loading = false
     @State private var failure: String?
     @State private var lastFold: (size: CGSize, frame: CGRect)?
@@ -84,7 +84,9 @@ struct MeasuresScreen: View {
             GeometryReader { proxy in
                 let remembered = lastFold.flatMap { $0.size == proxy.size ? $0.frame : nil }
                 MeasuresContent(period: $period, anchor: $anchor, curves: day?.curves, dayTotals: day?.totals,
-                                totals: isShown ? loaded?.totals : nil,
+                                totals: isShown ? loaded?.totals?.days : nil,
+                                hidden: (period == .day ? day?.hidden : isShown ? loaded?.totals?.hidden : nil) ?? [],
+                                wholeHome: model.measuresWholeHome, silenceNote: silenceNote,
                                 isLoaded: isShown || day != nil,
                                 // Le relevé a repris : l'échec du premier chargement ne vaut plus.
                                 failure: liveDay != nil && model.status == .live ? nil : failure,
@@ -128,6 +130,22 @@ struct MeasuresScreen: View {
         }
     }
 
+    /// Une batterie manque aux sommes affichées.
+    private var silenceNote: String? {
+        if period == .day { return Self.silence(day?.silentDevices ?? 0) }
+        guard isShown, let count = loaded?.totals?.incompleteDays.count, count > 0 else { return nil }
+        return count == 1 ? String(localized: "1 jour sans toutes les batteries : son total est incomplet.")
+            : String(localized: "\(count) jours sans toutes les batteries : leurs totaux sont incomplets.")
+    }
+
+    static func silence(_ count: Int) -> String? {
+        switch count {
+        case 0: nil
+        case 1: String(localized: "1 batterie n'a pas de mesure : elle n'est pas comptée.")
+        default: String(localized: "\(count) batteries n'ont pas de mesure : elles ne sont pas comptées.")
+        }
+    }
+
     /// Prévision d'aujourd'hui ; jamais celle de la veille passé minuit.
     private var forecast: TodayForecast? {
         guard range.isToday, let today = projections.result?.today,
@@ -138,7 +156,7 @@ struct MeasuresScreen: View {
     /// Pourquoi il n'y a pas de prévision solaire ; nil quand elle est là.
     static func note(_ model: ProjectionsModel) -> String? {
         switch model.status {
-        case .notConfigured: return nil
+        case .notConfigured, .needsCollector: return nil
         case .idle, .loading: return String(localized: "Calcul de la prévision…")
         case .collectorTooOld: return String(localized: "Pas de prévision : mets à jour le collecteur.")
         case .noSettings: return String(localized: "Pas de prévision : le Mac n'a pas encore partagé l'installation.")
@@ -165,14 +183,14 @@ struct MeasuresScreen: View {
         loading = true
         defer { loading = false }
         guard let source = model.source else {
-            failure = String(localized: "Collecteur non configuré")
+            failure = String(localized: "Choisis d'où viennent tes mesures dans Réglages.")
             return
         }
         do {
             if period == .day {
                 let day = try await source.day(range.day)
                 guard key == requestKey, !Task.isCancelled else { return }
-                loaded = (key, day, [:])
+                loaded = (key, day, nil)
             } else {
                 let totals = try await source.totals(from: days.first ?? range.today, to: days.last ?? range.today)
                 guard key == requestKey, !Task.isCancelled else { return }
@@ -239,6 +257,11 @@ struct MeasuresContent: View {
     var dayTotals: DayTotals?
     /// Nil tant que la période affichée n'est pas chargée.
     let totals: [String: DayTotals]?
+    /// Courbes contredites par leur total.
+    var hidden: Set<ZendureAppAPI.Quantity> = []
+    /// Faux sans consommation totale ni réseau (compte Zendure).
+    var wholeHome = true
+    var silenceNote: String?
     let isLoaded: Bool
     var failure: String?
     var forecast: TodayForecast?
@@ -312,9 +335,10 @@ struct MeasuresContent: View {
         if let kind = period.kind {
             guard let totals, let summary else { return [] }
             return PeriodCards(kind: kind, bars: PeriodCalendar.bars(kind, containing: anchor, totals: totals),
-                               summary: summary).cards
+                               summary: summary, hidden: hidden, wholeHome: wholeHome).cards
         }
-        return DayCards(day: range.day, curves: curves, dayTotals: dayTotals, forecast: forecast, forecastNote: forecastNote,
+        return DayCards(day: range.day, curves: curves, dayTotals: dayTotals, hidden: hidden, wholeHome: wholeHome,
+                        forecast: forecast, forecastNote: forecastNote,
                         capacityWh: capacityWh, touch: touch).cards
     }
 
@@ -335,6 +359,11 @@ struct MeasuresContent: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        if let silenceNote {
+            Label(silenceNote, systemImage: "exclamationmark.circle")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         if let failure {
             Label {

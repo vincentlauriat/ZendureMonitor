@@ -7,6 +7,22 @@ import ZendureCore
 enum SharedStore {
     static let appGroup = "group.fr.lauriat.ZendureMonitor.phone"
     static let serverKey = "collectorServer"
+    /// Source choisie ; absente chez qui n'a jamais eu que le collecteur.
+    static let sourceKey = "measureSource"
+    /// Identifiant opaque du compte Zendure connecté.
+    static let accountIDKey = "accountID"
+
+    enum SourceKind: String, CaseIterable {
+        case account, collector, demo
+    }
+
+    /// Source choisie, déduite de l'adresse du collecteur à défaut ; nil avant tout réglage.
+    static func sourceKind(in defaults: UserDefaults) -> SourceKind? {
+        if let kind = defaults.string(forKey: sourceKey).flatMap(SourceKind.init) { return kind }
+        let address = (defaults.string(forKey: serverKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return address.isEmpty ? nil : address == demoServer ? .demo : .collector
+    }
+
     static let lastSampleKey = "widgetLastSample"
     /// Adresse spéciale : données fictives, sans réseau (captures, démonstration).
     static let demoServer = "demo"

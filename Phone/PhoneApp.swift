@@ -17,6 +17,8 @@ struct PhoneApp: App {
                                       argument: SharedStore.launchArgumentAddress) {
             WidgetCenter.shared.reloadAllTimelines()
         }
+        // Une adresse passée au lancement l'emporte aussi sur la source choisie.
+        if SharedStore.launchArgumentAddress != nil { SharedStore.defaults.removeObject(forKey: SharedStore.sourceKey) }
         Self.migrateToken()
         _model = State(initialValue: NowModel())
     }
