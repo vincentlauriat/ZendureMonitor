@@ -6,28 +6,30 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.5.1</title>
-      <pubDate>Tue, 22 Dec 2026 11:36:49 +0100</pubDate>
+      <title>v3.6.0</title>
+      <pubDate>Fri, 25 Dec 2026 18:54:03 +0100</pubDate>
       
-      <sparkle:version>43</sparkle:version>
-      <sparkle:shortVersionString>3.5.1</sparkle:shortVersionString>
+      <sparkle:version>44</sparkle:version>
+      <sparkle:shortVersionString>3.6.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.5.1</h1>
+<h1>Zendure Monitor 3.6.0</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
+<h2>New</h2>
+<ul>
+<li><b>Measurements</b> now shows which values are incomplete. A day or month measured less than 90% of the time has a <b>faded bar</b>, and VoiceOver says so.</li>
+<li>In <b>Day</b> view, a line under the date of an incomplete day gives the time actually measured, for example when the Mac was asleep and no collector was running.</li>
+<li>For grid power and self-sufficiency, what counts is how long the <b>Smart CT</b> gave reliable readings.</li>
+</ul>
 <h2>Fixed</h2>
 <ul>
-<li><b>Measurements → Month</b>: each day number now sits under its own bar. They were shifted by about two days to the right.</li>
-</ul>
-<h2>24/7 collector</h2>
-<ul>
-<li>The collector can read the <b>Smart CT through Home Assistant</b>, as the Mac app already does. The meter answers one reader at a time: when Home Assistant and the collector both polled it, grid measurements could be missing for hours.</li>
-<li>This needs an updated collector and a Home Assistant token on the machine that runs it: see the <a href="https://github.com/vincentlauriat/ZendureMonitor/blob/main/docs/guide/en/remote-access.md#the-optional-247-collector">remote access guide</a>. Without a token, nothing changes.</li>
+<li><b>Clock-change days</b>: the day charts and the Sun scene follow the real 23 or 25 hours of the day. After the change, curves were shifted by one hour.</li>
+<li>With a 24/7 collector, a day loaded before it ended is now loaded again once it is over. After a night asleep, the Mac could keep showing yesterday as incomplete.</li>
 </ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.5.1/ZendureMonitor-3.5.1.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.6.0/ZendureMonitor-3.6.0.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="OQGwd6h6luGjt7SGB55KBfQRrTOWER4w95T8xADIjXkvIW/DCV0Rgc1mtwzBlwKynOCZ/NmDqt3eHEIf0CozDg==" length="10071996" />
+        sparkle:edSignature="rYC/aiIymRz2/1tlSrGJKj+Jwiq8G0V2yX0te+CBqwQeFDLUNE1QcZ4wUfFhNJVDVqDVrXds8fnnyw+8YEntDg==" length="9041768" />
     </item>
 
   </channel>
