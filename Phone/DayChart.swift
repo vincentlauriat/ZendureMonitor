@@ -38,17 +38,13 @@ struct DayChart: View {
                         .lineStyle(by: .value("Série", point.series))
                         .interpolationMethod(.monotone)
                 }
-                .chartForegroundStyleScale([
-                    String(localized: "Solaire"): Palette.solar,
-                    Self.homeName(wholeHome): Palette.home,
-                    String(localized: "Réseau"): Palette.grid,
-                ])
+                .chartForegroundStyleScale(domain: names, range: [Palette.solar, Palette.home, Palette.grid].prefix(names.count).map { $0 })
                 // Tirets distincts quand les couleurs ne doivent pas suffire.
-                .chartLineStyleScale([
-                    String(localized: "Solaire"): StrokeStyle(lineWidth: 2),
-                    Self.homeName(wholeHome): StrokeStyle(lineWidth: 2, dash: differentiate ? [6, 3] : []),
-                    String(localized: "Réseau"): StrokeStyle(lineWidth: 2, dash: differentiate ? [2, 3] : []),
-                ])
+                .chartLineStyleScale(domain: names, range: [
+                    StrokeStyle(lineWidth: 2),
+                    StrokeStyle(lineWidth: 2, dash: differentiate ? [6, 3] : []),
+                    StrokeStyle(lineWidth: 2, dash: differentiate ? [2, 3] : []),
+                ].prefix(names.count).map { $0 })
                 .chartXScale(domain: 0...(24 * 60))
                 .chartXAxis {
                     AxisMarks(values: Array(stride(from: 0, through: 24 * 60, by: 6 * 60))) { value in
@@ -79,12 +75,15 @@ struct DayChart: View {
         wholeHome ? String(localized: "Maison") : String(localized: "Fourni")
     }
 
+    private var names: [String] {
+        [String(localized: "Solaire"), Self.homeName(wholeHome)] + (wholeHome ? [String(localized: "Réseau")] : [])
+    }
+
     private static func series(_ curves: DayCurves, _ wholeHome: Bool) -> [(name: String, means: [Double?])] {
         [
             (String(localized: "Solaire"), curves.solar.means),
             (homeName(wholeHome), curves.home.means),
-            (String(localized: "Réseau"), curves.grid.means),
-        ]
+        ] + (wholeHome ? [(String(localized: "Réseau"), curves.grid.means)] : [])
     }
 
     /// Courbes résumées : « Solaire : de 0 watt à 1,8 kilowatt, maximum à

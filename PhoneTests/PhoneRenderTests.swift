@@ -36,6 +36,33 @@ final class PhoneRenderTests: XCTestCase {
                         size: size, scrolls: false, touch: touch)
     }
 
+    /// Compte Zendure : ni consommation, ni réseau, ni autosuffisance.
+    func testRenderAccount() throws {
+        let day = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        let curves = try XCTUnwrap(DemoData.measuredDay(DayKey.string(from: day)))
+        let days = MeasuresRange(period: .week, anchor: day).days
+        let totals = Dictionary(uniqueKeysWithValues: DemoData.totals(days: days).map { ($0.day, $0) })
+        func content(_ period: MeasuresScreen.Period, hidden: Set<ZendureAppAPI.Quantity>, height: CGFloat) -> some View {
+            MeasuresContent(period: .constant(period), anchor: .constant(day), curves: curves, totals: totals,
+                            hidden: hidden, wholeHome: false, silenceNote: MeasuresScreen.silence(1), isLoaded: true,
+                            size: CGSize(width: 382, height: height), scrolls: false)
+        }
+        try render(content(.day, hidden: [], height: 1500), size: CGSize(width: 382, height: 1500), name: "account-day")
+        try render(content(.week, hidden: [.solar], height: 1250), size: CGSize(width: 382, height: 1250), name: "account-week")
+        var now = DemoData.now
+        now.gridIn = 120
+        let figures = VStack(spacing: 16) {
+            NowFigures(now: now, status: .live, updatedAt: Date(), selfSufficiency: nil, wholeHome: false, silentDevices: 1)
+            DayChart(curves: curves, height: 180, wholeHome: false)
+        }
+        try render(figures.padding(), size: CGSize(width: 382, height: 860), name: "account-now")
+        try render(TentView(now: now, status: .accountError(ZendureAccount.Failure.signInRequired.localizedDescription), wholeHome: false),
+                   size: CGSize(width: 644, height: 382), name: "account-tent")
+        let sample = PhoneWidgetSample(now, stale: false, wholeHome: false)
+        try render(PhoneWidgetView(entry: PhoneWidgetEntry(date: Date(), content: .sample(sample)), family: .systemMedium).padding(),
+                   size: CGSize(width: 338, height: 158), name: "account-widget")
+    }
+
     /// Aujourd'hui à 11 h : mesuré, prévision en pointillés, heure touchée.
     func testRenderMeasuresToday() throws {
         let midnight = Calendar.current.startOfDay(for: Date())
