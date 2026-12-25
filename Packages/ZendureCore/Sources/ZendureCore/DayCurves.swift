@@ -12,13 +12,13 @@ import Foundation
 ///
 /// Le jour (`day`) est fixé par l'appelant, qui crée une nouvelle instance à
 /// la bascule de jour.
-public struct DayCurves: Codable, Equatable {
+public struct DayCurves: Codable, Equatable, Sendable {
     public static let bucketMinutes = 5
     public static let bucketCount = 24 * 60 / bucketMinutes
 
     /// Somme et nombre d'échantillons par tranche — la moyenne reste exacte
     /// après un redémarrage, puisque l'état persistant est la somme.
-    public struct Series: Codable, Equatable {
+    public struct Series: Codable, Equatable, Sendable {
         public private(set) var sum = [Double](repeating: 0, count: DayCurves.bucketCount)
         public private(set) var count = [Int](repeating: 0, count: DayCurves.bucketCount)
 
@@ -99,6 +99,26 @@ public struct DayCurves: Codable, Equatable {
 
     public init(day: String) {
         self.day = day
+    }
+
+    /// Jour déjà mesuré ailleurs : puissances par minute de l'horloge (nil = pas
+    /// de mesure, vide = courbe inconnue) et totaux d'origine, gardés tels quels.
+    init(day: String, solar: [Double?], home: [Double?], battery: [Double?], soc: [Double?],
+         solarWh: Double, homeWh: Double, chargedWh: Double, dischargedWh: Double) {
+        self.day = day
+        func fill(_ series: WritableKeyPath<DayCurves, Series>, _ minutes: [Double?]) {
+            for case let (minute, value?) in minutes.enumerated() where minute < Self.bucketCount * Self.bucketMinutes {
+                self[keyPath: series].add(value, at: minute / Self.bucketMinutes)
+            }
+        }
+        fill(\.solar, solar)
+        fill(\.home, home)
+        fill(\.battery, battery)
+        fill(\.soc, soc)
+        self.solarWh = solarWh
+        self.homeWh = homeWh
+        self.chargedWh = chargedWh
+        self.dischargedWh = dischargedWh
     }
 
     /// Intègre un échantillon. `maxDt` borne le pas : un réveil de machine ne

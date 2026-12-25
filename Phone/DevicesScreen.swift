@@ -11,63 +11,102 @@ struct DevicesScreen: View {
     var body: some View {
         NavigationStack {
             List {
-                if let devices = model.now?.devices, !devices.isEmpty {
+                if let batteries = model.live?.batteries, !batteries.isEmpty {
+                    ForEach(Array(batteries.enumerated()), id: \.offset) { _, battery in
+                        Section {
+                            if let device = battery.device {
+                                rows(device)
+                                if let low = device.socMin { row("Réserve", "\(Int(low.rounded())) %") }
+                                if let high = device.socMax { row("Plafond", "\(Int(high.rounded())) %") }
+                                if let date = battery.updatedAt {
+                                    if Date().timeIntervalSince(date) > 600 {
+                                        // Comptée quand même si toutes les batteries sont en retard.
+                                        let isLeftOut = Int(date.timeIntervalSince1970) < model.now?.ts ?? 0
+                                        Label(isLeftOut ? "Ancienne mesure, non comptée dans les totaux" : "Ancienne mesure", systemImage: "clock.badge.exclamationmark")
+                                            .font(.footnote)
+                                    }
+                                    row("Mesuré", Calendar.current.isDateInToday(date)
+                                        ? date.formatted(date: .omitted, time: .standard)
+                                        : date.formatted(date: .abbreviated, time: .shortened))
+                                }
+                            } else {
+                                Text("État illisible pour l'instant.").foregroundStyle(.secondary)
+                            }
+                        } header: {
+                            Text(verbatim: battery.model)
+                        } footer: {
+                            if !battery.isVerified {
+                                Text("Modèle pas encore vérifié : compare les chiffres à ceux de l'app Zendure.")
+                            }
+                        }
+                    }
+                } else if let devices = model.now?.devices, !devices.isEmpty {
                     ForEach(Array(devices.enumerated()), id: \.offset) { index, device in
                         Section("SolarFlow \(index + 1)") {
-                            row("Batterie", device.soc.map { "\(Int($0.rounded())) %" } ?? "—", spoken: Spoken.level(device.soc))
-                            row("Packs", "\(device.packs)")
-                            powerRow("Solaire", device.solar)
-                            powerRow("Vers la maison", device.outputHome)
-                            powerRow(batteryLabel(device), abs(device.packIn - device.packOut))
-                            if device.gridIn > 0 { powerRow("Charge secteur", device.gridIn) }
+                            rows(device)
                         }
                     }
                 } else {
                     Text("Aucune mesure pour l'instant.").foregroundStyle(.secondary)
                 }
-                Section("Smart CT") {
-                    if let ct = model.now?.ct {
-                        powerRow(ct < 0 ? "Injection" : "Soutirage", abs(ct))
-                    } else {
-                        Text("Non mesuré").foregroundStyle(.secondary)
-                    }
-                }
-                Section("Collecteur 24/7") {
-                    if model.isDemo {
-                        Text("Installation fictive (démonstration)").foregroundStyle(.secondary)
-                    } else if let healthError {
-                        Label {
-                            Text(healthError)
-                        } icon: {
-                            Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
-                        }
-                    } else if model.client == nil {
-                        Text("Collecteur non configuré").foregroundStyle(.secondary)
-                    } else if let health {
-                        row("Appareils relevés", "\(health.devices.count)")
-                        row("Compteur", health.ct == nil ? String(localized: "aucun") : String(localized: "configuré"))
-                        if let last = health.lastSample {
-                            row("Dernier relevé", Date(timeIntervalSince1970: TimeInterval(last))
-                                .formatted(date: .omitted, time: .standard))
-                        }
-                        if let error = health.lastError {
-                            Label {
-                                Text(error)
-                            } icon: {
-                                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                            }
-                            .font(.footnote)
-                        }
-                    } else {
-                        ProgressView().accessibilityLabel("Lecture de l'état du collecteur")
-                    }
-                }
+                if model.measuresWholeHome { collectorSections }
             }
             .navigationTitle("Appareils")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: model.server) { await loadHealth() }
+            .task(id: model.sourceID) { await loadHealth() }
             .refreshable { await loadHealth() }
         }
+    }
+
+    @ViewBuilder
+    private var collectorSections: some View {
+        Section("Smart CT") {
+            if let ct = model.now?.ct {
+                powerRow(ct < 0 ? "Injection" : "Soutirage", abs(ct))
+            } else {
+                Text("Non mesuré").foregroundStyle(.secondary)
+            }
+        }
+        Section("Collecteur 24/7") {
+            if model.isDemo {
+                Text("Installation fictive (démonstration)").foregroundStyle(.secondary)
+            } else if let healthError {
+                Label {
+                    Text(healthError)
+                } icon: {
+                    Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+                }
+            } else if model.client == nil {
+                Text("Collecteur non configuré").foregroundStyle(.secondary)
+            } else if let health {
+                row("Appareils relevés", "\(health.devices.count)")
+                row("Compteur", health.ct == nil ? String(localized: "aucun") : String(localized: "configuré"))
+                if let last = health.lastSample {
+                    row("Dernier relevé", Date(timeIntervalSince1970: TimeInterval(last))
+                        .formatted(date: .omitted, time: .standard))
+                }
+                if let error = health.lastError {
+                    Label {
+                        Text(error)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    .font(.footnote)
+                }
+            } else {
+                ProgressView().accessibilityLabel("Lecture de l'état du collecteur")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ device: CollectorNow.Device) -> some View {
+        row("Batterie", device.soc.map { "\(Int($0.rounded())) %" } ?? "—", spoken: Spoken.level(device.soc))
+        row("Packs", "\(device.packs)")
+        powerRow("Solaire", device.solar)
+        powerRow("Vers la maison", device.outputHome)
+        powerRow(batteryLabel(device), abs(device.packIn - device.packOut))
+        if device.gridIn > 0 { powerRow("Charge secteur", device.gridIn) }
     }
 
     private func batteryLabel(_ device: CollectorNow.Device) -> LocalizedStringKey {
@@ -86,18 +125,18 @@ struct DevicesScreen: View {
     }
 
     private func loadHealth() async {
-        let server = model.server
+        let server = model.sourceID
         healthError = nil
         health = nil
         guard let client = model.client else { return }
         do {
             let result = try await client.health()
-            guard server == model.server, !Task.isCancelled else { return }
+            guard server == model.sourceID, !Task.isCancelled else { return }
             health = result
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
-            guard server == model.server else { return }
+            guard server == model.sourceID else { return }
             healthError = error.localizedDescription
         }
     }

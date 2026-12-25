@@ -6,6 +6,8 @@ import ZendureCore
 struct TentView: View {
     let now: CollectorNow?
     let status: NowModel.Status
+    var wholeHome = true
+    var silentDevices = 0
 
     var body: some View {
         HStack(spacing: 28) {
@@ -25,8 +27,11 @@ struct TentView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 figure("Solaire", "sun.max.fill", Palette.solar, now?.solar)
-                figure("Maison", "house.fill", Palette.home, now?.home)
-                figure("Du réseau", "bolt.horizontal.fill", Palette.grid, now?.gridToHome)
+                figure(wholeHome ? "Maison" : "Fourni par la batterie et le solaire", "house.fill", Palette.home, now?.home)
+                if wholeHome { figure("Du réseau", "bolt.horizontal.fill", Palette.grid, now?.gridToHome) }
+                if let note = MeasuresScreen.silence(silentDevices) {
+                    Label(note, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.secondary)
+                }
                 if case .live = status {} else {
                     StatusPill(status: status, updatedAt: nil)
                 }

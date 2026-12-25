@@ -17,6 +17,8 @@ struct PhoneApp: App {
                                       argument: SharedStore.launchArgumentAddress) {
             WidgetCenter.shared.reloadAllTimelines()
         }
+        // Une adresse passée au lancement l'emporte aussi sur la source choisie.
+        if SharedStore.launchArgumentAddress != nil { SharedStore.defaults.removeObject(forKey: SharedStore.sourceKey) }
         Self.migrateToken()
         _model = State(initialValue: NowModel())
     }
@@ -29,7 +31,9 @@ struct PhoneApp: App {
         // Lancée en arrière-plan avant le premier déverrouillage, l'app n'a pas pu
         // lire le trousseau : la migration est reprise au premier plan.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Self.migrateToken() }
+            guard phase == .active else { return }
+            Self.migrateToken()
+            if UIApplication.shared.isProtectedDataAvailable { model.forgetOrphanAccount() }
         }
     }
 

@@ -34,7 +34,7 @@ public struct MeasuredShare: Equatable {
 /// Énergies d'un jour et ce qui a réellement été mesuré : un total nul ne
 /// dit pas, seul, si rien n'a été consommé ou si personne ne mesurait.
 /// Même format JSON que `period_totals()` du collecteur 24/7.
-public struct DayTotals: Codable, Equatable {
+public struct DayTotals: Codable, Equatable, Sendable {
     public var day: String
     public var solarWh: Double
     public var homeWh: Double

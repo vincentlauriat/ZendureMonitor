@@ -50,9 +50,9 @@ struct MeasuresScreen: View {
     let projections: ProjectionsModel
     @Binding var period: Period
     @Binding var anchor: Date
-    /// Données affichées, avec la requête (période, jours, collecteur) qui les a
+    /// Données affichées, avec la requête (période, jours, source) qui les a
     /// produites : rien d'une autre période ne s'affiche sous le titre courant.
-    @State private var loaded: (key: String, curves: DayCurves?, totals: [String: DayTotals])?
+    @State private var loaded: (key: String, day: MeasuredDay?, totals: MeasuredDays?)?
     @State private var loading = false
     @State private var failure: String?
     @State private var lastFold: (size: CGSize, frame: CGRect)?
@@ -62,7 +62,7 @@ struct MeasuresScreen: View {
     private var requestKey: String {
         let days = range.days
         // Avec la date d'aujourd'hui : passé minuit, la veille est rechargée entière.
-        return "\(period.rawValue)|\(days.first ?? "")|\(days.last ?? "")|\(range.today)|\(model.server)"
+        return "\(period.rawValue)|\(days.first ?? "")|\(days.last ?? "")|\(range.today)|\(model.sourceID)"
     }
 
     /// Relance le chargement : autre requête, retour au premier plan, autre jeton.
@@ -72,10 +72,10 @@ struct MeasuresScreen: View {
 
     /// Courbes du jour ; aujourd'hui, celles que le relevé rafraîchit chaque
     /// minute, pour que le mesuré rejoigne la prévision.
-    private var curves: DayCurves? { liveCurves ?? (isShown ? loaded?.curves : nil) }
+    private var day: MeasuredDay? { liveDay ?? (isShown ? loaded?.day : nil) }
 
-    private var liveCurves: DayCurves? {
-        guard range.isToday, !model.isDemo, let live = model.curves, live.day == range.today, live.isValid else { return nil }
+    private var liveDay: MeasuredDay? {
+        guard range.isToday, !model.isDemo, let live = model.today, live.curves.day == range.today else { return nil }
         return live
     }
 
@@ -83,11 +83,13 @@ struct MeasuresScreen: View {
         NavigationStack {
             GeometryReader { proxy in
                 let remembered = lastFold.flatMap { $0.size == proxy.size ? $0.frame : nil }
-                MeasuresContent(period: $period, anchor: $anchor, curves: curves,
-                                totals: isShown ? loaded?.totals : nil,
-                                isLoaded: isShown || curves != nil, 
+                MeasuresContent(period: $period, anchor: $anchor, curves: day?.curves, dayTotals: day?.totals,
+                                totals: isShown ? loaded?.totals?.days : nil,
+                                hidden: (period == .day ? day?.hidden : isShown ? loaded?.totals?.hidden : nil) ?? [],
+                                wholeHome: model.measuresWholeHome, silenceNote: silenceNote,
+                                isLoaded: isShown || day != nil,
                                 // Le relevé a repris : l'échec du premier chargement ne vaut plus.
-                                failure: liveCurves != nil && model.status == .live ? nil : failure,
+                                failure: liveDay != nil && model.status == .live ? nil : failure,
                                 forecast: forecast, forecastNote: range.isToday ? Self.note(projections) : nil,
                                 capacityWh: model.now.flatMap { BatteryReading(collector: $0)?.batteryCapacityWh },
                                 size: proxy.size, insets: proxy.safeAreaInsets, fold: foldFrame(in: proxy) ?? remembered)
@@ -96,7 +98,7 @@ struct MeasuresScreen: View {
                 if let frame = sample.frame { lastFold = (sample.size, frame) }
             }
             .overlay {
-                if loading && !isShown && curves == nil { ProgressView().accessibilityLabel("Chargement des mesures") }
+                if loading && !isShown && day == nil { ProgressView().accessibilityLabel("Chargement des mesures") }
             }
             .navigationTitle("Mesures")
             .navigationBarTitleDisplayMode(.inline)
@@ -114,7 +116,7 @@ struct MeasuresScreen: View {
                 anchor = MeasuresRange.following(anchor, previousToday: previous, now: Date())
             }
             // La prévision ne sert qu'à aujourd'hui, et seulement à l'écran.
-            .task(id: scenePhase == .active && range.isToday ? model.server : nil) {
+            .task(id: scenePhase == .active && range.isToday ? model.sourceID : nil) {
                 guard scenePhase == .active, range.isToday else { return }
                 await projections.run(source: model)
             }
@@ -128,6 +130,22 @@ struct MeasuresScreen: View {
         }
     }
 
+    /// Une batterie manque aux sommes affichées.
+    private var silenceNote: String? {
+        if period == .day { return Self.silence(day?.silentDevices ?? 0) }
+        guard isShown, let count = loaded?.totals?.incompleteDays.count, count > 0 else { return nil }
+        return count == 1 ? String(localized: "1 jour sans toutes les batteries : son total est incomplet.")
+            : String(localized: "\(count) jours sans toutes les batteries : leurs totaux sont incomplets.")
+    }
+
+    static func silence(_ count: Int) -> String? {
+        switch count {
+        case 0: nil
+        case 1: String(localized: "1 batterie n'a pas de mesure : elle n'est pas comptée.")
+        default: String(localized: "\(count) batteries n'ont pas de mesure : elles ne sont pas comptées.")
+        }
+    }
+
     /// Prévision d'aujourd'hui ; jamais celle de la veille passé minuit.
     private var forecast: TodayForecast? {
         guard range.isToday, let today = projections.result?.today,
@@ -138,7 +156,7 @@ struct MeasuresScreen: View {
     /// Pourquoi il n'y a pas de prévision solaire ; nil quand elle est là.
     static func note(_ model: ProjectionsModel) -> String? {
         switch model.status {
-        case .notConfigured: return nil
+        case .notConfigured, .needsCollector: return nil
         case .idle, .loading: return String(localized: "Calcul de la prévision…")
         case .collectorTooOld: return String(localized: "Pas de prévision : mets à jour le collecteur.")
         case .noSettings: return String(localized: "Pas de prévision : le Mac n'a pas encore partagé l'installation.")
@@ -164,29 +182,19 @@ struct MeasuresScreen: View {
         failure = nil
         loading = true
         defer { loading = false }
-        if model.isDemo {
-            loaded = (key, period == .day ? DemoData.measuredDay(range.day) : nil,
-                      Dictionary(uniqueKeysWithValues: DemoData.totals(days: days).map { ($0.day, $0) }))
-            return
-        }
-        guard let client = model.client else {
-            failure = String(localized: "Collecteur non configuré")
+        guard let source = model.source else {
+            failure = String(localized: "Choisis d'où viennent tes mesures dans Réglages.")
             return
         }
         do {
             if period == .day {
-                let curves: DayCurves?
-                do {
-                    curves = try await client.curves(day: range.day)
-                } catch CollectorClient.Failure.http(404) {
-                    curves = nil
-                }
+                let day = try await source.day(range.day)
                 guard key == requestKey, !Task.isCancelled else { return }
-                loaded = (key, curves.flatMap { $0.isValid ? $0 : nil }, [:])
+                loaded = (key, day, nil)
             } else {
-                let rows = try await client.totals(from: days.first ?? range.today, to: days.last ?? range.today)
+                let totals = try await source.totals(from: days.first ?? range.today, to: days.last ?? range.today)
                 guard key == requestKey, !Task.isCancelled else { return }
-                loaded = (key, nil, Dictionary(rows.map { ($0.day, $0) }, uniquingKeysWith: { $0.merging($1) }))
+                loaded = (key, nil, totals)
             }
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
@@ -245,8 +253,15 @@ struct MeasuresContent: View {
     @Binding var period: MeasuresScreen.Period
     @Binding var anchor: Date
     let curves: DayCurves?
+    /// Totaux du jour, quand la source les donne à part de ses courbes.
+    var dayTotals: DayTotals?
     /// Nil tant que la période affichée n'est pas chargée.
     let totals: [String: DayTotals]?
+    /// Courbes contredites par leur total.
+    var hidden: Set<ZendureAppAPI.Quantity> = []
+    /// Faux sans consommation totale ni réseau (compte Zendure).
+    var wholeHome = true
+    var silenceNote: String?
     let isLoaded: Bool
     var failure: String?
     var forecast: TodayForecast?
@@ -320,9 +335,10 @@ struct MeasuresContent: View {
         if let kind = period.kind {
             guard let totals, let summary else { return [] }
             return PeriodCards(kind: kind, bars: PeriodCalendar.bars(kind, containing: anchor, totals: totals),
-                               summary: summary).cards
+                               summary: summary, hidden: hidden, wholeHome: wholeHome).cards
         }
-        return DayCards(day: range.day, curves: curves, forecast: forecast, forecastNote: forecastNote,
+        return DayCards(day: range.day, curves: curves, dayTotals: dayTotals, hidden: hidden, wholeHome: wholeHome,
+                        forecast: forecast, forecastNote: forecastNote,
                         capacityWh: capacityWh, touch: touch).cards
     }
 
@@ -338,11 +354,16 @@ struct MeasuresContent: View {
             navigator
             if let summary, summary.measuredDays > 0 {
                 Text(Self.coverage(summary)).font(.caption).foregroundStyle(.secondary)
-            } else if period == .day, let note = curves.flatMap({ Self.partialNote(DayTotals(curves: $0).measured()) }) {
+            } else if period == .day, let note = (dayTotals ?? curves.map { DayTotals(curves: $0) }).flatMap({ Self.partialNote($0.measured()) }) {
                 Label(note, systemImage: "exclamationmark.circle")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        if let silenceNote {
+            Label(silenceNote, systemImage: "exclamationmark.circle")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         if let failure {
             Label {

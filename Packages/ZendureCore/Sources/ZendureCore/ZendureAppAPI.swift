@@ -28,12 +28,15 @@ public enum ZendureAppAPI {
         public let idIsNumeric: Bool
         public let snNumber: String?
         public let name: String?
+        /// Modèle donné par Zendure, contrairement à `name` que l'utilisateur choisit.
+        public let model: String?
 
-        public init(id: String, idIsNumeric: Bool, snNumber: String?, name: String?) {
+        public init(id: String, idIsNumeric: Bool, snNumber: String?, name: String?, model: String? = nil) {
             self.id = id
             self.idIsNumeric = idIsNumeric
             self.snNumber = snNumber
             self.name = name
+            self.model = model
         }
 
         public var displayName: String {
@@ -54,6 +57,7 @@ public enum ZendureAppAPI {
         case untrustedNode(String)
         case missingDevices
         case missingEnergy
+        case missingDetail
 
         public var isUnauthorized: Bool {
             if case .unauthorized = self { return true }
@@ -175,7 +179,8 @@ public enum ZendureAppAPI {
                 id: describe(rawId),
                 idIsNumeric: isNumeric,
                 snNumber: entry["snNumber"] as? String,
-                name: entry["name"] as? String ?? entry["deviceName"] as? String
+                name: entry["name"] as? String ?? entry["deviceName"] as? String,
+                model: entry["modelName"] as? String ?? entry["productName"] as? String
             )
         }
     }
@@ -189,36 +194,45 @@ public enum ZendureAppAPI {
     public static func energyRequest(session: Session, device: AppDevice, date: String?, minutes: Bool = false,
                               endpoint: String = "energy",
                               zone: String = TimeZone.current.identifier) -> URLRequest {
-        var request = URLRequest(url: session.serverNodeUrl.appending(path: "tdengine/device/solarFlow/\(endpoint)"))
-        request.httpMethod = "POST"
-        for (key, value) in headers(accessToken: session.accessToken) {
-            request.setValue(value, forHTTPHeaderField: key)
-        }
-        let idValue: Any
-        if device.idIsNumeric, let numeric = Int(device.id) {
-            idValue = numeric
-        } else {
-            idValue = device.id
-        }
-        let body: [String: Any] = [
+        request(session: session, path: "tdengine/device/solarFlow/\(endpoint)", body: [
             "aceId": "",
-            "deviceId": idValue,
+            "deviceId": deviceValue(device),
             "beginDate": date ?? "",
             "endDate": date ?? "",
             "zone": zone,
             "type": date == nil ? "" : (minutes ? 0 : 1),
-        ]
+        ])
+    }
+
+    /// `POST` authentifié vers le serveur de données du compte.
+    static func request(session: Session, path: String, body: [String: Any]) -> URLRequest {
+        var request = URLRequest(url: session.serverNodeUrl.appending(path: path))
+        request.httpMethod = "POST"
+        for (key, value) in headers(accessToken: session.accessToken) {
+            request.setValue(value, forHTTPHeaderField: key)
+        }
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         return request
+    }
+
+    /// Identifiant renvoyé dans la forme reçue, nombre ou chaîne.
+    static func deviceValue(_ device: AppDevice) -> Any {
+        if device.idIsNumeric, let numeric = Int(device.id) { return numeric }
+        return device.id
     }
 
     /// Extrait les champs numériques de `data` (les tableaux `energyVos` et
     /// `data` — séries des graphiques — sont ignorés à ce stade).
     public static func parseEnergyFields(_ data: Data) throws -> [String: Double] {
-        let root = try rootObject(data)
-        guard let payload = root["data"] as? [String: Any] else {
-            throw APIError.missingEnergy
-        }
+        energyFields(try energyPayload(data))
+    }
+
+    static func energyPayload(_ data: Data) throws -> [String: Any] {
+        guard let payload = try rootObject(data)["data"] as? [String: Any] else { throw APIError.missingEnergy }
+        return payload
+    }
+
+    static func energyFields(_ payload: [String: Any]) -> [String: Double] {
         var fields: [String: Double] = [:]
         for (key, value) in payload where !(value is [Any]) && !(value is [String: Any]) {
             if let number = number(value) {
@@ -242,15 +256,15 @@ public enum ZendureAppAPI {
 
     // MARK: - Helpers
 
-    /// Nombre JSON, toléré en chaîne.
+    /// Nombre JSON, toléré en chaîne ; nil s'il n'est pas fini ou s'il est hors de
+    /// toute grandeur réelle (il finirait dans une conversion en entier).
     public static func number(_ value: Any?) -> Double? {
-        switch value {
-        case let d as Double: return d
-        case let i as Int: return Double(i)
-        case let n as NSNumber: return n.doubleValue
-        case let s as String: return Double(s)
-        default: return nil
+        let number: Double? = switch value {
+        case let n as NSNumber: n.doubleValue
+        case let s as String: Double(s)
+        default: nil
         }
+        return number.flatMap { $0.isFinite && abs($0) < 1e12 ? $0 : nil }
     }
 
     /// `id` d'appareil re-présentable en String, qu'il arrive en nombre ou en
@@ -261,7 +275,10 @@ public enum ZendureAppAPI {
         return String(describing: value)
     }
 
-    private static func rootObject(_ data: Data) throws -> [String: Any] {
+    /// Lève l'erreur que porte une réponse, sans en lire le contenu.
+    public static func checkEnvelope(_ data: Data) throws { _ = try rootObject(data) }
+
+    static func rootObject(_ data: Data) throws -> [String: Any] {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw APIError.unreadable
         }

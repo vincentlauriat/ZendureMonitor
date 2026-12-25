@@ -5,7 +5,7 @@ import ZendureCore
 extension ZendureAppAPI.APIError: @retroactive LocalizedError {
     public var errorDescription: String? {
         switch self {
-        case .unreadable: String(localized: "Réponse illisible (JSON attendu).")
+        case .unreadable, .missingDetail: String(localized: "Réponse illisible (JSON attendu).")
         case .refused(let message), .unauthorized(let message): String(localized: "L'API Zendure a refusé la requête : \(message)")
         case .incompleteLogin: String(localized: "Réponse de login sans accessToken/serverNodeUrl.")
         case .untrustedNode(let node): String(localized: "serverNodeUrl invalide : \(node)")

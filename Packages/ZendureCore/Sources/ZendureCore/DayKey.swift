@@ -15,6 +15,12 @@ public enum DayKey {
         formatter(for: timeZone).date(from: key)
     }
 
+    /// Moment à partir duquel une lecture voit le jour entier. Une heure de
+    /// marge : les derniers relevés arrivent après minuit.
+    public static func settled(_ key: String) -> Date? {
+        date(from: key).flatMap { Calendar.current.date(byAdding: .day, value: 1, to: $0) }?.addingTimeInterval(3600)
+    }
+
     /// One formatter per time zone, created on first use. DateFormatter is
     /// thread-safe for formatting and parsing; only the cache needs the lock.
     static func formatter(for timeZone: TimeZone) -> DateFormatter {

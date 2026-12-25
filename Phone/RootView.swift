@@ -42,7 +42,8 @@ struct RootView: View {
                 .accessibilityHidden(tent && !tentDismissed)
 
                 if tent && !tentDismissed {
-                    TentView(now: model.now, status: model.status)
+                    TentView(now: model.now, status: model.status, wholeHome: model.measuresWholeHome,
+                             silentDevices: model.live?.silentDevices ?? 0)
                         .background(Color(uiColor: .systemBackground))
                         .contentShape(Rectangle())
                         .onTapGesture { tentDismissed = true }
@@ -60,8 +61,8 @@ struct RootView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsSheet().environment(model)
         }
-        // Un autre collecteur : la projection de l'ancien disparaît, onglet affiché ou non.
-        .onChange(of: model.server) {
+        // Une autre source : la projection de l'ancien disparaît, onglet affiché ou non.
+        .onChange(of: model.sourceID) {
             projections.sourceChanged(model)
             announcer = StatusAnnouncer()
         }
@@ -77,7 +78,7 @@ struct RootView: View {
                   let text = announcer.outageAnnouncement() else { return }
             AccessibilityNotification.Announcement(text).post()
         }
-        .task(id: scenePhase == .active ? model.server : nil) {
+        .task(id: scenePhase == .active ? model.sourceID : nil) {
             guard scenePhase == .active else { return }
             await model.run()
         }
