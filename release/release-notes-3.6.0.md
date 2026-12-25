@@ -4,7 +4,7 @@ Requires **macOS 26** or later.
 
 ## New
 - **Measurements** now shows which values are incomplete. A day or month measured less than 90% of the time has a **faded bar**, and VoiceOver says so.
-- In **Day** view, a line under the date gives the time actually measured, for example when the Mac was asleep and no collector was running.
+- In **Day** view, a line under the date of an incomplete day gives the time actually measured, for example when the Mac was asleep and no collector was running.
 - For grid power and self-sufficiency, what counts is how long the **Smart CT** gave reliable readings.
 
 ## Fixed

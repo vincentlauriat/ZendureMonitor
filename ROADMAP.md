@@ -77,6 +77,8 @@ Mesurer les économies réalisées et suivre l’amortissement de l’installati
 
 ## v3.6 — Prévisions intelligentes
 
+La 3.6.0, publiée le 25 décembre 2026, a finalement porté sur les données incomplètes et les changements d’heure. Ce thème garde son contenu et sortira dans une version suivante.
+
 Suivi : [#141](https://github.com/vincentlauriat/ZendureMonitor/issues/141).
 
 Anticiper les besoins du foyer et aider à choisir quand utiliser les appareils énergivores.
