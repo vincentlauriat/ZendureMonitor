@@ -54,6 +54,7 @@ public enum ZendureAppAPI {
         case untrustedNode(String)
         case missingDevices
         case missingEnergy
+        case missingDetail
 
         public var isUnauthorized: Bool {
             if case .unauthorized = self { return true }
@@ -189,27 +190,31 @@ public enum ZendureAppAPI {
     public static func energyRequest(session: Session, device: AppDevice, date: String?, minutes: Bool = false,
                               endpoint: String = "energy",
                               zone: String = TimeZone.current.identifier) -> URLRequest {
-        var request = URLRequest(url: session.serverNodeUrl.appending(path: "tdengine/device/solarFlow/\(endpoint)"))
-        request.httpMethod = "POST"
-        for (key, value) in headers(accessToken: session.accessToken) {
-            request.setValue(value, forHTTPHeaderField: key)
-        }
-        let idValue: Any
-        if device.idIsNumeric, let numeric = Int(device.id) {
-            idValue = numeric
-        } else {
-            idValue = device.id
-        }
-        let body: [String: Any] = [
+        request(session: session, path: "tdengine/device/solarFlow/\(endpoint)", body: [
             "aceId": "",
-            "deviceId": idValue,
+            "deviceId": deviceValue(device),
             "beginDate": date ?? "",
             "endDate": date ?? "",
             "zone": zone,
             "type": date == nil ? "" : (minutes ? 0 : 1),
-        ]
+        ])
+    }
+
+    /// `POST` authentifié vers le serveur de données du compte.
+    static func request(session: Session, path: String, body: [String: Any]) -> URLRequest {
+        var request = URLRequest(url: session.serverNodeUrl.appending(path: path))
+        request.httpMethod = "POST"
+        for (key, value) in headers(accessToken: session.accessToken) {
+            request.setValue(value, forHTTPHeaderField: key)
+        }
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         return request
+    }
+
+    /// Identifiant renvoyé dans la forme reçue, nombre ou chaîne.
+    static func deviceValue(_ device: AppDevice) -> Any {
+        if device.idIsNumeric, let numeric = Int(device.id) { return numeric }
+        return device.id
     }
 
     /// Extrait les champs numériques de `data` (les tableaux `energyVos` et
@@ -261,7 +266,7 @@ public enum ZendureAppAPI {
         return String(describing: value)
     }
 
-    private static func rootObject(_ data: Data) throws -> [String: Any] {
+    static func rootObject(_ data: Data) throws -> [String: Any] {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw APIError.unreadable
         }

@@ -10,7 +10,7 @@ extension ZendureAppAPI.APIError: @retroactive LocalizedError {
         case .incompleteLogin: String(localized: "Réponse de login sans accessToken/serverNodeUrl.")
         case .untrustedNode(let node): String(localized: "serverNodeUrl invalide : \(node)")
         case .missingDevices: String(localized: "Réponse deviceList sans tableau data.")
-        case .missingEnergy: String(localized: "Réponse énergie sans objet data.")
+        case .missingEnergy, .missingDetail: String(localized: "Réponse énergie sans objet data.")
         }
     }
 }
