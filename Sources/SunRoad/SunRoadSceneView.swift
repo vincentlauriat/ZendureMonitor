@@ -517,10 +517,10 @@ struct SunRoadSceneView: NSViewRepresentable {
         container.childNodes.forEach { $0.removeFromParentNode() }
         rebuildConsumptionCurve(coordinator: coordinator)
 
-        let startOfDay = Calendar.current.startOfDay(for: date)
+        let axis = DayAxis(containing: date)
         var forecast: [(anchor: SunRoadGeometry.Point3, watts: Double)] = []
-        for index in stride(from: 0, to: 288, by: 3) {  // pas de 15 min
-            let instant = startOfDay.addingTimeInterval(Double(index) * 300)
+        for index in stride(from: 0, to: axis.buckets.count, by: 3) {  // pas de 15 min
+            let instant = axis.date(ofSlot: index)
             let sun = SunCalc.compute(at: instant, latitude: latitude, longitude: longitude)
             guard sun.elevation > 0 else { continue }
             let watts = SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
@@ -529,7 +529,7 @@ struct SunRoadSceneView: NSViewRepresentable {
                                                        radius: Self.productionRadius), watts))
         }
         let forecastPeak = forecast.map(\.watts).max() ?? 0
-        let measured = dayCurves?.solar ?? []
+        let measured = dayCurves.map { axis.values($0.solar) } ?? []
         let scale = max(measured.compactMap { $0 }.max() ?? 0, forecastPeak, 1)
 
         if forecastPeak > 1 {
@@ -556,7 +556,7 @@ struct SunRoadSceneView: NSViewRepresentable {
 
         for index in stride(from: 0, to: measured.count, by: 3) {  // pas de 15 min
             guard let watts = measured[index], watts > 1 else { continue }
-            let instant = startOfDay.addingTimeInterval(Double(index) * 300)
+            let instant = axis.date(ofSlot: index)
             let sun = SunCalc.compute(at: instant, latitude: latitude, longitude: longitude)
             guard sun.elevation > 0 else { continue }
             let p = SunRoadGeometry.domePoint(azimuth: sun.azimuth, elevation: 0,
@@ -580,7 +580,8 @@ struct SunRoadSceneView: NSViewRepresentable {
     private func rebuildConsumptionCurve(coordinator: Coordinator) {
         guard let container = coordinator.consumptionNode else { return }
         container.childNodes.forEach { $0.removeFromParentNode() }
-        let homeCurve = dayCurves?.home ?? []
+        let axis = DayAxis(containing: date)
+        let homeCurve = dayCurves.map { axis.values($0.home) } ?? []
         let homePeak = homeCurve.compactMap { $0 }.max() ?? 0
         guard homePeak > 1 else { return }
 
@@ -590,10 +591,9 @@ struct SunRoadSceneView: NSViewRepresentable {
         let postMaterial = SCNMaterial()
         postMaterial.diffuse.contents = Self.homeColor.withAlphaComponent(0.35)
 
-        let startOfDay = Calendar.current.startOfDay(for: date)
         let points: [SunRoadGeometry.Point3?] = homeCurve.enumerated().map { index, watts in
             guard let watts else { return nil }
-            let instant = startOfDay.addingTimeInterval(Double(index) * 300)
+            let instant = axis.date(ofSlot: index)
             let sun = SunCalc.compute(at: instant, latitude: latitude, longitude: longitude)
             let ground = SunRoadGeometry.domePoint(azimuth: sun.azimuth, elevation: 0,
                                                    radius: Self.consumptionRadius)

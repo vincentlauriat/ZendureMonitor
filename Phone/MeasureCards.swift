@@ -360,22 +360,22 @@ struct DayCurveChart: View, @MainActor Equatable {
 
     private static let bucket = TimeInterval(DayCurves.bucketMinutes * 60)
 
-    private func points(from midnight: Date) -> [Point] {
+    private func points(on axis: DayAxis) -> [Point] {
         var segment = 0
-        return values.enumerated().compactMap { index, value in
+        return axis.values(values).enumerated().compactMap { index, value in
             guard let value else {
                 segment += 1
                 return nil
             }
             return Point(id: index, segment: "m\(segment)",
-                         date: midnight.addingTimeInterval(Double(index) * Self.bucket), value: value)
+                         date: axis.date(ofSlot: index), value: value)
         }
     }
 
     var body: some View {
-        let midnight = DayKey.date(from: day) ?? Calendar.current.startOfDay(for: Date())
-        let domain = midnight...midnight.addingTimeInterval(24 * 3600)
-        let points = points(from: midnight)
+        let axis = DayAxis(day: day)
+        let domain = axis.domain
+        let points = points(on: axis)
         let fill = LinearGradient(colors: [color.opacity(0.28), color.opacity(0.04)], startPoint: .top, endPoint: .bottom)
         let forecastFill = LinearGradient(colors: [color.opacity(0.12), color.opacity(0.02)], startPoint: .top, endPoint: .bottom)
         Chart {
@@ -410,7 +410,7 @@ struct DayCurveChart: View, @MainActor Equatable {
         }
         .chartXScale(domain: domain)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
+            AxisMarks(values: axis.hourMarks(every: 6)) { value in
                 AxisGridLine()
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
@@ -428,7 +428,7 @@ struct DayCurveChart: View, @MainActor Equatable {
         .chartOverlay { proxy in
             GeometryReader { geometry in
                 TouchMarker(touch: touch, proxy: proxy, plot: proxy.plotFrame.map { geometry[$0] }, domain: domain) {
-                    readout(at: $0, midnight: midnight)
+                    readout(at: $0, axis: axis)
                 }
             }
         }
@@ -454,14 +454,13 @@ struct DayCurveChart: View, @MainActor Equatable {
     }
 
     /// « 13:05 · 1,84 kW », et la prévision au quart d'heure le plus proche.
-    func readout(at date: Date, midnight: Date) -> String {
-        let index = Int(date.timeIntervalSince(midnight) / Self.bucket)
-        let measured = values.indices.contains(index) ? values[index].map { value in
+    func readout(at date: Date, axis: DayAxis) -> String {
+        let measured = axis.value(at: date, in: values).map { value in
             let text = unit.text(value)
             return capacityWh.map {
                 "\(text) · \(Format.kilowattHours(BatteryPack.storedWh(percent: value, capacityWh: $0)))"
             } ?? text
-        } : nil
+        }
         let predicted = forecast
             .min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
             .flatMap { abs($0.date.timeIntervalSince(date)) <= 450 ? unit.text($0.value) : nil }
