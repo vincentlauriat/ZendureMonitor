@@ -107,8 +107,10 @@ extension ZendureAppAPI {
     /// par le nombre de packs. L'âge est celui de la plus ancienne mesure retenue.
     /// Nil sans batterie.
     public static func combinedNow(_ states: [LiveState], now: Date) -> LiveInstallation? {
-        guard let newest = states.map(\.updatedAt).max() else { return nil }
-        let kept = states.filter { newest.timeIntervalSince($0.updatedAt) <= silenceAfter }
+        // Une horloge en avance ne doit pas faire passer les autres pour muettes.
+        let stamps = states.map(\.updatedAt)
+        guard let newest = stamps.filter({ $0 <= now.addingTimeInterval(120) }).max() ?? stamps.max() else { return nil }
+        let kept = states.filter { abs(newest.timeIntervalSince($0.updatedAt)) <= silenceAfter }
         let oldest = kept.map(\.updatedAt).min() ?? newest
         let devices = kept.map(\.device)
         func sum(_ value: (CollectorNow.Device) -> Double) -> Double { devices.reduce(0) { $0 + value($1) } }
@@ -236,7 +238,7 @@ extension ZendureAppAPI {
 
         init?(_ raw: Any?, day: String, zeroIsMissing: Bool = false) {
             guard let entries = raw as? [Any], !entries.isEmpty else { return nil }
-            isUnused = entries.count == 1 && (entries[0] as? [String: Any])?["dateTime"] as? String == ""
+            isUnused = entries.count == 1 && (entries[0] as? [String: Any]).map { ($0["dateTime"] as? String ?? "").isEmpty } == true
             var counts = [Double](repeating: 0, count: ZendureAppAPI.minutesPerDay)
             for case let entry as [String: Any] in entries {
                 guard let stamp = entry["dateTime"] as? String, let value = ZendureAppAPI.number(entry["data"]),
@@ -308,10 +310,14 @@ extension ZendureAppAPI {
         public var days: [DayTotals]
         /// Grandeurs dont les jours ne retrouvent pas le total de la plage.
         public var hidden: Set<Quantity>
+        /// Jours où une batterie déjà en service n'a rien mesuré : la somme est
+        /// celle des autres.
+        public var incompleteDays: Set<String>
 
-        public init(days: [DayTotals], hidden: Set<Quantity>) {
+        public init(days: [DayTotals], hidden: Set<Quantity>, incompleteDays: Set<String> = []) {
             self.days = days
             self.hidden = hidden
+            self.incompleteDays = incompleteDays
         }
     }
 
@@ -361,7 +367,13 @@ extension ZendureAppAPI {
             sum.dischargedWh += totals.dischargedWh
             result[totals.day] = sum
         }
+        // Avant son premier jour mesuré, une batterie n'était peut-être pas installée.
+        let incomplete = batteries.reduce(into: Set<String>()) { incomplete, battery in
+            guard let first = battery.days.map(\.day).min() else { return }
+            let measured = Set(battery.days.map(\.day))
+            incomplete.formUnion(result.keys.filter { $0 > first && !measured.contains($0) })
+        }
         return DailyTotals(days: result.values.sorted { $0.day < $1.day },
-                           hidden: batteries.reduce(into: []) { $0.formUnion($1.hidden) })
+                           hidden: batteries.reduce(into: []) { $0.formUnion($1.hidden) }, incompleteDays: incomplete)
     }
 }

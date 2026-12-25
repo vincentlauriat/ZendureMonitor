@@ -101,6 +101,10 @@ final class ZendureAccountDataTests: XCTestCase {
         XCTAssertEqual(result.now.solar, 500)
         XCTAssertEqual(ZendureAppAPI.combinedNow([silent], now: fresh.updatedAt)?.now.age, 86_400, "seule, elle est montrée ancienne")
         XCTAssertEqual(ZendureAppAPI.combinedNow([fresh], now: fresh.updatedAt.addingTimeInterval(-3600))?.now.age, 3600, "datée du futur")
+        let ahead = try XCTUnwrap(ZendureAppAPI.parseDetail(detail(["updateTime": "2026-06-15T11:00:00Z"])))
+        let kept = ZendureAppAPI.combinedNow([fresh, ahead], now: fresh.updatedAt)
+        XCTAssertEqual(kept?.silentDevices, 1, "celle dont l'horloge avance, pas l'autre")
+        XCTAssertEqual(kept?.now.age, 0)
     }
 
     func testCombinedNow() throws {
@@ -246,6 +250,9 @@ final class ZendureAccountDataTests: XCTestCase {
         XCTAssertEqual(both.days[0].dischargedWh, 10)
         XCTAssertEqual(both.days[1].homeWh, 40)
         XCTAssertEqual(both.hidden, [.solar])
+        XCTAssertEqual(both.incompleteDays, ["2026-06-03"])
+        let later = ZendureAppAPI.DailyTotals(days: [one.days[1]], hidden: [])
+        XCTAssertEqual(ZendureAppAPI.combinedTotals([one, later]).incompleteDays, [], "ajoutée le 3")
         XCTAssertNil(both.days[0].gridWh)
         XCTAssertNil(both.days[0].selfSufficiency)
     }
