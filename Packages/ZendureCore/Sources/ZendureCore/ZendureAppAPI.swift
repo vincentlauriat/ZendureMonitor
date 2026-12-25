@@ -220,10 +220,15 @@ public enum ZendureAppAPI {
     /// Extrait les champs numériques de `data` (les tableaux `energyVos` et
     /// `data` — séries des graphiques — sont ignorés à ce stade).
     public static func parseEnergyFields(_ data: Data) throws -> [String: Double] {
-        let root = try rootObject(data)
-        guard let payload = root["data"] as? [String: Any] else {
-            throw APIError.missingEnergy
-        }
+        energyFields(try energyPayload(data))
+    }
+
+    static func energyPayload(_ data: Data) throws -> [String: Any] {
+        guard let payload = try rootObject(data)["data"] as? [String: Any] else { throw APIError.missingEnergy }
+        return payload
+    }
+
+    static func energyFields(_ payload: [String: Any]) -> [String: Double] {
         var fields: [String: Double] = [:]
         for (key, value) in payload where !(value is [Any]) && !(value is [String: Any]) {
             if let number = number(value) {
@@ -247,15 +252,15 @@ public enum ZendureAppAPI {
 
     // MARK: - Helpers
 
-    /// Nombre JSON, toléré en chaîne.
+    /// Nombre JSON, toléré en chaîne ; nil s'il n'est pas fini ou s'il est hors de
+    /// toute grandeur réelle (il finirait dans une conversion en entier).
     public static func number(_ value: Any?) -> Double? {
-        switch value {
-        case let d as Double: return d
-        case let i as Int: return Double(i)
-        case let n as NSNumber: return n.doubleValue
-        case let s as String: return Double(s)
-        default: return nil
+        let number: Double? = switch value {
+        case let n as NSNumber: n.doubleValue
+        case let s as String: Double(s)
+        default: nil
         }
+        return number.flatMap { $0.isFinite && abs($0) < 1e12 ? $0 : nil }
     }
 
     /// `id` d'appareil re-présentable en String, qu'il arrive en nombre ou en

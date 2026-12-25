@@ -16,18 +16,18 @@ final class ZendureAccountDataTests: XCTestCase {
 
     private let unused: [[String: Any]] = [["dateTime": "", "data": 0, "source": 6, "sortNo": -1, "reason": 0]]
 
-    /// Solaire 3 × 100 W de 10 h à 14 h, charge 200 W au même moment, décharge
+    /// Solaire 50 + 100 + 150 W de 10 h à 14 h, charge 200 W au même moment, décharge
     /// 120 W et fourniture 120 W le soir ; la maison reçoit 100 W à midi.
     private func energy(solarWh: Double = 1200, homeWh: Double = 880) -> Data {
         func noon(_ watts: Double) -> (Int) -> Double { { (600..<840).contains($0) ? watts : 0 } }
         func evening(_ minute: Int) -> Double { (1200..<1440).contains(minute) ? 120 : 0 }
         return json(["solar": solarWh, "home": homeWh, "batteryOutput": 800, "batteryInput": 480, "type": 0,
-                     "data": ["1": entries(value: noon(100)), "5": entries(value: noon(100)), "14": entries(value: noon(100)),
+                     "data": ["1": entries(value: noon(50)), "5": entries(value: noon(100)), "14": entries(value: noon(150)),
                               "2": entries(value: evening), "3": entries { evening($0) + noon(100)($0) },
                               "4": entries(value: noon(200)), "6": unused]])
     }
 
-    private func level(from start: Int = 0, _ percent: Double = 50) -> Data {
+    private func level(_ start: Int = 0, _ percent: Double = 50) -> Data {
         json(["energyVos": entries { $0 >= start ? percent : 0 }])
     }
 
@@ -72,14 +72,42 @@ final class ZendureAccountDataTests: XCTestCase {
 
     func testDetailWithoutBatteryOrTimestamp() throws {
         XCTAssertNil(try ZendureAppAPI.parseDetail(detail(["packNum": 0, "packDataList": [Any](), "electricLevel": 0])), "Smart CT")
+        for key in ["electricLevel", "solarInputPower", "outputHomePower", "packInputPower", "outputPackPower"] {
+            XCTAssertThrowsError(try ZendureAppAPI.parseDetail(detail([key: NSNull()])), "\(key) absent n'est pas 0") {
+                XCTAssertEqual($0 as? ZendureAppAPI.APIError, .missingDetail)
+            }
+        }
+        XCTAssertEqual(try ZendureAppAPI.parseDetail(detail(["gridInputPower": NSNull()]))?.device.gridIn, 0)
         XCTAssertThrowsError(try ZendureAppAPI.parseDetail(detail(["updateTime": NSNull()])), "une mesure sans heure n'est pas « en direct »")
+    }
+
+    /// Un nombre aberrant ne fait ni planter ni afficher n'importe quoi.
+    func testAbsurdNumbersAreRejected() throws {
+        for value in ["nan", "inf", "-inf", "1e300"] as [Any] + [1e300] {
+            XCTAssertNil(ZendureAppAPI.number(value))
+            XCTAssertThrowsError(try ZendureAppAPI.parseDetail(detail(["solarInputPower": value])))
+            XCTAssertEqual(try ZendureAppAPI.parseDetail(detail(["packNum": value]))?.device.packs, 1)
+        }
+        XCTAssertEqual(try ZendureAppAPI.parseDetail(detail(["packNum": 1_000_000_000]))?.device.packs, 64)
+        XCTAssertEqual(ZendureAppAPI.number("12.5"), 12.5)
+    }
+
+    func testSilentBatteryIsLeftOut() throws {
+        let fresh = try XCTUnwrap(ZendureAppAPI.parseDetail(detail()))
+        let silent = try XCTUnwrap(ZendureAppAPI.parseDetail(detail(["updateTime": "2026-06-14T10:00:00Z", "gridInputPower": 40])))
+        let result = try XCTUnwrap(ZendureAppAPI.combinedNow([fresh, silent], now: fresh.updatedAt))
+        XCTAssertEqual(result.silentDevices, 1)
+        XCTAssertEqual(result.now.age, 0)
+        XCTAssertEqual(result.now.solar, 500)
+        XCTAssertEqual(ZendureAppAPI.combinedNow([silent], now: fresh.updatedAt)?.now.age, 86_400, "seule, elle est montrée ancienne")
+        XCTAssertEqual(ZendureAppAPI.combinedNow([fresh], now: fresh.updatedAt.addingTimeInterval(-3600))?.now.age, 3600, "datée du futur")
     }
 
     func testCombinedNow() throws {
         let a = try XCTUnwrap(ZendureAppAPI.parseDetail(detail()))
         let b = try XCTUnwrap(ZendureAppAPI.parseDetail(detail(["packInputPower": 100, "outputPackPower": 0, "electricLevel": 40, "packNum": 3,
                                                                 "packDataList": [1, 2, 3], "updateTime": "2026-06-15T09:59:30Z"])))
-        let now = try XCTUnwrap(ZendureAppAPI.combinedNow([a, b], now: a.updatedAt.addingTimeInterval(5)))
+        let now = try XCTUnwrap(ZendureAppAPI.combinedNow([a, b], now: a.updatedAt.addingTimeInterval(5))).now
         XCTAssertEqual(now.age, 35, "la mesure la plus ancienne")
         XCTAssertEqual(now.solar, 1000)
         XCTAssertEqual(now.battery, -250)
@@ -91,95 +119,147 @@ final class ZendureAccountDataTests: XCTestCase {
 
     // MARK: - Un jour
 
+    private func combine(_ batteries: [(ZendureAppAPI.DeviceDay, Int)]) -> ZendureAppAPI.InstallationDay? {
+        ZendureAppAPI.combinedDay(day, batteries: batteries)
+    }
+
     func testDayCurves() throws {
-        let parsed = try ZendureAppAPI.parseDay(energy: energy(), level: level())
-        XCTAssertEqual(parsed.mismatched, [])
-        let (curves, hidden) = try XCTUnwrap(ZendureAppAPI.combinedDay(day, devices: [(parsed, 1), (parsed, 1)]))
-        XCTAssertEqual(hidden, [])
+        let one = try ZendureAppAPI.parseDay(day, energy: energy(), level: level(0, 80))
+        let three = try ZendureAppAPI.parseDay(day, energy: energy(), level: level(0, 40))
+        XCTAssertEqual(one.mismatched, [])
+        let result = try XCTUnwrap(combine([(one, 1), (three, 3)]))
+        let curves = result.curves
+        XCTAssertEqual(result.hidden, [])
+        XCTAssertEqual(result.silentDevices, 0)
         XCTAssertEqual(curves.solar.means[12 * 12], 600)
         XCTAssertEqual(curves.battery.means[12 * 12], -400)
         XCTAssertEqual(curves.battery.means[21 * 12], 240)
         XCTAssertEqual(curves.home.means[21 * 12], 240)
-        XCTAssertEqual(curves.soc.means[0], 50)
+        XCTAssertEqual(curves.soc.means[0], 50, "pondéré par les packs")
         XCTAssertEqual(curves.solarWh, 2400)
         XCTAssertEqual(curves.chargedWh, 1600)
         XCTAssertEqual(curves.dischargedWh, 960)
         XCTAssertTrue(curves.grid.isEmpty)
-        let totals = DayTotals(curves: curves)
-        XCTAssertNil(totals.gridWh)
-        XCTAssertNil(totals.selfSufficiency, "jamais 100 % faute de compteur")
-        XCTAssertFalse(totals.measured(now: .now).isPartial)
+        XCTAssertNil(result.totals.gridWh)
+        XCTAssertNil(result.totals.selfSufficiency, "jamais 100 % faute de compteur")
+        XCTAssertFalse(result.totals.measured(now: .now).isPartial)
     }
 
     /// Avant la mise en service, ou plus tard dans la journée : 0 W et niveau 0.
     func testMinutesWithoutLevelAreHoles() throws {
-        let parsed = try ZendureAppAPI.parseDay(energy: energy(), level: level(from: 720))
-        let curves = try XCTUnwrap(ZendureAppAPI.combinedDay(day, devices: [(parsed, 1)])).curves
-        XCTAssertNil(curves.solar.means[11 * 12])
-        XCTAssertNil(curves.home.means[0])
-        XCTAssertEqual(curves.solar.means[12 * 12], 300)
-        XCTAssertEqual(curves.solarWh, 1200, "le total de Zendure reste entier")
+        let parsed = try ZendureAppAPI.parseDay(day, energy: energy(), level: level(720))
+        let result = try XCTUnwrap(combine([(parsed, 1)]))
+        XCTAssertNil(result.curves.solar.means[11 * 12])
+        XCTAssertNil(result.curves.home.means[0])
+        XCTAssertEqual(result.curves.solar.means[12 * 12], 300)
+        XCTAssertEqual(result.curves.solarWh, 1200, "le total de Zendure reste entier")
+        XCTAssertTrue(result.totals.measured(now: .now).isPartial)
     }
 
-    /// Un appareil muet une partie du jour : pas de somme partielle.
-    func testCombinedDayNeedsEveryMeasuredDevice() throws {
-        let full = try ZendureAppAPI.parseDay(energy: energy(), level: level())
-        let late = try ZendureAppAPI.parseDay(energy: energy(), level: level(from: 720))
-        let meter = try ZendureAppAPI.parseDay(energy: json(["solar": 0, "home": 0, "data": [String: Any]()]), level: json(["energyVos": [Any]()]))
-        XCTAssertFalse(meter.isMeasured)
-        let curves = try XCTUnwrap(ZendureAppAPI.combinedDay(day, devices: [(full, 1), (late, 1), (meter, 0)])).curves
-        XCTAssertNil(curves.solar.means[11 * 12])
-        XCTAssertEqual(curves.solar.means[12 * 12], 600)
-        XCTAssertNil(ZendureAppAPI.combinedDay(day, devices: [(meter, 0)]))
+    func testCombinedDayNeedsEveryMeasuredBattery() throws {
+        let full = try ZendureAppAPI.parseDay(day, energy: energy(), level: level())
+        let late = try ZendureAppAPI.parseDay(day, energy: energy(), level: level(720))
+        let empty = json(["solar": 0, "home": 0, "batteryInput": 0, "batteryOutput": 0, "data": [String: Any](), "energyVos": [Any]()])
+        let silent = try ZendureAppAPI.parseDay(day, energy: empty, level: empty)
+        XCTAssertFalse(silent.isMeasured)
+        let result = try XCTUnwrap(combine([(full, 1), (late, 1), (silent, 1)]))
+        XCTAssertNil(result.curves.solar.means[11 * 12])
+        XCTAssertEqual(result.curves.solar.means[12 * 12], 600)
+        XCTAssertEqual(result.silentDevices, 1)
+        XCTAssertNil(combine([(silent, 1)]))
     }
 
     /// Modèle dont les séries ont un autre sens : le total reste, la courbe non.
     func testCurveThatContradictsItsTotalIsHidden() throws {
-        let parsed = try ZendureAppAPI.parseDay(energy: energy(solarWh: 1500), level: level())
-        XCTAssertEqual(parsed.mismatched, [.solar])
-        let (curves, hidden) = try XCTUnwrap(ZendureAppAPI.combinedDay(day, devices: [(parsed, 1)]))
-        XCTAssertEqual(hidden, [.solar])
-        XCTAssertTrue(curves.solar.isEmpty)
-        XCTAssertFalse(curves.home.isEmpty)
-        XCTAssertEqual(curves.solarWh, 1500)
-        XCTAssertEqual(try ZendureAppAPI.parseDay(energy: energy(solarWh: 1240), level: level()).mismatched, [], "3 % d'écart")
+        let parsed = try ZendureAppAPI.parseDay(day, energy: energy(solarWh: 1500, homeWh: 100), level: level())
+        XCTAssertEqual(parsed.mismatched, [.solar, .supplied])
+        let result = try XCTUnwrap(combine([(parsed, 1)]))
+        XCTAssertEqual(result.hidden, [.solar, .supplied])
+        XCTAssertTrue(result.curves.solar.isEmpty)
+        XCTAssertTrue(result.curves.home.isEmpty)
+        XCTAssertFalse(result.curves.battery.isEmpty)
+        XCTAssertEqual(result.totals.solarWh, 1500)
+        XCTAssertTrue(result.totals.isMeasured, "une courbe masquée ne retire pas le jour")
+        XCTAssertEqual(try ZendureAppAPI.parseDay(day, energy: energy(solarWh: 1240), level: level()).mismatched, [], "3 % d'écart")
     }
 
-    /// Fin de l'heure d'été : l'heure répétée est moyennée sans fausser le total.
+    /// Absent n'est pas zéro ; abrégé par Zendure, si.
+    func testAbsentAndUnusedSeries() throws {
+        var fields: [String: Any] = ["solar": 0, "home": 0, "batteryOutput": 0, "batteryInput": 0]
+        fields["data"] = ["1": unused, "5": unused, "14": unused, "2": unused, "3": unused, "4": unused]
+        let still = try ZendureAppAPI.parseDay(day, energy: json(fields), level: level())
+        XCTAssertEqual(still.mismatched, [])
+        XCTAssertEqual(still.solar[0], 0)
+        XCTAssertEqual(still.battery[0], 0)
+
+        fields["data"] = [String: Any]()
+        let unknown = try ZendureAppAPI.parseDay(day, energy: json(fields), level: level())
+        XCTAssertEqual(unknown.mismatched, [.solar, .supplied, .battery])
+        XCTAssertNil(unknown.solar[0])
+
+        fields["home"] = nil
+        XCTAssertThrowsError(try ZendureAppAPI.parseDay(day, energy: json(fields), level: level()))
+    }
+
+    /// Fin de l'heure d'été : l'heure répétée est moyennée sans fausser le total,
+    /// et un niveau absent n'abaisse pas la moyenne.
     func testRepeatedHour() throws {
         let doubled = entries(value: { _ in 60 }) + entries(120..<180, value: { _ in 120 })
         let data = json(["solar": 0, "home": 1560, "batteryOutput": 0, "batteryInput": 0, "data": ["3": doubled]])
-        let parsed = try ZendureAppAPI.parseDay(energy: data, level: level())
-        XCTAssertEqual(parsed.mismatched, [])
+        let levels = json(["energyVos": entries(value: { _ in 50 }) + entries(120..<180, value: { _ in 0 })])
+        let parsed = try ZendureAppAPI.parseDay(day, energy: data, level: levels)
+        XCTAssertFalse(parsed.mismatched.contains(.supplied))
         XCTAssertEqual(parsed.supplied[150], 90)
         XCTAssertEqual(parsed.supplied[60], 60)
+        XCTAssertEqual(parsed.level[150], 50)
+    }
+
+    func testOtherDaysAndFormatsAreIgnored() throws {
+        let level = json(["energyVos": [["dateTime": "2026-06-14 07:12", "data": 50], ["dateTime": "2026-06-15 07:12:00", "data": 50],
+                                        ["dateTime": "2026-06-15 25:00", "data": 50], ["dateTime": "2026-06-15 07:13", "data": 50]]])
+        let parsed = try ZendureAppAPI.parseDay(day, energy: energy(), level: level)
+        XCTAssertEqual(parsed.level.indices.filter { parsed.level[$0] != nil }, [433])
     }
 
     // MARK: - Totaux par jour
 
+    private func days(_ values: [Double]) -> [[String: Any]] {
+        values.enumerated().map { ["dateTime": String(format: "2026-06-%02d", $0.offset + 1), "data": $0.element] }
+    }
+
+    private func range(solar: Double = 100) -> Data {
+        json(["type": 1, "solar": solar, "home": 60, "batteryInput": 11, "batteryOutput": 15,
+              "data": ["1": days([5, 0, 15]), "5": days([10, 0, 20]), "14": days([20, 0, 30]),
+                       "2": days([5, 0, 6]), "3": days([20, 0, 40]), "4": days([7, 0, 8]), "6": unused]])
+    }
+
     func testDailyTotals() throws {
-        func days(_ values: [Double]) -> [[String: Any]] {
-            values.enumerated().map { ["dateTime": String(format: "2026-06-%02d", $0.offset + 1), "data": $0.element] }
-        }
-        let energy = json(["type": 1, "data": ["1": days([10, 0, 30]), "5": days([10, 0, 30]), "14": days([10, 0, 30]),
-                                              "2": days([5, 0, 6]), "3": days([20, 0, 40]), "4": days([7, 0, 8]), "6": unused]])
-        let one = try ZendureAppAPI.parseDailyTotals(energy: energy, levels: json(["energyVos": days([60, 0, 55])]))
-        XCTAssertEqual(one.keys.sorted(), ["2026-06-01", "2026-06-03"], "un jour sans niveau n'est pas un zéro mesuré")
-        let totals = ZendureAppAPI.combinedTotals([one, one.filter { $0.key == "2026-06-01" }, [:]])
-        XCTAssertEqual(totals.map(\.day), ["2026-06-01", "2026-06-03"])
-        XCTAssertEqual(totals[0].solarWh, 60)
-        XCTAssertEqual(totals[0].chargedWh, 14)
-        XCTAssertEqual(totals[0].dischargedWh, 10)
-        XCTAssertEqual(totals[1].homeWh, 40)
-        XCTAssertNil(totals[0].gridWh)
-        XCTAssertNil(totals[0].selfSufficiency)
+        let now = DayKey.date(from: "2026-06-03")!.addingTimeInterval(12 * 3600)
+        let one = try ZendureAppAPI.parseDailyTotals(energy: range(), levels: json(["energyVos": days([60, 0, 55])]), now: now)
+        XCTAssertEqual(one.days.map(\.day), ["2026-06-01", "2026-06-03"], "un jour sans niveau n'est pas un zéro mesuré")
+        XCTAssertEqual(one.days.map(\.homeSlots), [288, 144], "aujourd'hui jusqu'à maintenant")
+        XCTAssertEqual(one.hidden, [])
+        let first = ZendureAppAPI.DailyTotals(days: [one.days[0]], hidden: [.solar])
+        let both = ZendureAppAPI.combinedTotals([one, first])
+        XCTAssertEqual(both.days.map(\.solarWh), [70, 65])
+        XCTAssertEqual(both.days[0].chargedWh, 14)
+        XCTAssertEqual(both.days[0].dischargedWh, 10)
+        XCTAssertEqual(both.days[1].homeWh, 40)
+        XCTAssertEqual(both.hidden, [.solar])
+        XCTAssertNil(both.days[0].gridWh)
+        XCTAssertNil(both.days[0].selfSufficiency)
+    }
+
+    func testDailyTotalsThatContradictTheRangeAreFlagged() throws {
+        let totals = try ZendureAppAPI.parseDailyTotals(energy: range(solar: 900), levels: json(["energyVos": days([60, 0, 55])]), now: .now)
+        XCTAssertEqual(totals.hidden, [.solar])
     }
 
     func testRefusedAndUnexpectedAnswers() {
         let refused = Data(#"{"code":401,"success":false,"data":null,"msg":"non"}"#.utf8)
         XCTAssertThrowsError(try ZendureAppAPI.parseDetail(refused)) { XCTAssertEqual(($0 as? ZendureAppAPI.APIError)?.isUnauthorized, true) }
-        XCTAssertThrowsError(try ZendureAppAPI.parseDay(energy: energy(), level: refused))
-        XCTAssertThrowsError(try ZendureAppAPI.parseDailyTotals(energy: Data("<html>".utf8), levels: refused)) {
+        XCTAssertThrowsError(try ZendureAppAPI.parseDay(day, energy: energy(), level: refused))
+        XCTAssertThrowsError(try ZendureAppAPI.parseDailyTotals(energy: Data("<html>".utf8), levels: refused, now: .now)) {
             XCTAssertEqual($0 as? ZendureAppAPI.APIError, .unreadable)
         }
     }
