@@ -33,6 +33,16 @@ final class ZendureAppAPITests: XCTestCase {
         XCTAssertEqual(parsed.serverNodeUrl.absoluteString, "https://node.zendure.tech/eu")
     }
 
+    /// Le jeton ne part que chez Zendure, en HTTPS.
+    func testParseLoginRejectsForeignNode() {
+        for node in ["https://example.com/eu", "http://node.zendure.tech/eu", "https://zendure.tech.example.com", "https://notzendure.tech"] {
+            let json = #"{"code":200,"success":true,"data":{"accessToken":"tok","serverNodeUrl":"\#(node)"}}"#
+            XCTAssertThrowsError(try ZendureAppAPI.parseLogin(Data(json.utf8)), node) {
+                XCTAssertEqual($0 as? ZendureAppAPI.APIError, .untrustedNode(node))
+            }
+        }
+    }
+
     func testParseLoginRejectsFailure() {
         let json = #"{"code":401,"success":false,"msg":"bad credentials"}"#
         XCTAssertThrowsError(try ZendureAppAPI.parseLogin(Data(json.utf8)))
@@ -54,9 +64,26 @@ final class ZendureAppAPITests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
         XCTAssertEqual(body["beginDate"] as? String, "2026-08-10")
         XCTAssertEqual(body["endDate"] as? String, "2026-08-10")
-        XCTAssertEqual(body["type"] as? Int, 0)
+        XCTAssertEqual(body["type"] as? Int, 1)
         XCTAssertEqual(body["deviceId"] as? Int, 4242)  // id numérique re-sérialisé en nombre
         XCTAssertEqual(body["zone"] as? String, "Europe/Paris")
+    }
+
+    func testEnergyRequestMinutesMode() throws {
+        let request = ZendureAppAPI.energyRequest(session: session, device: device, date: "2026-08-10", minutes: true)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual(body["type"] as? Int, 0)
+    }
+
+    /// Réponse observée à un jeton refusé : HTTP 200, code 401.
+    func testRefusedTokenIsRecognised() {
+        let json = #"{"code":401,"success":false,"data":null,"msg":"Demande non autorisée."}"#
+        XCTAssertThrowsError(try ZendureAppAPI.parseEnergyFields(Data(json.utf8))) {
+            XCTAssertEqual($0 as? ZendureAppAPI.APIError, .unauthorized("Demande non autorisée."))
+        }
+        XCTAssertThrowsError(try ZendureAppAPI.parseEnergyFields(Data(#"{"code":500,"msg":"x"}"#.utf8))) {
+            XCTAssertEqual(($0 as? ZendureAppAPI.APIError)?.isUnauthorized, false)
+        }
     }
 
     func testEnergyRequestLifetimeMode() throws {
@@ -96,6 +123,35 @@ final class ZendureAppAPITests: XCTestCase {
         // Corps non-JSON : renvoyé tronqué tel quel, sans crash.
         XCTAssertEqual(ZendureAppAPI.redactedBody(Data("brut".utf8)), "brut")
         XCTAssertEqual(ZendureAppAPI.redactedBody(nil), "")
+    }
+
+    /// La réponse de connexion : jeton et mot de passe MQTT, imbriqués.
+    func testRedactedBodyMasksLoginResponse() {
+        let json = #"{"code":200,"data":{"accessToken":"tok-123","iotPassword":"mq-456","zone":"Europe/Paris","list":[{"refreshToken":"ref-789"}]}}"#
+        let redacted = ZendureAppAPI.redactedBody(Data(json.utf8))
+        for secret in ["tok-123", "mq-456", "ref-789"] { XCTAssertFalse(redacted.contains(secret)) }
+        XCTAssertTrue(redacted.contains("Paris"))
+        let plain = #"{"solar": 12,  "home":3}"#
+        XCTAssertEqual(ZendureAppAPI.redactedBody(Data(plain.utf8)), plain)
+    }
+
+    /// Un jour lu avant sa fin (ou avant la 3.6.1, sans indication) est redemandé.
+    func testDaysReadBeforeTheirEndAreFetchedAgain() throws {
+        let cached = [EnergyDay(date: "2026-08-08", fields: [:], isFinal: true),
+                      EnergyDay(date: "2026-08-09", fields: [:], isFinal: false),
+                      try JSONDecoder().decode(EnergyDay.self, from: Data(#"{"date":"2026-08-10","fields":{"solar":1}}"#.utf8))]
+        XCTAssertEqual(EnergyDay.datesToFetch(["2026-08-07", "2026-08-08", "2026-08-09", "2026-08-10"], cached: cached),
+                       ["2026-08-07", "2026-08-09", "2026-08-10"])
+        let midnight = try XCTUnwrap(DayKey.date(from: "2026-08-10"))
+        XCTAssertFalse(EnergyDay.isFinal("2026-08-09", fetchedAt: midnight.addingTimeInterval(-60)))
+        XCTAssertFalse(EnergyDay.isFinal("2026-08-09", fetchedAt: midnight.addingTimeInterval(600)))
+        XCTAssertTrue(EnergyDay.isFinal("2026-08-09", fetchedAt: midnight.addingTimeInterval(3600)))
+    }
+
+    /// Champs vus de l'appareil : ce qui vient de la batterie est une décharge.
+    func testBatteryFieldsAreNamedFromTheDevice() {
+        XCTAssertEqual(EnergyMetricCatalog.labels["batteryOutput"], "Charge batterie")
+        XCTAssertEqual(EnergyMetricCatalog.labels["batteryInput"], "Décharge batterie")
     }
 
     func testDateStrings() {

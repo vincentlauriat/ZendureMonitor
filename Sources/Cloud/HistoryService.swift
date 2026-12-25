@@ -1,4 +1,5 @@
 import Foundation
+import ZendureCore
 
 /// Orchestration de l'historique d'énergie : login app Zendure (identifiants
 /// dans le Keychain), cache disque des jours déjà connus, récupération
@@ -90,8 +91,8 @@ final class HistoryService: ObservableObject {
     }
 
     /// Charge `rangeDays` jours d'historique pour tous les appareils du
-    /// compte app. Idempotent : les jours en cache ne sont pas re-téléchargés
-    /// (sauf aujourd'hui, qui évolue en cours de journée).
+    /// compte app. Idempotent : un jour lu après sa fin n'est plus demandé ;
+    /// aujourd'hui, et un jour lu avant sa fin, le sont à nouveau.
     func load(rangeDays: Int) async {
         guard isConfigured else {
             phase = .notConfigured
@@ -102,17 +103,15 @@ final class HistoryService: ObservableObject {
         do {
             let session = try await ensureSession()
             let dates = ZendureAppAPI.dateStrings(back: rangeDays)
-            guard let today = dates.last else { return }
+            guard !dates.isEmpty else { return }
 
-            // Plan de travail : jours manquants (ou aujourd'hui) par appareil.
+            // Plan de travail : jours manquants ou lus avant leur fin, par appareil.
             var plan: [(device: ZendureAppAPI.AppDevice, dates: [String])] = []
             for device in devices {
                 if days[device.id] == nil {
                     days[device.id] = HistoryCache.load(deviceId: device.id)
                 }
-                let known = Set((days[device.id] ?? []).map(\.date))
-                let missing = dates.filter { !known.contains($0) || $0 == today }
-                plan.append((device, missing))
+                plan.append((device, EnergyDay.datesToFetch(dates, cached: days[device.id] ?? [])))
             }
             guard !plan.isEmpty else {
                 phase = .failed(String(localized: "Aucun appareil trouvé sur ce compte Zendure."))
@@ -155,13 +154,15 @@ final class HistoryService: ObservableObject {
 
                     var stored = days[item.device.id] ?? []
                     for date in item.dates {
+                        let fetchedAt = Date()
                         let data = try await send(
                             ZendureAppAPI.energyRequest(session: session, device: item.device, date: date),
                             label: String(localized: "Énergie \(date)")
                         )
                         let fields = try ZendureAppAPI.parseEnergyFields(data)
                         stored.removeAll { $0.date == date }
-                        stored.append(EnergyDay(date: date, fields: fields))
+                        stored.append(EnergyDay(date: date, fields: fields,
+                                                isFinal: EnergyDay.isFinal(date, fetchedAt: fetchedAt)))
                         done += 1
                         phase = .loading(done: done, total: total)
                         try? await Task.sleep(nanoseconds: Self.throttleNanoseconds)
@@ -176,6 +177,8 @@ final class HistoryService: ObservableObject {
                        !stored.contains(where: { ZendureAppAPI.hasEnergySignal($0.fields) }) {
                         unsupported.insert(item.device.id)
                     }
+                } catch let error as ZendureAppAPI.APIError where error.isUnauthorized {
+                    throw error  // jeton expiré : reconnexion au prochain essai
                 } catch {
                     // Un appareil en échec ne condamne pas les autres.
                     lastDeviceError = error.localizedDescription
@@ -206,26 +209,32 @@ final class HistoryService: ObservableObject {
 
     // MARK: - Internes
 
+    private struct Failure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
     /// Exécute une requête en journalisant l'échange (débogage) et en
     /// transformant les statuts HTTP non-2xx en erreurs lisibles.
     private func send(_ request: URLRequest, label: String) async throws -> Data {
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let body = String(decoding: data.prefix(4000), as: UTF8.self)
+            // Masqué avant d'être tronqué : la réponse de connexion porte le jeton.
+            let body = String(ZendureAppAPI.redactedBody(data).prefix(4000))
             record(label: label, request: request, status: status, responseBody: body)
             guard (200..<300).contains(status) else {
-                throw ZendureAppAPI.APIError.badResponse(
+                throw Failure(message:
                     String(localized: "\(label) : HTTP \(status) — \(String(body.prefix(300)))")
                 )
             }
             return data
-        } catch let error as ZendureAppAPI.APIError {
+        } catch let error as Failure {
             throw error
         } catch {
             record(label: label, request: request, status: 0,
                    responseBody: String(localized: "Erreur transport : \(error.localizedDescription)"))
-            throw ZendureAppAPI.APIError.badResponse(
+            throw Failure(message:
                 String(localized: "\(label) : \(error.localizedDescription)")
             )
         }
@@ -252,7 +261,7 @@ final class HistoryService: ObservableObject {
         if let session { return session }
         guard let account = KeychainHelper.read(account: Self.accountKeychainKey),
               let password = KeychainHelper.read(account: Self.passwordKeychainKey) else {
-            throw ZendureAppAPI.APIError.badResponse(String(localized: "Identifiants app absents du trousseau."))
+            throw Failure(message: String(localized: "Identifiants app absents du trousseau."))
         }
         phase = .connecting
         let loginData = try await send(

@@ -1,4 +1,5 @@
 import Foundation
+import ZendureCore
 
 /// État fusionné d'un appareil, alimenté par les messages MQTT
 /// `properties/report` du cloud Zendure. Les rapports sont PARTIELS : on
@@ -139,15 +140,7 @@ struct CloudDeviceState: Equatable {
 
     /// Les nombres arrivent indifféremment en Int, Double, NSNumber ou String
     /// selon le firmware.
-    static func number(_ value: Any?) -> Double? {
-        switch value {
-        case let d as Double: return d
-        case let i as Int: return Double(i)
-        case let n as NSNumber: return n.doubleValue
-        case let s as String: return Double(s)
-        default: return nil
-        }
-    }
+    static func number(_ value: Any?) -> Double? { ZendureAppAPI.number(value) }
 
     /// Dixièmes de kelvin → °C (`hyperTmp: 2981` = 25 °C).
     static func kelvinTenthsToCelsius(_ raw: Double) -> Double {

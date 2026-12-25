@@ -8,6 +8,23 @@ struct EnergyDay: Codable, Equatable, Identifiable {
     /// "yyyy-MM-dd"
     var date: String
     var fields: [String: Double]
+    /// Lu une fois le jour terminé : ses totaux ne changent plus. Nil dans les
+    /// caches d'avant la 3.6.1, qui ne disent pas quand un jour a été lu.
+    var isFinal: Bool?
+
+    /// Vrai si une lecture à `fetchedAt` voit le jour entier. Une heure de marge :
+    /// les derniers relevés arrivent après minuit.
+    static func isFinal(_ date: String, fetchedAt: Date) -> Bool {
+        guard let start = DayKey.date(from: date),
+              let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return false }
+        return fetchedAt >= end.addingTimeInterval(3600)
+    }
+
+    /// Jours à demander : absents, ou reçus avant leur fin.
+    static func datesToFetch(_ dates: [String], cached: [EnergyDay]) -> [String] {
+        let final = Set(cached.filter { $0.isFinal == true }.map(\.date))
+        return dates.filter { !final.contains($0) }
+    }
 
     var id: String { date }
 
@@ -16,14 +33,15 @@ struct EnergyDay: Codable, Equatable, Identifiable {
 }
 
 /// Libellés français des métriques d'historique connues (relevées dans le
-/// module FHEM RP-Develop/Zendure). Les clés inconnues restent affichables
+/// module FHEM RP-Develop/Zendure). `batteryInput` et `batteryOutput` sont vus de
+/// l'appareil : ce qui entre depuis la batterie est une décharge. Les clés inconnues restent affichables
 /// telles quelles.
 enum EnergyMetricCatalog {
     static let labels: [String: String] = [
         "solar": "Solaire",
         "home": "Maison",
-        "batteryInput": "Charge batterie",
-        "batteryOutput": "Décharge batterie",
+        "batteryInput": "Décharge batterie",
+        "batteryOutput": "Charge batterie",
         "gridInputTotal": "Réseau (charge secteur)",
         "acOutputTotal": "Sortie AC",
         "dcOutputTotal": "Sortie DC",
