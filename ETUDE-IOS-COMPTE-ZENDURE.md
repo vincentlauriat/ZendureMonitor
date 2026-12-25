@@ -1,6 +1,6 @@
 # iPhone sans collecteur — conception
 
-25 décembre 2026. À valider avant tout développement.
+Validée par Vincent le 25 décembre 2026.
 
 ## Pourquoi
 
@@ -81,6 +81,7 @@ L'écran apparaît au premier lancement et dans Réglages. Une seule source à l
 - **Une source de mesures commune.** Un protocole donne l'état actuel (`CollectorNow`), les courbes d'un jour (`DayCurves`) et les totaux d'une plage (`DayTotals`), plus ce que la source sait fournir (consommation totale, réseau, installation, santé). Le collecteur, le compte Zendure, la démonstration, puis le Wi-Fi l'implémentent. Les écrans ne connaissent plus l'adresse d'un serveur.
 - **Le client du compte va dans `ZendureCore`**, à partir de `ZendureAppAPI` du Mac, et sert aux deux apps. Le Mac garde son comportement.
 - **Conversion.** Les minutes deviennent les tranches de 5 minutes de `DayCurves`, appareils additionnés. Une minute n'est mesurée que si le niveau de batterie y est supérieur à 0 ; sinon elle est absente. Pour les totaux par jour, un jour dont le niveau moyen vaut 0 n'est pas mesuré ; pour les autres, la durée mesurée est inconnue : aucune barre n'est atténuée et l'app n'écrit pas « N jours mesurés sur M ». Les entrées solaires sont additionnées puis comparées au total `solar` : au-delà de 5 % d'écart, l'app affiche le total sans la courbe.
+- **Modèles.** Toutes les batteries du compte sont acceptées (décision de Vincent). Un modèle non vérifié porte la mention « pas encore vérifié ». Chaque courbe est comparée au total de la même grandeur ; au-delà de 5 % d'écart, seule la valeur du total est affichée.
 - **Libellés de la batterie.** `batteryOutput` est la charge, `batteryInput` la décharge (inversés aujourd'hui sur le Mac, #152).
 - **Rythme, app ouverte seulement.** État toutes les 15 s, daté par `updateTime` et non par l'heure de la demande. Le seuil « mesure ancienne » se règle après avoir mesuré la fraîcheur réelle (première tâche). Courbes du jour à l'ouverture puis toutes les 5 minutes. Un jour passé est lu une fois après sa fin et gardé ; un jour lu avant sa fin est relu (#153). Totaux par plage, jamais jour par jour. En cas d'erreur répétée, l'intervalle double jusqu'à 5 minutes.
 - **Identifiants.** Trousseau partagé avec le widget, lisible après le premier déverrouillage, sur cet appareil seulement, sans synchronisation. HTTPS uniquement ; le jeton n'est envoyé qu'à un serveur `zendure.tech`. Jamais dans un journal, une erreur ou les réglages.
