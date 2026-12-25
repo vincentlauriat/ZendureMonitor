@@ -253,7 +253,7 @@ struct HistoryView: View {
     }
 
     private var disclaimer: some View {
-        Text("Source : API privée de l'app Zendure (endpoints tdengine, non contractuels). Unités supposées en Wh. Les jours déjà récupérés sont mis en cache localement ; seul le jour courant est re-téléchargé.")
+        Text("Source : API privée de l'app Zendure (endpoints tdengine, non contractuels). Unités supposées en Wh. Les jours déjà récupérés sont mis en cache localement ; seul un jour pas encore terminé est relu.")
             .font(.caption2)
             .foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)

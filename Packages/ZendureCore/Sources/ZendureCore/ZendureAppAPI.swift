@@ -1,5 +1,4 @@
 import Foundation
-import ZendureCore
 
 /// Client de l'API PRIVÉE de l'app mobile Zendure — la seule voie connue vers
 /// l'historique d'énergie (endpoints tdengine). Totalement isolée du chemin
@@ -9,73 +8,96 @@ import ZendureCore
 /// Protocole relevé dans le module FHEM RP-Develop/Zendure et
 /// solarflow-statuspage — API non contractuelle. Les constructeurs de
 /// requêtes sont `static` et purs pour être testables sans réseau.
-/// Module porté depuis l'app exploratoire ZendureCloud.
-enum ZendureAppAPI {
-    struct Session: Equatable {
-        let accessToken: String
-        let serverNodeUrl: URL
+/// Module porté depuis l'app exploratoire ZendureCloud. Partagé par le Mac et
+/// l'iPhone : les erreurs sont typées, chaque app en écrit le texte.
+public enum ZendureAppAPI {
+    public struct Session: Equatable, Sendable {
+        public let accessToken: String
+        public let serverNodeUrl: URL
+
+        public init(accessToken: String, serverNodeUrl: URL) {
+            self.accessToken = accessToken
+            self.serverNodeUrl = serverNodeUrl
+        }
     }
 
     /// Appareil tel que renvoyé par `queryDeviceListByConsumerId` — son `id`
     /// (distinct du deviceKey !) est la clé des appels d'historique.
-    struct AppDevice: Equatable, Identifiable {
-        let id: String
-        let idIsNumeric: Bool
-        let snNumber: String?
-        let name: String?
+    public struct AppDevice: Equatable, Identifiable, Sendable {
+        public let id: String
+        public let idIsNumeric: Bool
+        public let snNumber: String?
+        public let name: String?
 
-        var displayName: String {
+        public init(id: String, idIsNumeric: Bool, snNumber: String?, name: String?) {
+            self.id = id
+            self.idIsNumeric = idIsNumeric
+            self.snNumber = snNumber
+            self.name = name
+        }
+
+        public var displayName: String {
             if let name, !name.isEmpty { return name }
             if let snNumber, !snNumber.isEmpty { return snNumber }
             return id
         }
     }
 
-    enum APIError: LocalizedError {
-        case badResponse(String)
+    public enum APIError: Error, Equatable {
+        case unreadable
+        /// Jeton ou identifiants refusés : HTTP 200 avec un `code` 401.
+        case unauthorized(String)
+        /// Requête refusée : message du serveur, ou code à défaut.
+        case refused(String)
+        case incompleteLogin
+        /// Serveur de données absent du domaine de Zendure : le jeton n'y part pas.
+        case untrustedNode(String)
+        case missingDevices
+        case missingEnergy
 
-        var errorDescription: String? {
-            switch self {
-            case .badResponse(let message): message
-            }
+        public var isUnauthorized: Bool {
+            if case .unauthorized = self { return true }
+            return false
         }
     }
 
-    /// Un échange HTTP avec l'API app, pour la section Débogage de la fenêtre
-    /// Historique — le mot de passe est masqué avant enregistrement.
-    struct Exchange: Identifiable, Equatable {
-        let id: Int
-        let date: Date
-        let label: String
-        let method: String
-        let url: String
-        /// 0 = pas de réponse (erreur transport).
-        let status: Int
-        let requestBody: String
-        let responseBody: String
-    }
+    private static let secretKeys: Set<String> = ["password", "accesstoken", "refreshtoken", "iotpassword", "oauthid"]
 
-    /// Corps de requête affichable : JSON re-sérialisé avec les champs
-    /// sensibles remplacés par « ••• ».
-    static func redactedBody(_ body: Data?) -> String {
+    /// Corps de requête ou de réponse affichable : les champs sensibles sont
+    /// remplacés par « ••• », à toute profondeur. Un corps sans secret est rendu
+    /// tel quel ; un corps qui n'est pas du JSON aussi, tronqué.
+    public static func redactedBody(_ body: Data?) -> String {
         guard let body else { return "" }
-        guard var object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
+        guard let object = try? JSONSerialization.jsonObject(with: body) else {
             return String(decoding: body.prefix(500), as: UTF8.self)
         }
-        for key in ["password", "accessToken"] where object[key] != nil {
-            object[key] = "•••"
+        var found = false
+        func redact(_ value: Any) -> Any {
+            if let list = value as? [Any] { return list.map(redact) }
+            guard let fields = value as? [String: Any] else { return value }
+            return Dictionary(uniqueKeysWithValues: fields.map { key, value -> (String, Any) in
+                guard secretKeys.contains(key.lowercased()) else { return (key, redact(value)) }
+                found = true
+                return (key, "•••")
+            })
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else {
-            return ""
-        }
+        let redacted = redact(object)
+        guard found else { return String(decoding: body, as: UTF8.self) }
+        guard let data = try? JSONSerialization.data(withJSONObject: redacted, options: [.sortedKeys]) else { return "" }
         return String(decoding: data, as: UTF8.self)
     }
 
-    static let defaultBase = URL(string: "https://app.zendure.tech/eu")!
+    public static let defaultBase = URL(string: "https://app.zendure.tech/eu")!
+
+    /// Seuls serveurs à qui confier identifiants et jeton.
+    public static func isTrusted(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
+        return host == "zendure.tech" || host.hasSuffix(".zendure.tech")
+    }
 
     /// En-têtes imitant l'app iOS (relevés dans FHEM/solarflow-statuspage).
     /// Avant login : Authorization Basic constante ; après : Blade-Auth.
-    static func headers(accessToken: String?) -> [String: String] {
+    public static func headers(accessToken: String?) -> [String: String] {
         var headers = [
             "Content-Type": "application/json",
             "Accept": "*/*",
@@ -96,7 +118,7 @@ enum ZendureAppAPI {
 
     // MARK: - Login
 
-    static func loginRequest(base: URL, account: String, password: String) -> URLRequest {
+    public static func loginRequest(base: URL, account: String, password: String) -> URLRequest {
         var request = URLRequest(url: base.appending(path: "auth/app/token"))
         request.httpMethod = "POST"
         for (key, value) in headers(accessToken: nil) {
@@ -114,24 +136,24 @@ enum ZendureAppAPI {
         return request
     }
 
-    static func parseLogin(_ data: Data) throws -> Session {
+    public static func parseLogin(_ data: Data) throws -> Session {
         let root = try rootObject(data)
         guard let payload = root["data"] as? [String: Any],
               let token = payload["accessToken"] as? String, !token.isEmpty,
               let nodeRaw = payload["serverNodeUrl"] as? String, !nodeRaw.isEmpty
         else {
-            throw APIError.badResponse(String(localized: "Réponse de login sans accessToken/serverNodeUrl."))
+            throw APIError.incompleteLogin
         }
         let normalized = nodeRaw.hasPrefix("http") ? nodeRaw : "https://\(nodeRaw)"
-        guard let node = URL(string: normalized) else {
-            throw APIError.badResponse(String(localized: "serverNodeUrl invalide : \(nodeRaw)"))
+        guard let node = URL(string: normalized), isTrusted(node) else {
+            throw APIError.untrustedNode(nodeRaw)
         }
         return Session(accessToken: token, serverNodeUrl: node)
     }
 
     // MARK: - Liste des appareils côté app (pour obtenir les `id`)
 
-    static func appDeviceListRequest(base: URL, session: Session) -> URLRequest {
+    public static func appDeviceListRequest(base: URL, session: Session) -> URLRequest {
         var request = URLRequest(url: base.appending(path: "productModule/device/queryDeviceListByConsumerId"))
         request.httpMethod = "POST"
         for (key, value) in headers(accessToken: session.accessToken) {
@@ -141,10 +163,10 @@ enum ZendureAppAPI {
         return request
     }
 
-    static func parseAppDevices(_ data: Data) throws -> [AppDevice] {
+    public static func parseAppDevices(_ data: Data) throws -> [AppDevice] {
         let root = try rootObject(data)
         guard let list = root["data"] as? [[String: Any]] else {
-            throw APIError.badResponse(String(localized: "Réponse deviceList sans tableau data."))
+            throw APIError.missingDevices
         }
         return list.compactMap { entry in
             guard let rawId = entry["id"] else { return nil }
@@ -161,9 +183,10 @@ enum ZendureAppAPI {
     // MARK: - Historique tdengine
 
     /// `date == nil` → totaux vie entière (`type` chaîne vide, dates vides),
-    /// sinon données du jour donné (`type` 0, beginDate = endDate = date) —
-    /// les deux seuls modes validés en production (FHEM).
-    static func energyRequest(session: Session, device: AppDevice, date: String?,
+    /// sinon totaux du jour donné (`type` 1, beginDate = endDate = date).
+    /// `minutes` ajoute les puissances minute par minute (`type` 0) : mêmes
+    /// totaux, mais 0,7 Mo au lieu de 2 Ko.
+    public static func energyRequest(session: Session, device: AppDevice, date: String?, minutes: Bool = false,
                               endpoint: String = "energy",
                               zone: String = TimeZone.current.identifier) -> URLRequest {
         var request = URLRequest(url: session.serverNodeUrl.appending(path: "tdengine/device/solarFlow/\(endpoint)"))
@@ -183,7 +206,7 @@ enum ZendureAppAPI {
             "beginDate": date ?? "",
             "endDate": date ?? "",
             "zone": zone,
-            "type": date == nil ? "" : 0,
+            "type": date == nil ? "" : (minutes ? 0 : 1),
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         return request
@@ -191,14 +214,14 @@ enum ZendureAppAPI {
 
     /// Extrait les champs numériques de `data` (les tableaux `energyVos` et
     /// `data` — séries des graphiques — sont ignorés à ce stade).
-    static func parseEnergyFields(_ data: Data) throws -> [String: Double] {
+    public static func parseEnergyFields(_ data: Data) throws -> [String: Double] {
         let root = try rootObject(data)
         guard let payload = root["data"] as? [String: Any] else {
-            throw APIError.badResponse(String(localized: "Réponse énergie sans objet data."))
+            throw APIError.missingEnergy
         }
         var fields: [String: Double] = [:]
         for (key, value) in payload where !(value is [Any]) && !(value is [String: Any]) {
-            if let number = CloudDeviceState.number(value) {
+            if let number = number(value) {
                 fields[key] = number
             }
         }
@@ -208,20 +231,31 @@ enum ZendureAppAPI {
     /// Clés méta renvoyées même par un appareil sans historique — le
     /// SmartMeter 3CT reçoit de tdengine la structure solarFlow complète,
     /// toutes valeurs à 0.
-    static let energyMetaKeys: Set<String> = ["type", "productType"]
+    public static let energyMetaKeys: Set<String> = ["type", "productType"]
 
     /// Vrai si les champs portent un signal réel : au moins une valeur non
     /// nulle hors clés méta. Des champs présents mais tous à zéro (SmartMeter
     /// 3CT) ne comptent pas comme de l'historique.
-    static func hasEnergySignal(_ fields: [String: Double]) -> Bool {
+    public static func hasEnergySignal(_ fields: [String: Double]) -> Bool {
         fields.contains { !energyMetaKeys.contains($0.key) && $0.value != 0 }
     }
 
     // MARK: - Helpers
 
+    /// Nombre JSON, toléré en chaîne.
+    public static func number(_ value: Any?) -> Double? {
+        switch value {
+        case let d as Double: return d
+        case let i as Int: return Double(i)
+        case let n as NSNumber: return n.doubleValue
+        case let s as String: return Double(s)
+        default: return nil
+        }
+    }
+
     /// `id` d'appareil re-présentable en String, qu'il arrive en nombre ou en
     /// chaîne dans le JSON (les deux formes ont été observées).
-    static func describe(_ value: Any) -> String {
+    public static func describe(_ value: Any) -> String {
         if let string = value as? String { return string }
         if let number = value as? NSNumber { return number.stringValue }
         return String(describing: value)
@@ -229,20 +263,20 @@ enum ZendureAppAPI {
 
     private static func rootObject(_ data: Data) throws -> [String: Any] {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            throw APIError.badResponse(String(localized: "Réponse illisible (JSON attendu)."))
+            throw APIError.unreadable
         }
         let success = root["success"] as? Bool ?? false
         let code = (root["code"] as? Int) ?? (root["code"] as? NSNumber)?.intValue ?? 0
         guard success || code == 200 else {
             let message = root["msg"] as? String ?? "code \(code)"
-            throw APIError.badResponse(String(localized: "L'API Zendure a refusé la requête : \(message)"))
+            throw code == 401 ? APIError.unauthorized(message) : APIError.refused(message)
         }
         return root
     }
 
     /// Les `count` derniers jours (aujourd'hui inclus), du plus ancien au plus
     /// récent, au format yyyy-MM-dd.
-    static func dateStrings(back count: Int, from reference: Date = Date(),
+    public static func dateStrings(back count: Int, from reference: Date = Date(),
                             calendar: Calendar = .current) -> [String] {
         guard count > 0 else { return [] }
         return (0..<count).reversed().compactMap { offset in

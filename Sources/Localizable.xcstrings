@@ -2155,8 +2155,8 @@
     "Chaque carte visible peut aussi être repliée d'un clic sur son en-tête dans le panneau — repliée, elle n'affiche que sa valeur clé." : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Each visible card can also be collapsed by clicking its header in the panel — collapsed, it shows only its key value." } } }
     },
-    "Source : API privée de l'app Zendure (endpoints tdengine, non contractuels). Unités supposées en Wh. Les jours déjà récupérés sont mis en cache localement ; seul le jour courant est re-téléchargé." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Source: the Zendure app's private API (tdengine endpoints, not contractual). Units assumed to be Wh. Days already fetched are cached locally; only the current day is downloaded again." } } }
+    "Source : API privée de l'app Zendure (endpoints tdengine, non contractuels). Unités supposées en Wh. Les jours déjà récupérés sont mis en cache localement ; seul un jour pas encore terminé est relu." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Source: the Zendure app's private API (tdengine endpoints, not contractual). Units assumed to be Wh. Days already fetched are cached locally; only a day that is not over yet is read again." } } }
     },
     "7 j" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "7 d" } } }
