@@ -97,6 +97,15 @@ struct SunRoadView: View {
         return selected == nil ? weather.cloudCover : SolarForecast.cover(at: sceneDate, in: weather.hourlyCloud)
     }
 
+    /// Ciel prévu à l'instant affiché. En direct et sans rayonnement connu, la
+    /// nébulosité relevée à l'instant l'emporte sur celle de l'heure.
+    private var sky: SolarForecast.CloudCover? {
+        guard let weather = projections.weather.weather else { return nil }
+        let hour = SolarForecast.sky(at: sceneDate, in: weather.hourlyCloud)
+        guard selected == nil, hour?.irradiance == nil else { return hour }
+        return .init(hourStart: sceneDate, percent: weather.cloudCover)
+    }
+
     private var correction: SolarCorrection { projections.snapshot?.correction ?? .none }
 
     private var configured: Bool { latitude != 0 || longitude != 0 }
@@ -162,8 +171,9 @@ struct SunRoadView: View {
         .overlay(alignment: .bottom) { stripBar }
         .toolbar { sceneToolbar }
         .inspector(isPresented: $showSidebar) {
-            SunRoadSidebar(moment: moment, cloud: cloud, correction: correction,
-                           learntGain: projections.snapshot?.learntGain != nil || correction.gain != 1,
+            SunRoadSidebar(moment: moment, cloud: cloud, sky: sky, correction: correction,
+                           learntGain: projections.snapshot?.learntGain != nil || correction.gain != 1
+                               || correction.irradianceGain != nil,
                            weather: projections.weather, latitude: effLat, longitude: effLon,
                            isLive: selected == nil, picking: $picking)
                 .inspectorColumnWidth(min: 280, ideal: 320, max: 440)

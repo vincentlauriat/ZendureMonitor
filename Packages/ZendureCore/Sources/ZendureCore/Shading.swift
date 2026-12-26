@@ -225,8 +225,11 @@ public enum SolarGain {
                               sky: [SolarForecast.CloudCover], shading: [UUID: Shading.Profile], fullLevel: Double,
                               calendar: Calendar) -> Double? {
         guard !arrays.isEmpty, !sky.isEmpty else { return nil }
-        let hours = Dictionary(sky.map { (Int($0.hourStart.timeIntervalSince1970 / 3600), $0) },
-                               uniquingKeysWith: { $1 })
+        // Les heures de la météo ne commencent pas toutes à une heure ronde UTC
+        // (fuseaux décalés de 30 ou 45 min).
+        let offset = sky[0].hourStart.timeIntervalSince1970.truncatingRemainder(dividingBy: 3600)
+        func hour(_ date: Date) -> Int { Int(((date.timeIntervalSince1970 - offset) / 3600).rounded(.down)) }
+        let hours = Dictionary(sky.map { (hour($0.hourStart), $0) }, uniquingKeysWith: { $1 })
         let correction = SolarCorrection(shading: shading)
         let perSlot = 15 / DayCurves.bucketMinutes
         var ratios: [(ratio: Double, weight: Double)] = []
@@ -244,7 +247,7 @@ public enum SolarGain {
                 guard let start = calendar.date(bySettingHour: slot / 4, minute: slot % 4 * 15, second: 0, of: midnight)
                 else { continue }
                 let date = start.addingTimeInterval(450)
-                guard let sky = hours[Int(date.timeIntervalSince1970 / 3600)] else { continue }
+                guard let sky = hours[hour(date)] else { continue }
                 let sun = SunCalc.compute(at: date, latitude: latitude, longitude: longitude, calendar: calendar)
                 guard sun.elevation >= minElevation else { continue }
                 let expected = SolarForecast.watts(sky, arrays: arrays, sunElevation: sun.elevation,

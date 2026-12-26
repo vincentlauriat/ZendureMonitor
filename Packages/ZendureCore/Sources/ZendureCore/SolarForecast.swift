@@ -67,7 +67,7 @@ public enum SolarForecast {
     }
 
     /// Production attendue sous ce ciel (W).
-    static func watts(_ sky: CloudCover, arrays: [PanelArray], sunElevation: Double, sunAzimuth: Double,
+    public static func watts(_ sky: CloudCover, arrays: [PanelArray], sunElevation: Double, sunAzimuth: Double,
                       correction: SolarCorrection) -> Double {
         if let irradiance = sky.irradiance {
             return SolarGeometry.watts(for: arrays, irradiance: irradiance, sunElevation: sunElevation,
@@ -89,7 +89,8 @@ public enum SolarForecast {
         sky(at: date, in: hourly)?.percent
     }
 
-    private static func sky(at date: Date, in hourly: [CloudCover]) -> CloudCover? {
+    /// Ciel prévu à un instant, nil hors de la météo connue.
+    public static func sky(at date: Date, in hourly: [CloudCover]) -> CloudCover? {
         hourly.first { date >= $0.hourStart && date < $0.hourStart.addingTimeInterval(3600) }
     }
 }

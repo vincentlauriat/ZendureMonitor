@@ -273,7 +273,8 @@ final class ProjectionsModel {
             todayCurves: todayCurves, battery: Self.liveBattery(source, at: now),
             shading: settings.correction.shading,
             // Comme le calage gardé par le Mac : seulement dans les bornes plausibles.
-            previousGain: SolarGain.bounds.contains(settings.solarGain) ? settings.solarGain : nil)
+            previousGain: SolarGain.bounds.contains(settings.solarGain) ? settings.solarGain : nil,
+            previousIrradianceGain: settings.irradianceGain.flatMap { SolarGain.bounds.contains($0) ? $0 : nil })
         result = ProjectionCalculator.result(input)
         status = .ready
         updatePair()

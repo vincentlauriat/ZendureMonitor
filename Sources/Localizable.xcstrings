@@ -127,8 +127,8 @@
     "Possible par ciel clair" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Possible under clear sky" } } }
     },
-    "Rapport entre votre production réelle par ciel dégagé et le modèle, appris sur les derniers jours. Toutes les prévisions en tiennent compte." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ratio between your actual clear-sky production and the model, learned over the last few days. Every forecast takes it into account." } } }
+    "Rapport entre votre production réelle et le modèle, appris sur les derniers jours. Toutes les prévisions en tiennent compte." : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ratio between your actual production and the model, learned over the last few days. Every forecast takes it into account." } } }
     },
     "Rejouer la journée" : {
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Replay the day" } } }

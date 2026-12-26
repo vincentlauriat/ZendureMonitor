@@ -77,11 +77,14 @@ public struct ProjectionSource {
     /// Dernier calage appris avec ces mêmes champs, pour les semaines
     /// sans ciel dégagé.
     public var previousGain: Double?
+    /// Le même, pour le modèle au rayonnement.
+    public var previousIrradianceGain: Double?
 
     public init(now: Date, calendar: Calendar = .current, latitude: Double, longitude: Double,
                 arrays: [PanelArray], hourlyCloud: [SolarForecast.CloudCover] = [], weatherError: String?,
                 recentDays: [DayCurves], todayCurves: DayCurves, battery: BatteryReading?,
-                shading: [UUID: Shading.Profile] = [:], previousGain: Double? = nil) {
+                shading: [UUID: Shading.Profile] = [:], previousGain: Double? = nil,
+                previousIrradianceGain: Double? = nil) {
         self.now = now
         self.calendar = calendar
         self.latitude = latitude
@@ -94,6 +97,7 @@ public struct ProjectionSource {
         self.battery = battery
         self.shading = shading
         self.previousGain = previousGain
+        self.previousIrradianceGain = previousIrradianceGain
     }
 
     /// Calage appris sur les mesures ; nil sans assez de ciel dégagé.
@@ -133,6 +137,8 @@ public enum ProjectionCalculator {
         public let correction: SolarCorrection
         /// Calage appris à ce calcul ; nil quand `correction` reprend l'ancien ou 1.
         public let learntGain: Double?
+        /// Le même, pour le modèle au rayonnement.
+        public let learntIrradianceGain: Double?
     }
 
     /// Tout le calcul, sans appareil ni préférences.
@@ -141,8 +147,10 @@ public enum ProjectionCalculator {
                                                      floor: source.battery?.socMin ?? CurrentBattery.assumedFloor)
         let learnt = EnergyForecast.calibrate(source.recentDays + [source.todayCurves])
         let learntGain = source.learntGain
+        let learntIrradianceGain = source.learntIrradianceGain
         let correction = SolarCorrection(gain: learntGain ?? source.previousGain ?? 1,
-                                         irradianceGain: source.learntIrradianceGain, shading: source.shading)
+                                         irradianceGain: learntIrradianceGain ?? source.previousIrradianceGain,
+                                         shading: source.shading)
         var inputs: [Int: ProjectionInputs] = [:]
         for hours in horizons {
             inputs[hours] = Self.inputs(source, hours: hours, loadProfile: loadProfile, learnt: learnt,
@@ -152,7 +160,7 @@ public enum ProjectionCalculator {
         return Result(inputs: inputs,
                       today: TodayForecast.make(source, loadProfile: loadProfile, calibration: calibration,
                                                 correction: correction),
-                      correction: correction, learntGain: learntGain)
+                      correction: correction, learntGain: learntGain, learntIrradianceGain: learntIrradianceGain)
     }
 
     /// Entrées de Projections pour un horizon : courbes solaires par ciel au
@@ -179,6 +187,13 @@ public enum ProjectionCalculator {
                                                  latitude: source.latitude, longitude: source.longitude,
                                                  from: start, hours: Double(hours), cloudCover: cover,
                                                  correction: correction)
+            }
+        }
+        // Deux modèles, deux calages : un ciel clair ne produit jamais moins que
+        // la prévision, même avant que le sien soit appris.
+        if let clear = solar[.clear], let forecast = solar[.forecast] {
+            solar[.clear] = clear.enumerated().map { index, point in
+                .init(date: point.date, watts: max(point.watts, index < forecast.count ? forecast[index].watts : 0))
             }
         }
         let state = source.battery
