@@ -156,8 +156,16 @@ public enum EnergyForecast {
     /// Profil de la charge de la maison. `DayCurves.home` est déjà la
     /// consommation totale, soutirage réseau compris (`EnergyMath.homeTotal`) :
     /// y ajouter `grid` compterait le réseau deux fois.
-    public static func loadProfile(_ days: [DayCurves], minDays: Int = 2) -> [Double?] {
-        average(days.filter(\.isValid).map(\.home.means), minDays: minDays)
+    ///
+    /// Quand le Smart CT ne répond pas, `home` se réduit à la sortie de la
+    /// batterie : à sa réserve (`floor`, %), la maison paraît presque éteinte.
+    /// Ces tranches sont écartées, sauf si aucun jour n'en a de meilleures.
+    public static func loadProfile(_ days: [DayCurves], minDays: Int = 2,
+                                   floor: Double = CurrentBattery.assumedFloor) -> [Double?] {
+        let valid = days.filter(\.isValid)
+        let all = average(valid.map(\.home.means), minDays: minDays)
+        let trusted = average(valid.map { $0.trustedHomeMeans(floor: floor) }, minDays: minDays)
+        return zip(trusted, all).map { $0 ?? $1 }
     }
 
     /// Moyenne du profil sur `[start, start + minutes)`, lue à l'heure murale

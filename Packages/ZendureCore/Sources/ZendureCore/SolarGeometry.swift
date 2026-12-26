@@ -162,6 +162,25 @@ public enum SolarGeometry {
         }
     }
 
+    /// Production (W) sous un rayonnement prévu, corrigée du calage propre au
+    /// rayonnement et de l'ombre (qui ne masque que le direct).
+    public static func watts(for arrays: [PanelArray], irradiance: SolarForecast.Irradiance,
+                             sunElevation: Double, sunAzimuth: Double,
+                             correction: SolarCorrection = .none) -> Double {
+        guard sunElevation > 0 else { return 0 }
+        return arrays.reduce(0) { total, array in
+            let shaded = correction.shading[array.id]?
+                .shadedFraction(sunElevation: sunElevation, sunAzimuth: sunAzimuth) ?? 0
+            let direct = max(irradiance.direct, 0)
+                * max(0, cosIncidence(sunElevation: sunElevation, sunAzimuth: sunAzimuth,
+                                      tilt: array.tilt, azimuth: array.azimuth))
+                * (1 - min(max(shaded, 0), 1))
+            let diffuse = max(irradiance.diffuse, 0) * (1 + cos(rad(array.tilt))) / 2
+            return total + array.peakWatts * (direct + diffuse) / 1000
+                * systemEfficiency * (correction.irradianceGain ?? 1)
+        }
+    }
+
     /// Instant de meilleure production d'un champ sur la course fournie.
     public static func bestMoment(for array: PanelArray,
                            track: [SunCalc.Position],

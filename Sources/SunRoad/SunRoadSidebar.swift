@@ -10,6 +10,8 @@ struct SunRoadSidebar: View {
     let moment: SunMoment
     /// Nébulosité (%) à l'instant affiché.
     let cloud: Double?
+    /// Ciel prévu à cet instant, avec son rayonnement quand la météo le donne.
+    let sky: SolarForecast.CloudCover?
     let correction: SolarCorrection
     /// Le modèle est calé sur des mesures (et non laissé à 1).
     let learntGain: Bool
@@ -98,9 +100,14 @@ struct SunRoadSidebar: View {
     /// connaît, du calage et de l'ombre ; le libellé dit lesquels.
     @ViewBuilder
     private func expectedRows(_ sun: SunCalc.Ephemeris) -> some View {
-        let clear = SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
+        let model = SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
                                                 sunAzimuth: sun.azimuth, correction: correction)
-        let expected = cloud.map { clear * EnergyMath.cloudFactor(coverPercent: $0) }
+        // Même calcul que la prévision, pour le même chiffre que Mesures.
+        let expected = sky.map {
+            SolarForecast.watts($0, arrays: arrays, sunElevation: sun.elevation, sunAzimuth: sun.azimuth,
+                                correction: correction)
+        }
+        let clear = max(model, expected ?? 0)
         VStack(spacing: 5) {
             LegendRow(color: EnergyPalette.solar.opacity(0.45), label: "Possible par ciel clair", value: Format.watts(clear))
             if let expected, moment.source != .forecast {
@@ -290,8 +297,8 @@ struct SunRoadSidebar: View {
                     Divider()
                     if learntGain {
                         plainRow("Calage sur vos mesures",
-                                 "× " + correction.gain.formatted(.number.precision(.fractionLength(2))))
-                        note("Rapport entre votre production réelle par ciel dégagé et le modèle, appris sur les derniers jours. Toutes les prévisions en tiennent compte.")
+                                 "× " + (correction.irradianceGain ?? correction.gain).formatted(.number.precision(.fractionLength(2))))
+                        note("Rapport entre votre production réelle et le modèle, appris sur les derniers jours. Toutes les prévisions en tiennent compte.")
                     } else {
                         note("Pas encore assez de ciel dégagé mesuré pour caler le modèle sur votre production.")
                     }

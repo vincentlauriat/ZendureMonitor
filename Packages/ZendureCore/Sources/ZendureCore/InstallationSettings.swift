@@ -21,6 +21,8 @@ public struct InstallationSettings: Codable, Equatable {
     public var arrays: [PanelArray]
     /// Rapport mesuré / modèle ciel clair (1 = inconnu).
     public var solarGain: Double
+    /// Le même rapport pour le modèle au rayonnement ; absent d'un Mac plus ancien.
+    public var irradianceGain: Double?
     /// Profil d'ombre par champ (`PanelArray.id` en texte : un dictionnaire à
     /// clés `UUID` ne s'encoderait pas en objet JSON), élévations masquées par
     /// point du champ et par degré d'azimut.
@@ -38,6 +40,7 @@ public struct InstallationSettings: Codable, Equatable {
                        azimuth: Self.round(array.azimuth, places: 1), tilt: Self.round(array.tilt, places: 1))
         }
         solarGain = Self.round(correction.gain, places: 3)
+        irradianceGain = correction.irradianceGain.map { Self.round($0, places: 3) }
         shading = Dictionary(uniqueKeysWithValues: correction.shading.map { id, profile in
             (id.uuidString, profile.horizons.map { $0.map { Self.round($0, places: 1) } })
         })
@@ -45,7 +48,7 @@ public struct InstallationSettings: Codable, Equatable {
 
     /// Correction à appliquer à la prévision solaire.
     public var correction: SolarCorrection {
-        SolarCorrection(gain: solarGain, shading: Dictionary(uniqueKeysWithValues: shading.compactMap { key, horizons in
+        SolarCorrection(gain: solarGain, irradianceGain: irradianceGain, shading: Dictionary(uniqueKeysWithValues: shading.compactMap { key, horizons in
             UUID(uuidString: key).map { ($0, Shading.Profile(horizons: horizons)) }
         }))
     }
@@ -63,6 +66,7 @@ public struct InstallationSettings: Codable, Equatable {
         var other = other
         other.updatedAt = updatedAt
         other.solarGain = solarGain
+        other.irradianceGain = irradianceGain
         return self == other
     }
 

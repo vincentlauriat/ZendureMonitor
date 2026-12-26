@@ -34,6 +34,8 @@ final class ProjectionService: ObservableObject {
         let correction: SolarCorrection
         /// Calage appris à ce calcul ; nil quand `correction` reprend l'ancien ou 1.
         let learntGain: Double?
+        /// Le même, pour le modèle au rayonnement.
+        let learntIrradianceGain: Double?
     }
 
     /// Horizons calculés, en heures.
@@ -70,8 +72,9 @@ final class ProjectionService: ObservableObject {
     private var shading: (arrays: [PanelArray], profiles: [UUID: Shading.Profile])?
 
     private static let gainKey = "solarGain"
-    private struct StoredGain: Codable {
-        var gain: Double
+    private struct StoredGain: Codable, Equatable {
+        var gain: Double?
+        var irradianceGain: Double?
         var signature: String
     }
 
@@ -96,7 +99,8 @@ final class ProjectionService: ObservableObject {
         // d'un tour (et regroupé) pour lire les nouvelles valeurs.
         monitor.$state.combineLatest(monitor.$devices)
             .map { state, devices in
-                "\(state?.electricLevel ?? -1)|\(state?.socMin ?? -1)|\(state?.socMax ?? -1)|\(state?.outputLimit ?? -1)|\(DeviceState.totalInputLimit(devices.compactMap(\.state)) ?? -1)"
+                let (floor, ceiling) = Self.sharedLimits(devices.compactMap(\.state))
+                return "\(state?.electricLevel ?? -1)|\(state?.socMin ?? floor ?? -1)|\(state?.socMax ?? ceiling ?? -1)|\(state?.outputLimit ?? -1)|\(DeviceState.totalInputLimit(devices.compactMap(\.state)) ?? -1)"
             }
             .removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.requestRefresh() }
@@ -147,7 +151,7 @@ final class ProjectionService: ObservableObject {
         let source = currentSource(now: now)
         let arrays = source.arrays
         let result = Self.snapshot(source, generation: generation)
-        if let gain = result.learntGain { store(gain, for: arrays) }
+        store(gain: result.learntGain, irradianceGain: result.learntIrradianceGain, for: arrays)
         snapshot = result
         publishSettings(arrays: arrays, correction: result.correction, now: now)
     }
@@ -167,15 +171,28 @@ final class ProjectionService: ObservableObject {
     func currentSource(now: Date = .now) -> Source {
         let arrays = PanelArrayStore.load(from: defaults)
         var battery = monitor.state.map { BatteryReading($0) }
-        // L'agrégat de plusieurs appareils n'a pas de limite de charge : on l'additionne ici.
+        // L'agrégat de plusieurs appareils ne porte aucun réglage : la limite de
+        // charge s'additionne, la réserve et le plafond se moyennent ici.
         if monitor.devices.count > 1 {
-            battery?.inputLimit = DeviceState.totalInputLimit(monitor.devices.compactMap(\.state))
+            let states = monitor.devices.compactMap(\.state)
+            battery?.inputLimit = DeviceState.totalInputLimit(states)
+            let limits = Self.sharedLimits(states)
+            battery?.socMin = limits.floor
+            battery?.socMax = limits.ceiling
         }
+        let stored = storedGain(for: arrays)
         return Source(now: now, latitude: location.lat, longitude: location.lon,
                       arrays: arrays, hourlyCloud: weather.weather?.hourlyCloud ?? [],
                       weatherError: weather.lastError, recentDays: recentDays,
                       todayCurves: monitor.mergedTodayCurves, battery: battery,
-                      shading: shadingProfiles(for: arrays), previousGain: storedGain(for: arrays))
+                      shading: shadingProfiles(for: arrays), previousGain: stored?.gain,
+                      previousIrradianceGain: stored?.irradianceGain)
+    }
+
+    /// Réserve et plafond de l'installation (`BatteryReading.sharedLimit`).
+    nonisolated static func sharedLimits(_ states: [DeviceState]) -> (floor: Double?, ceiling: Double?) {
+        (BatteryReading.sharedLimit(states.map { ($0.socMin, $0.packs.count) }),
+         BatteryReading.sharedLimit(states.map { ($0.socMax, $0.packs.count) }))
     }
 
     /// Le quartier vient d'être (re)chargé, ou la maison désignée : l'ombre est à refaire.
@@ -201,16 +218,22 @@ final class ProjectionService: ObservableObject {
         }.joined(separator: "|")
     }
 
-    private func storedGain(for arrays: [PanelArray]) -> Double? {
+    private func storedGain(for arrays: [PanelArray]) -> StoredGain? {
         guard let data = defaults.data(forKey: Self.gainKey),
-              let stored = try? JSONDecoder().decode(StoredGain.self, from: data),
-              stored.signature == Self.signature(arrays), SolarGain.bounds.contains(stored.gain) else { return nil }
-        return stored.gain
+              var stored = try? JSONDecoder().decode(StoredGain.self, from: data),
+              stored.signature == Self.signature(arrays) else { return nil }
+        stored.gain = stored.gain.flatMap { SolarGain.bounds.contains($0) ? $0 : nil }
+        stored.irradianceGain = stored.irradianceGain.flatMap { SolarGain.bounds.contains($0) ? $0 : nil }
+        return stored
     }
 
-    private func store(_ gain: Double, for arrays: [PanelArray]) {
-        let stored = StoredGain(gain: gain, signature: Self.signature(arrays))
-        guard storedGain(for: arrays) != gain, let data = try? JSONEncoder().encode(stored) else { return }
+    /// Un calage qui n'a pas pu être appris cette fois garde sa dernière valeur.
+    private func store(gain: Double?, irradianceGain: Double?, for arrays: [PanelArray]) {
+        guard gain != nil || irradianceGain != nil else { return }
+        let previous = storedGain(for: arrays)
+        let stored = StoredGain(gain: gain ?? previous?.gain, irradianceGain: irradianceGain ?? previous?.irradianceGain,
+                                signature: Self.signature(arrays))
+        guard previous != stored, let data = try? JSONEncoder().encode(stored) else { return }
         defaults.set(data, forKey: Self.gainKey)
     }
 
@@ -266,7 +289,8 @@ final class ProjectionService: ObservableObject {
     static func snapshot(_ source: Source, generation: Int = 0) -> Snapshot {
         let result = ProjectionCalculator.result(source)
         return Snapshot(generation: generation, now: source.now, inputs: result.inputs, today: result.today,
-                        correction: result.correction, learntGain: result.learntGain)
+                        correction: result.correction, learntGain: result.learntGain,
+                        learntIrradianceGain: result.learntIrradianceGain)
     }
 }
 

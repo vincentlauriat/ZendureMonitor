@@ -79,13 +79,18 @@ final class CollectorNowTests: XCTestCase {
                                                batteryCapacityWh: 5280))
     }
 
-    /// Plusieurs appareils : niveau pondéré du collecteur, tous les packs, aucun réglage.
-    func testSeveralDevicesDropPerDeviceSettings() throws {
+    /// Plusieurs appareils : niveau pondéré du collecteur, tous les packs, réserve et
+    /// plafond moyens pondérés par les packs, aucune limite de sortie.
+    func testSeveralDevicesShareReserveAndCeiling() throws {
         let reading = try XCTUnwrap(BatteryReading(collector: sample(soc: 67, devices: [
             device(soc: 70, socMin: 10, socMax: 95, outputLimit: 800, packTypes: [350, 500]),
             device(soc: 64, socMin: 20, socMax: 90, outputLimit: 600, packTypes: [350]),
         ])))
-        XCTAssertEqual(reading, BatteryReading(electricLevel: 67, batteryCapacityWh: 7680))
+        XCTAssertEqual(try XCTUnwrap(reading.socMin), 40.0 / 3, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(reading.socMax), 280.0 / 3, accuracy: 0.001)
+        XCTAssertNil(reading.outputLimit)
+        XCTAssertEqual(reading.electricLevel, 67)
+        XCTAssertEqual(reading.batteryCapacityWh, 7680)
     }
 
     func testUnknownPackOrNoDevice() {

@@ -433,4 +433,11 @@ final class ProjectionServiceTests: XCTestCase {
         }
         XCTAssertNotNil(service.snapshot, "le premier chargement doit aboutir malgré les ticks et l'annonce de /days")
     }
+
+    func testSeveralDevicesShareTheirReserve() {
+        let limits = ProjectionService.sharedLimits([device(floor: 20, ceiling: 100), device(floor: 20, ceiling: 90)])
+        XCTAssertEqual(limits.floor, 20)
+        XCTAssertEqual(limits.ceiling, 95)
+        XCTAssertNil(ProjectionService.sharedLimits([device(floor: 20), device(floor: nil)]).floor)
+    }
 }
