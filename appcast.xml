@@ -6,30 +6,31 @@
     <description>ZendureMonitor release feed</description>
     <language>en</language>
     <item>
-      <title>v3.6.0</title>
-      <pubDate>Fri, 25 Dec 2026 18:54:03 +0100</pubDate>
+      <title>v3.6.1</title>
+      <pubDate>Sat, 26 Dec 2026 09:51:01 +0100</pubDate>
       
-      <sparkle:version>44</sparkle:version>
-      <sparkle:shortVersionString>3.6.0</sparkle:shortVersionString>
+      <sparkle:version>45</sparkle:version>
+      <sparkle:shortVersionString>3.6.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<style>:root{color-scheme:light dark}body{font:13px -apple-system,system-ui,sans-serif;margin:8px 12px;line-height:1.4}h1{font-size:15px;margin:4px 0 8px}h2{font-size:13px;margin:12px 0 4px}h3{font-size:12px;margin:10px 0 4px}ul{margin:4px 0;padding-left:18px}li{margin:2px 0}p{margin:6px 0}code{font:12px ui-monospace,monospace}</style>
-<h1>Zendure Monitor 3.6.0</h1>
+<h1>Zendure Monitor 3.6.1</h1>
 <p>Requires <b>macOS 26</b> or later.</p>
-<h2>New</h2>
-<ul>
-<li><b>Measurements</b> now shows which values are incomplete. A day or month measured less than 90% of the time has a <b>faded bar</b>, and VoiceOver says so.</li>
-<li>In <b>Day</b> view, a line under the date of an incomplete day gives the time actually measured, for example when the Mac was asleep and no collector was running.</li>
-<li>For grid power and self-sufficiency, what counts is how long the <b>Smart CT</b> gave reliable readings.</li>
-</ul>
 <h2>Fixed</h2>
 <ul>
-<li><b>Clock-change days</b>: the day charts and the Sun scene follow the real 23 or 25 hours of the day. After the change, curves were shifted by one hour.</li>
-<li>With a 24/7 collector, a day loaded before it ended is now loaded again once it is over. After a night asleep, the Mac could keep showing yesterday as incomplete.</li>
+<li><b>Projections</b> are more accurate at 24 h and 48 h. The solar forecast now uses the direct and diffuse sunlight announced by the weather service, instead of cloud cover alone.</li>
+<li>With <b>several batteries</b>, Projections uses their actual reserve and ceiling. It could assume 10% and 100%.</li>
+<li>Typical consumption leaves out the hours when the <b>Smart CT</b> gave no reading while the battery was at its reserve. They made the home look like it used less than it did.</li>
+<li>A <b>clear sky</b> simulation never predicts less sun than the forecast.</li>
+<li><b>History</b>: battery charge and discharge are no longer swapped, and a day read before it ended is read again once it is over.</li>
+</ul>
+<h2>Security</h2>
+<ul>
+<li><b>History</b>: the sign-in token of the Zendure account is masked in the journal, and the account credentials are only ever sent to zendure.tech.</li>
 </ul>]]></description>
       <enclosure
-        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.6.0/ZendureMonitor-3.6.0.dmg"
+        url="https://github.com/vincentlauriat/ZendureMonitor/releases/download/v3.6.1/ZendureMonitor-3.6.1.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="rYC/aiIymRz2/1tlSrGJKj+Jwiq8G0V2yX0te+CBqwQeFDLUNE1QcZ4wUfFhNJVDVqDVrXds8fnnyw+8YEntDg==" length="9041768" />
+        sparkle:edSignature="Nem9NiZLGEx4SJ1U4dhTk3ZJ7BTYe5ACUiROcauVs/V4F1IeuYzx2y6qTi+dVeml0sIxezKf6JRaweLnvKEtDg==" length="9438665" />
     </item>
 
   </channel>
