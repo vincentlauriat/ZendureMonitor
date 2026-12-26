@@ -7,7 +7,11 @@ import ZendureCore
 /// (recommandation Apple) ; le pli ne sert qu'à placer la séparation.
 struct NowScreen: View {
     @Environment(NowModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let projections: ProjectionsModel
     @Binding var showingSettings: Bool
+    @State private var cursor = SceneCursor()
     /// Dernier pli publié, avec la taille de vue pour laquelle il vaut.
     @State private var lastFold: (size: CGSize, frame: CGRect)?
 
@@ -18,6 +22,20 @@ struct NowScreen: View {
             }
             .onGeometryChange(for: FoldSample.self) { FoldSample(size: $0.size, frame: foldFrame(in: $0)) } action: { sample in
                 if let frame = sample.frame { lastFold = (sample.size, frame) }
+            }
+            // Position, nuages et prévision du décor viennent des projections.
+            .task(id: scenePhase == .active && model.measuresWholeHome ? model.sourceID : nil) {
+                guard scenePhase == .active, model.measuresWholeHome else { return }
+                await projections.run(source: model, every: 600)
+            }
+            .onChange(of: projections.canResume(model)) { _, resumes in
+                if resumes { projections.batteryChanged(source: model) }
+            }
+            .onChange(of: model.sourceID) { cursor.reset() }
+            // Un autre jour : l'heure choisie hier ne désigne plus rien.
+            .onChange(of: DayKey.string(from: Date())) { cursor.reset() }
+            .onChange(of: scenePhase) {
+                if let date = cursor.date, !Calendar.current.isDateInToday(date) { cursor.reset() }
             }
             .navigationTitle("Maintenant")
             .navigationBarTitleDisplayMode(.inline)
@@ -45,11 +63,23 @@ struct NowScreen: View {
             let gap = fold.width + 24
             let trailing = max(0, proxy.size.width - fold.maxX - 12)
             HStack(alignment: .top, spacing: gap) {
-                ScrollView { figures.padding(.leading) }
-                    .frame(width: max(0, leading - 12))
+                Group {
+                    if typeSize.stacks {
+                        ScrollView { figures(scene: nil).padding(.leading) }
+                    } else {
+                        VStack(spacing: 10) {
+                            StatusPill(status: model.status, updatedAt: model.updatedAt)
+                            scene
+                        }
+                        .padding([.leading, .bottom])
+                    }
+                }
+                .frame(width: max(0, leading - 12))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        DayChart(curves: model.curves, height: 320, wholeHome: model.measuresWholeHome, notes: chartNotes)
+                        if !typeSize.stacks { details }
+                        DayChart(curves: model.curves, height: max(200, proxy.size.height - 250), wholeHome: model.measuresWholeHome,
+                                 notes: chartNotes, cursor: typeSize.stacks ? nil : cursor)
                         DeviceList(now: model.now)
                     }
                     .padding(.trailing)
@@ -59,8 +89,9 @@ struct NowScreen: View {
         } else {
             ScrollView {
                 VStack(spacing: 16) {
-                    figures
-                    DayChart(curves: model.curves, height: 180, wholeHome: model.measuresWholeHome, notes: chartNotes)
+                    figures(scene: typeSize.stacks ? nil : AnyView(scene.frame(height: 250)))
+                    DayChart(curves: model.curves, height: 180, wholeHome: model.measuresWholeHome, notes: chartNotes,
+                             cursor: typeSize.stacks ? nil : cursor)
                 }
                 .padding(.horizontal)
             }
@@ -73,10 +104,43 @@ struct NowScreen: View {
                 MeasuresScreen.silence(today.silentDevices)].compactMap { $0 }
     }
 
-    private var figures: some View {
+    /// Maintenant, ou la tranche mesurée que montre le doigt sur la courbe.
+    private var scene: some View {
+        let wholeHome = model.measuresWholeHome
+        return SceneCard(cursor: cursor, moment: { date in
+            if let date, Calendar.current.isDateInToday(date) {
+                let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+                let minute = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+                return model.today.flatMap { SceneMoment.measured($0, minute: minute, wholeHome: wholeHome) }
+                    ?? SceneMoment(date: date, kind: .measured)
+            }
+            return model.now.map { SceneMoment(live: $0, wholeHome: wholeHome) }
+        }, latitude: projections.settings?.latitude, longitude: projections.settings?.longitude,
+                  clouds: { projections.clouds(at: $0, sky: .forecast) }, wholeHome: wholeHome, isStale: isStale,
+                  decorNow: model.isDemo ? Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) : nil,
+                  replay: model.curves == nil ? nil : Calendar.current.startOfDay(for: Date())...Date())
+    }
+
+    /// La dernière mesure ne vaut plus « maintenant ».
+    private var isStale: Bool {
+        switch model.status {
+        case .notConfigured: false
+        // Au retour dans l'app, l'état n'a pas encore changé : l'âge le dit.
+        case .live, .loading: !model.isDemo && (model.now.map { Date().timeIntervalSince1970 - Double($0.ts) > 120 } ?? false)
+        case .stale, .unauthorized, .unreachable, .accountError: true
+        }
+    }
+
+    /// Ce que la scène ne dit pas : à côté d'elle quand le Duo est ouvert.
+    private var details: some View {
+        SceneTiles(now: model.now, selfSufficiency: model.selfSufficiency, lacksMeterSamples: model.lacksMeterSamples,
+                   wholeHome: model.measuresWholeHome, silentDevices: model.live?.silentDevices ?? 0)
+    }
+
+    private func figures(scene: AnyView?) -> some View {
         NowFigures(now: model.now, status: model.status, updatedAt: model.updatedAt,
                    selfSufficiency: model.selfSufficiency, lacksMeterSamples: model.lacksMeterSamples,
-                   wholeHome: model.measuresWholeHome, silentDevices: model.live?.silentDevices ?? 0)
+                   wholeHome: model.measuresWholeHome, silentDevices: model.live?.silentDevices ?? 0, scene: scene)
     }
 }
 
@@ -91,10 +155,25 @@ struct NowFigures: View {
     /// Faux sans consommation totale ni réseau (compte Zendure).
     var wholeHome = true
     var silentDevices = 0
+    /// La scène remplace l'anneau et les tuiles qu'elle répète.
+    var scene: AnyView?
 
     var body: some View {
         VStack(spacing: 14) {
             StatusPill(status: status, updatedAt: updatedAt)
+            if let scene {
+                scene
+                SceneTiles(now: now, selfSufficiency: selfSufficiency, lacksMeterSamples: lacksMeterSamples,
+                           wholeHome: wholeHome, silentDevices: silentDevices)
+            } else {
+                tiles
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var tiles: some View {
+        Group {
             BatteryHero(now: now)
             if let note = MeasuresScreen.silence(silentDevices) {
                 Label(note, systemImage: "exclamationmark.circle")
@@ -138,6 +217,43 @@ struct NowFigures: View {
         guard let now else { return nil }
         if let export = now.exportToGrid, export > 1 { return format(export) }
         return now.gridToHome.map(format) ?? String(localized: "non mesuré")
+    }
+}
+
+/// Sous la scène : sens de la batterie, autosuffisance, et ce qui manque.
+struct SceneTiles: View {
+    let now: CollectorNow?
+    let selfSufficiency: Double?
+    var lacksMeterSamples = false
+    var wholeHome = true
+    var silentDevices = 0
+
+    var body: some View {
+        VStack(spacing: 12) {
+            TileGrid {
+                Tile(title: "Batterie", value: now.map { BatteryHero.flow($0, power: Format.watts) },
+                     spoken: now.map { BatteryHero.flow($0, power: Spoken.power) },
+                     symbol: "battery.100percent", color: Palette.battery,
+                     caption: now.map { $0.packs > 0 ? "en ce moment · \(Spoken.packs($0.packs))" : "en ce moment" })
+                if wholeHome {
+                    Tile(title: "Autosuffisance", value: selfSufficiency.map { Format.percent($0) },
+                         symbol: "leaf.fill", color: .green,
+                         caption: lacksMeterSamples ? Tile.lacksMeterSamples : "depuis minuit")
+                } else if let gridIn = now?.gridIn, gridIn > 0 {
+                    Tile(title: "Charge secteur", value: Format.watts(gridIn), spoken: Spoken.power(gridIn),
+                         symbol: "bolt.horizontal.fill", color: Palette.grid)
+                }
+            }
+            if let note = MeasuresScreen.silence(silentDevices) {
+                Label(note, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !wholeHome {
+                Text(HomeWording.missingMeter).font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 
@@ -323,7 +439,7 @@ struct BatteryHero: View {
 
     private var flowText: String { now.map { Self.flow($0, power: Format.watts) } ?? "—" }
 
-    private static func flow(_ now: CollectorNow, power: (Double) -> String) -> String {
+    static func flow(_ now: CollectorNow, power: (Double) -> String) -> String {
         if now.battery > 5 { return String(localized: "Décharge \(power(now.battery))") }
         if now.battery < -5 { return String(localized: "Charge \(power(-now.battery))") }
         return String(localized: "Au repos")

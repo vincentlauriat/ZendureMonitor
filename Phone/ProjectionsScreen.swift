@@ -48,6 +48,9 @@ struct ProjectionsContent: View {
     var fold: CGRect?
     /// Faux pour un rendu hors écran, où `ScrollView` ne dessine rien.
     var scrolls = true
+    /// Imposé par les rendus hors écran.
+    var sceneStyle: SceneStyle?
+    @State var cursor = SceneCursor()
 
     var body: some View {
         if size.width >= 600 {
@@ -55,19 +58,42 @@ struct ProjectionsContent: View {
             let center = (insets.leading + size.width + insets.trailing) / 2 - insets.leading
             let fold = fold ?? CGRect(x: center - 20, y: 0, width: 40, height: size.height)
             HStack(alignment: .top, spacing: fold.width + 24) {
-                scrolling(summary.padding(.leading))
-                    .frame(width: max(0, fold.minX - 12))
-                scrolling(chart(height: max(240, size.height - 80)).padding(.trailing))
-                    .frame(width: max(0, size.width - fold.maxX - 12))
+                Group {
+                    if let pair = model.pair, !typeSize.stacks {
+                        scene(pair.scenario).padding([.leading, .bottom])
+                    } else {
+                        scrolling(summary.padding(.leading))
+                    }
+                }
+                .frame(width: max(0, fold.minX - 12))
+                scrolling(VStack(spacing: 12) {
+                    if model.pair != nil, !typeSize.stacks {
+                        // Réglages et verdict passent à droite, avec la courbe : la scène occupe tout le panneau gauche.
+                        summary
+                        chart(height: max(150, size.height - 400))
+                    } else {
+                        chart(height: max(240, size.height - 80))
+                    }
+                }.padding(.trailing))
+                .frame(width: max(0, size.width - fold.maxX - 12))
             }
+            .modifier(CursorReset(cursor: cursor, model: model))
         } else {
             scrolling(
                 VStack(spacing: 16) {
-                    summary
-                    chart(height: typeSize.stacks ? 320 : 200)
+                    if let pair = model.pair, !typeSize.stacks {
+                        scene(pair.scenario).frame(height: 250)
+                        if let inputs = model.inputs { verdict(pair.scenario, inputs: inputs) }
+                        chart(height: 170)
+                        summary(verdict: false)
+                    } else {
+                        summary
+                        chart(height: typeSize.stacks ? 320 : 200)
+                    }
                 }
                 .padding(.horizontal)
             )
+            .modifier(CursorReset(cursor: cursor, model: model))
         }
     }
 
@@ -80,9 +106,23 @@ struct ProjectionsContent: View {
         }
     }
 
+    // MARK: - Scène
+
+    /// L'installation à l'heure choisie sur la courbe ; au départ sans choix.
+    private func scene(_ outcome: Outcome) -> some View {
+        let start = outcome.storage.levels.first?.date ?? Date()
+        return SceneCard(cursor: cursor, moment: { SceneMoment.projected(outcome, at: $0 ?? start) },
+                         latitude: model.settings?.latitude, longitude: model.settings?.longitude,
+                         clouds: { [model] in model.clouds(at: $0, sky: model.effectiveSky) },
+                         replay: start...max(outcome.storage.summary.simulatedUntil, start), forcedStyle: sceneStyle)
+    }
+
     // MARK: - Réglages, verdict, chiffres
 
-    private var summary: some View {
+    private var summary: some View { summary(verdict: true) }
+
+    /// Sans `verdict` quand il est déjà montré sous la scène.
+    private func summary(verdict showsVerdict: Bool) -> some View {
         VStack(spacing: 14) {
             Picker("Horizon", selection: $model.horizonHours) {
                 Text("24 h").accessibilityLabel("24 heures").tag(24)
@@ -102,7 +142,7 @@ struct ProjectionsContent: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let pair = model.pair, let inputs = model.inputs {
-                verdict(pair.scenario, inputs: inputs)
+                if showsVerdict { verdict(pair.scenario, inputs: inputs) }
                 figures(pair.scenario.balance, hours: inputs.horizonHours)
             } else {
                 gap
@@ -212,7 +252,8 @@ struct ProjectionsContent: View {
                                 // Avec le ciel neutre, la référence est la courbe elle-même.
                                 reference: model.sky == .forecast ? [] : pair.reference.storage.levels,
                                 domain: inputs.start...inputs.end,
-                                axisHours: inputs.horizonHours > 24 ? 12 : 6)
+                                axisHours: inputs.horizonHours > 24 ? 12 : 6,
+                                cursor: typeSize.stacks ? nil : cursor)
                     .frame(height: height)
                 Text("Réserve \(Int(pair.scenario.storage.floor.rounded())) % · plafond \(Int(pair.scenario.storage.ceiling.rounded())) %")
                     .font(.caption).foregroundStyle(.secondary)
@@ -267,6 +308,8 @@ struct ProjectionsContent: View {
         return days <= 1 ? String(localized: "\(time) demain") : String(localized: "\(time) après-demain")
     }
 
+    static func time(_ date: Date) -> String { hourFormatter.string(from: date) }
+
     private static let hourFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -317,6 +360,8 @@ struct ProjectionChart: View {
     let reference: [ChartPoint]
     let domain: ClosedRange<Date>
     let axisHours: Int
+    /// Heure suivie avec la scène.
+    var cursor: SceneCursor?
 
     var body: some View {
         Chart {
@@ -361,6 +406,7 @@ struct ProjectionChart: View {
                 AxisValueLabel { if let date = value.as(Date.self) { Text("\(Calendar.current.component(.hour, from: date)) h") } }
             }
         }
+        .modifier(LevelSelection(cursor: cursor, levels: storage.levels))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Niveau projeté de la batterie")
         .accessibilityValue(Self.summary(levels: storage.levels, start: domain.lowerBound))
@@ -386,5 +432,55 @@ struct ProjectionChart: View {
               let high = levels.max(by: { $0.value < $1.value }) else { return "" }
         func clock(_ point: ChartPoint) -> String { ProjectionsContent.clock(point.date, from: start) }
         return String(localized: "Au départ \(Spoken.level(first.value)), minimum \(Spoken.level(low.value)) à \(clock(low)), maximum \(Spoken.level(high.value)) à \(clock(high)), à la fin \(Spoken.level(last.value)).")
+    }
+}
+
+/// Un autre horizon ou une projection perdue : la scène repart de maintenant.
+private struct CursorReset: ViewModifier {
+    let cursor: SceneCursor
+    let model: ProjectionsModel
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.horizonHours) { cursor.reset() }
+            .onChange(of: model.pair == nil) { cursor.reset() }
+            // Le temps a passé : l'heure choisie n'est plus dans la projection.
+            .onChange(of: model.inputs?.start) { _, start in
+                if let start, let date = cursor.date, date < start { cursor.reset() }
+            }
+    }
+}
+
+/// Glisser sur le niveau projeté choisit l'heure que montre la scène.
+private struct LevelSelection: ViewModifier {
+    let cursor: SceneCursor?
+    let levels: [ChartPoint]
+
+    func body(content: Content) -> some View {
+        if let cursor {
+            content
+                .chartXSelection(value: Binding<Date?>(get: { cursor.date }, set: { date in
+                    guard let date, let first = levels.first?.date, let last = levels.last?.date else { return }
+                    cursor.pick(min(max(date, first), last))
+                }))
+                .chartOverlay { proxy in
+                    GeometryReader { geometry in
+                        if let plot = proxy.plotFrame.map({ geometry[$0] }) {
+                            SceneCursorLine(cursor: cursor, x: { proxy.position(forX: $0) },
+                                            y: { level(at: $0).flatMap { proxy.position(forY: $0) } },
+                                            plot: plot, color: Palette.battery)
+                        }
+                    }
+                }
+        } else {
+            content
+        }
+    }
+
+    private func level(at date: Date) -> Double? {
+        guard let next = levels.firstIndex(where: { $0.date >= date }) else { return nil }
+        guard next > 0 else { return levels[0].value }
+        let a = levels[next - 1], b = levels[next]
+        return a.value + (b.value - a.value) * date.timeIntervalSince(a.date) / b.date.timeIntervalSince(a.date)
     }
 }

@@ -103,11 +103,13 @@ final class ProjectionsModel {
         return Self.liveBattery(source) != nil
     }
 
-    /// Boucle d'une minute, tant que l'écran est affiché.
-    func run(source: NowModel) async {
+    /// Boucle d'une minute, tant que l'écran est affiché ; plus lente là où la
+    /// projection ne sert qu'au décor.
+    func run(source: NowModel, every seconds: Double = 60) async {
         while !Task.isCancelled {
             await update(source: source)
-            try? await Task.sleep(for: .seconds(60))
+            // Rien de calculé encore : nouvel essai dans la minute.
+            try? await Task.sleep(for: .seconds(result == nil ? min(seconds, 60) : seconds))
         }
     }
 
@@ -278,6 +280,23 @@ final class ProjectionsModel {
         result = ProjectionCalculator.result(input)
         status = .ready
         updatePair()
+    }
+
+    /// Nébulosité du décor (0…1) : ce que la prévision retire au ciel clair, sur
+    /// les deux heures autour de `date` ; la nuit, un voile léger.
+    func clouds(at date: Date, sky: ScenarioSettings.Sky) -> Double {
+        switch sky {
+        case .clear: return 0
+        case .overcast: return 1
+        case .forecast:
+            guard let solar = result?.inputs[48]?.solar, let forecast = solar[.forecast], let clear = solar[.clear] else { return 0 }
+            var expected = 0.0, possible = 0.0
+            for (forecast, clear) in zip(forecast, clear) where abs(forecast.date.timeIntervalSince(date)) <= 7200 {
+                expected += forecast.watts
+                possible += clear.watts
+            }
+            return possible > 200 ? min(max((1 - expected / possible) / 0.75, 0), 1) : 0.2
+        }
     }
 
     private func reload(source: NowModel) {

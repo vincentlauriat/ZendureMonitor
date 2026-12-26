@@ -14,6 +14,8 @@ struct DayChart: View {
     var wholeHome = true
     /// Ce qui manque à la courbe : grandeur masquée, batterie muette.
     var notes: [String] = []
+    /// Heure suivie avec la scène ; nil quand la courbe se lit seule.
+    var cursor: SceneCursor?
 
     private struct Point: Identifiable {
         let minute: Int
@@ -54,6 +56,7 @@ struct DayChart: View {
                         AxisValueLabel { if let m = value.as(Int.self) { Text("\(m / 60) h") } }
                     }
                 }
+                .modifier(MinuteSelection(cursor: cursor))
                 // Axes et légende agrandis : la courbe garde sa place.
                 .frame(height: typeSize.stacks ? height * 1.7 : height)
                 .accessibilityElement(children: .ignore)
@@ -132,5 +135,36 @@ struct DayChart: View {
             }
         }
         return result
+    }
+}
+
+/// Glisser sur la courbe d'aujourd'hui choisit l'heure que montre la scène.
+private struct MinuteSelection: ViewModifier {
+    let cursor: SceneCursor?
+
+    func body(content: Content) -> some View {
+        if let cursor {
+            content
+                .chartXSelection(value: Binding<Int?>(get: { cursor.date.map(Self.minute) }, set: { minute in
+                    guard let minute, (0..<24 * 60).contains(minute),
+                          let date = Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()),
+                          date <= Date() else { return }
+                    cursor.pick(date)
+                }))
+                .chartOverlay { proxy in
+                    GeometryReader { geometry in
+                        if let plot = proxy.plotFrame.map({ geometry[$0] }) {
+                            SceneCursorLine(cursor: cursor, x: { proxy.position(forX: Self.minute($0)) }, plot: plot)
+                        }
+                    }
+                }
+        } else {
+            content
+        }
+    }
+
+    private static func minute(_ date: Date) -> Int {
+        let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (time.hour ?? 0) * 60 + (time.minute ?? 0)
     }
 }
