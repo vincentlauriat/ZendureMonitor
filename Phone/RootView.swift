@@ -25,7 +25,7 @@ struct RootView: View {
             ZStack {
                 TabView(selection: $section) {
                     Tab("Maintenant", systemImage: "bolt.circle", value: .now) {
-                        NowScreen(showingSettings: $showingSettings)
+                        NowScreen(projections: projections, showingSettings: $showingSettings)
                     }
                     Tab("Mesures", systemImage: "chart.bar.xaxis", value: .measures) {
                         MeasuresScreen(projections: projections, period: $period, anchor: $anchor)

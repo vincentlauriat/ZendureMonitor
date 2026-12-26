@@ -248,4 +248,61 @@ final class PhoneRenderTests: XCTestCase {
             .environment(\.dynamicTypeSize, .accessibility3),
                    size: CGSize(width: 644, height: 382), name: "tent-stale-ax3")
     }
+
+    // MARK: - Scène
+
+    /// Les deux styles, de jour, le soir et la nuit, ouvert et fermé.
+    func testRenderScenes() async throws {
+        let (_, model) = await ProjectionsModelTests.demoModels()
+        let outcome = try XCTUnwrap(model.pair?.scenario)
+        let midnight = Calendar.current.startOfDay(for: outcome.storage.levels[0].date)
+        for style in SceneStyle.allCases {
+            for (name, hour) in [("matin", 33.0), ("midi", 12.5), ("soir", 17.0), ("nuit", 23.0)] {
+                var date = midnight.addingTimeInterval(hour.truncatingRemainder(dividingBy: 24) * 3600)
+                if date < outcome.storage.levels[0].date { date.addTimeInterval(86400) }
+                let moment = SceneMoment.projected(outcome, at: date)
+                let scene = EnergyScene(moment: moment, sun: SceneSun(at: date, latitude: 45, longitude: 7.5), style: style,
+                                        clouds: name == "matin" ? 0.8 : name == "midi" ? 0.3 : 0, frozen: true)
+                try render(scene, size: CGSize(width: 382, height: 250), name: "scene-\(style.rawValue)-\(name)")
+                try render(scene, size: CGSize(width: 390, height: 540), name: "scene-\(style.rawValue)-\(name)-open")
+            }
+            var now = DemoData.now
+            now.gridIn = 0
+            let live = EnergyScene(moment: SceneMoment(live: now, wholeHome: false), sun: SceneSun(at: midnight.addingTimeInterval(43200), latitude: 45, longitude: 7.5),
+                                   style: style, wholeHome: false, frozen: true)
+            try render(live, size: CGSize(width: 382, height: 250), name: "scene-\(style.rawValue)-compte")
+            // La carte entière, avec l'heure et les boutons.
+            let card = SceneCard(cursor: SceneCursor(), moment: { _ in SceneMoment(live: DemoData.now, wholeHome: true) }, latitude: 45, longitude: 7.5,
+                                 decorNow: midnight.addingTimeInterval(43200), replay: midnight...midnight.addingTimeInterval(43200), forcedStyle: style)
+            try render(card.frame(width: 350, height: 250).environment(\.colorScheme, .dark), size: CGSize(width: 382, height: 270), name: "card-\(style.rawValue)-dark")
+            try render(card, size: CGSize(width: 380, height: 500), name: "card-\(style.rawValue)-open")
+            let cursor = SceneCursor()
+            cursor.date = outcome.storage.levels[0].date.addingTimeInterval(5 * 3600)
+            for (name, size) in [("open", CGSize(width: 867, height: 553)), ("closed", CGSize(width: 382, height: 760))] {
+                try render(ProjectionsContent(model: model, size: size, scrolls: false, sceneStyle: style, cursor: cursor),
+                           size: size, name: "projections-\(style.rawValue)-\(name)")
+            }
+        }
+    }
+
+    /// Écrans entiers dans une fenêtre aux dimensions du Duo ouvert, défilement et sélecteurs compris.
+    /// Le simulateur plié garde ses marges : la colonne de droite y est plus étroite qu'en vrai.
+    func testRenderOpenScreens() async throws {
+        guard let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] else { throw XCTSkip("RENDER_DIR non défini") }
+        let (source, model) = await ProjectionsModelTests.demoModels()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let size = CGSize(width: 867, height: 640)
+        func capture<V: View>(_ view: V, _ name: String) async throws {
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: size)
+            window.rootViewController = UIHostingController(rootView: view.environment(source))
+            window.isHidden = false
+            try await Task.sleep(for: .seconds(1))
+            let image = UIGraphicsImageRenderer(size: size).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            window.isHidden = true
+            try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+        try await capture(NowScreen(projections: model, showingSettings: .constant(false)), "screen-now-open")
+        try await capture(ProjectionsScreen(model: model), "screen-projections-open")
+    }
 }

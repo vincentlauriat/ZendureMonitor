@@ -280,6 +280,23 @@ final class ProjectionsModel {
         updatePair()
     }
 
+    /// Nébulosité du décor (0…1) : ce que la prévision retire au ciel clair, sur
+    /// les deux heures autour de `date` ; la nuit, un voile léger.
+    func clouds(at date: Date, sky: ScenarioSettings.Sky) -> Double {
+        switch sky {
+        case .clear: return 0
+        case .overcast: return 1
+        case .forecast:
+            guard let solar = result?.inputs[48]?.solar, let forecast = solar[.forecast], let clear = solar[.clear] else { return 0 }
+            var expected = 0.0, possible = 0.0
+            for (forecast, clear) in zip(forecast, clear) where abs(forecast.date.timeIntervalSince(date)) <= 7200 {
+                expected += forecast.watts
+                possible += clear.watts
+            }
+            return possible > 200 ? min(max((1 - expected / possible) / 0.75, 0), 1) : 0.2
+        }
+    }
+
     private func reload(source: NowModel) {
         guard pendingReload == nil else { return }
         pendingReload = Task { [weak self] in
