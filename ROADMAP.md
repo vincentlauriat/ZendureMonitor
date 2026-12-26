@@ -158,6 +158,7 @@ Consulter l’installation depuis l’iPhone, à la maison comme à l’extérie
 - [x] Retrouver dans Mesures tous les graphiques du Mac : jour avec prévision, semaine, mois et année.
 - [ ] Fonctionner sans collecteur, avec un compte Zendure : codé, à essayer sur un iPhone réel. ([#155](https://github.com/vincentlauriat/ZendureMonitor/issues/155))
 - [ ] Mise en page compacte (iPhone, Duo fermé) et large (Duo ouvert), sans élément interactif sur le pli. ([#136](https://github.com/vincentlauriat/ZendureMonitor/issues/136))
+- [x] Scène animée dans Maintenant et Projections, pilotée par la courbe : ciel vivant ou flux animés.
 - [x] Affichage permanent avec l’iPhone Duo posé en tente (fermé, en paysage).
 - [ ] Widgets avec l’heure de la mesure. ([#137](https://github.com/vincentlauriat/ZendureMonitor/issues/137))
 - [ ] Mode démo et accessibilité. ([#138](https://github.com/vincentlauriat/ZendureMonitor/issues/138))
