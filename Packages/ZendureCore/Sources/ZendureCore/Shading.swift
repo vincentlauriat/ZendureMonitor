@@ -167,11 +167,15 @@ public enum Shading {
 public struct SolarCorrection: Equatable {
     /// Rapport appris entre la production mesurée et le modèle (1 = inconnu).
     public var gain: Double
+    /// Le même rapport pour le modèle qui part du rayonnement prévu, appris à
+    /// part : les deux modèles n'ont pas le même écart (nil = inconnu).
+    public var irradianceGain: Double?
     /// Profil d'ombrage par champ ; un champ absent est supposé dégagé.
     public var shading: [UUID: Shading.Profile]
 
-    public init(gain: Double = 1, shading: [UUID: Shading.Profile] = [:]) {
+    public init(gain: Double = 1, irradianceGain: Double? = nil, shading: [UUID: Shading.Profile] = [:]) {
         self.gain = gain
+        self.irradianceGain = irradianceGain
         self.shading = shading
     }
 
@@ -200,8 +204,28 @@ public enum SolarGain {
                                 cloudCover: [SolarForecast.CloudCover],
                                 shading: [UUID: Shading.Profile] = [:], fullLevel: Double = 97,
                                 calendar: Calendar = .current) -> Double? {
-        guard !arrays.isEmpty, !cloudCover.isEmpty else { return nil }
-        let cover = Dictionary(cloudCover.map { (Int($0.hourStart.timeIntervalSince1970 / 3600), $0.percent) },
+        // Le modèle ciel clair se juge par ciel dégagé, à la nébulosité seule.
+        let clear = cloudCover.filter { $0.percent <= maxCloudPercent }
+            .map { SolarForecast.CloudCover(hourStart: $0.hourStart, percent: $0.percent) }
+        return ratio(days: days, arrays: arrays, latitude: latitude, longitude: longitude, sky: clear,
+                     shading: shading, fullLevel: fullLevel, calendar: calendar)
+    }
+
+    /// Calage du modèle au rayonnement : mêmes mesures, mais tous les ciels
+    /// comptent, puisque le rayonnement dit déjà ce que laissent passer les nuages.
+    public static func irradianceEstimate(days: [DayCurves], arrays: [PanelArray], latitude: Double, longitude: Double,
+                                          cloudCover: [SolarForecast.CloudCover],
+                                          shading: [UUID: Shading.Profile] = [:], fullLevel: Double = 97,
+                                          calendar: Calendar = .current) -> Double? {
+        ratio(days: days, arrays: arrays, latitude: latitude, longitude: longitude,
+              sky: cloudCover.filter { $0.irradiance != nil }, shading: shading, fullLevel: fullLevel, calendar: calendar)
+    }
+
+    private static func ratio(days: [DayCurves], arrays: [PanelArray], latitude: Double, longitude: Double,
+                              sky: [SolarForecast.CloudCover], shading: [UUID: Shading.Profile], fullLevel: Double,
+                              calendar: Calendar) -> Double? {
+        guard !arrays.isEmpty, !sky.isEmpty else { return nil }
+        let hours = Dictionary(sky.map { (Int($0.hourStart.timeIntervalSince1970 / 3600), $0) },
                                uniquingKeysWith: { $1 })
         let correction = SolarCorrection(shading: shading)
         let perSlot = 15 / DayCurves.bucketMinutes
@@ -220,13 +244,11 @@ public enum SolarGain {
                 guard let start = calendar.date(bySettingHour: slot / 4, minute: slot % 4 * 15, second: 0, of: midnight)
                 else { continue }
                 let date = start.addingTimeInterval(450)
-                guard let percent = cover[Int(date.timeIntervalSince1970 / 3600)], percent <= maxCloudPercent
-                else { continue }
+                guard let sky = hours[Int(date.timeIntervalSince1970 / 3600)] else { continue }
                 let sun = SunCalc.compute(at: date, latitude: latitude, longitude: longitude, calendar: calendar)
                 guard sun.elevation >= minElevation else { continue }
-                let expected = SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
-                                                           sunAzimuth: sun.azimuth, correction: correction)
-                    * EnergyMath.cloudFactor(coverPercent: percent)
+                let expected = SolarForecast.watts(sky, arrays: arrays, sunElevation: sun.elevation,
+                                                   sunAzimuth: sun.azimuth, correction: correction)
                 guard expected > 50 else { continue }
                 ratios.append((values.reduce(0, +) / Double(perSlot) / expected, expected))
             }

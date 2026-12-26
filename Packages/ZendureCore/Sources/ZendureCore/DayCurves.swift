@@ -195,6 +195,15 @@ public struct DayCurves: Codable, Equatable, Sendable {
             && grid.count[bucket] * 10 >= home.count[bucket] * 9
     }
 
+    /// Consommation par tranche, sans celles où elle manque en partie : Smart CT
+    /// muet alors que la batterie, à sa réserve, ne fournit plus la maison.
+    func trustedHomeMeans(floor: Double) -> [Double?] {
+        let levels = soc.means
+        return home.means.enumerated().map { bucket, watts in
+            isMatched(bucket) || (levels[bucket] ?? 100) > floor + 1 ? watts : nil
+        }
+    }
+
     /// Priorité d'une source pour la paire maison/réseau d'une tranche : réseau
     /// bien couvert, puis réseau partiel, puis nombre d'échantillons.
     private func homeGridRank(_ bucket: Int) -> (Int, Int) {

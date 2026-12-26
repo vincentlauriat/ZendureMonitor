@@ -74,9 +74,9 @@ final class CollectorProjectionPayloadTests: XCTestCase {
             gridIn: 0, packs: 2, devices: [DemoData.now.devices[0]], lastError: nil)))
         XCTAssertEqual(single, BatteryReading(electricLevel: 70, socMin: 10, socMax: 100, outputLimit: 800,
                                               batteryCapacityWh: 4800))
-        // Deux appareils : niveau pondéré du collecteur, tous les packs, aucun réglage.
+        // Deux appareils : niveau pondéré du collecteur, tous les packs, réserve et plafond communs.
         let several = try XCTUnwrap(BatteryReading(collector: DemoData.now))
-        XCTAssertEqual(several, BatteryReading(electricLevel: 68, batteryCapacityWh: 9600))
+        XCTAssertEqual(several, BatteryReading(electricLevel: 68, socMin: 10, socMax: 100, batteryCapacityWh: 9600))
     }
 
     func testSettingsNotPushedYetIsNil() async throws {

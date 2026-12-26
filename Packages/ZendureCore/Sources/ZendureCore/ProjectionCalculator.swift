@@ -28,8 +28,9 @@ public struct BatteryReading: Equatable {
     /// Lecture du collecteur (`/now`), avec la même règle que l'agrégat du Mac
     /// (`DeviceState.combine`) : un seul appareil garde ses réglages ; plusieurs
     /// donnent le niveau moyen pondéré (`soc` du collecteur), la capacité de
-    /// tous les packs et aucun réglage (ceux d'un appareil ne valent pas pour
-    /// l'ensemble). Nil sans appareil.
+    /// tous les packs, la réserve et le plafond moyens (`sharedLimit`), mais
+    /// aucune limite de sortie : celle d'un appareil ne vaut pas pour
+    /// l'ensemble. Nil sans appareil.
     public init?(collector now: CollectorNow) {
         guard let first = now.devices.first else { return nil }
         let capacity = BatteryPack.totalCapacityWh(packTypes: now.devices.flatMap(\.packTypes))
@@ -37,8 +38,23 @@ public struct BatteryReading: Equatable {
             self.init(electricLevel: now.soc, socMin: first.socMin, socMax: first.socMax,
                       outputLimit: first.outputLimit, batteryCapacityWh: capacity)
         } else {
-            self.init(electricLevel: now.soc, batteryCapacityWh: capacity)
+            func shared(_ value: (CollectorNow.Device) -> Double?) -> Double? {
+                Self.sharedLimit(now.devices.map { (value($0), $0.packs) })
+            }
+            self.init(electricLevel: now.soc, socMin: shared(\.socMin), socMax: shared(\.socMax),
+                      batteryCapacityWh: capacity)
         }
+    }
+
+    /// Réserve (ou plafond) de plusieurs batteries vues comme une seule :
+    /// moyenne pondérée par les packs, comme le niveau. Nil dès que l'une ne la
+    /// donne pas.
+    public static func sharedLimit(_ devices: [(percent: Double?, packs: Int)]) -> Double? {
+        let known = devices.compactMap { device in
+            device.percent.map { (percent: $0, weight: Double(max(device.packs, 1))) }
+        }
+        guard !known.isEmpty, known.count == devices.count else { return nil }
+        return known.reduce(0) { $0 + $1.percent * $1.weight } / known.reduce(0) { $0 + $1.weight }
     }
 }
 
@@ -89,6 +105,16 @@ public struct ProjectionSource {
                                   fullLevel: (battery?.socMax ?? 100) - 3,
                                   calendar: calendar)
     }
+
+    /// Le même calage pour le modèle au rayonnement ; nil sans rayonnement connu.
+    public var learntIrradianceGain: Double? {
+        guard latitude != 0 || longitude != 0 else { return nil }
+        return SolarGain.irradianceEstimate(days: recentDays + [todayCurves], arrays: arrays,
+                                            latitude: latitude, longitude: longitude,
+                                            cloudCover: hourlyCloud, shading: shading,
+                                            fullLevel: (battery?.socMax ?? 100) - 3,
+                                            calendar: calendar)
+    }
 }
 
 /// Calcul pur des projections (batterie, énergie) : mêmes entrées, mêmes chiffres
@@ -111,10 +137,12 @@ public enum ProjectionCalculator {
 
     /// Tout le calcul, sans appareil ni préférences.
     public static func result(_ source: ProjectionSource) -> Result {
-        let loadProfile = EnergyForecast.loadProfile(source.recentDays)
+        let loadProfile = EnergyForecast.loadProfile(source.recentDays,
+                                                     floor: source.battery?.socMin ?? CurrentBattery.assumedFloor)
         let learnt = EnergyForecast.calibrate(source.recentDays + [source.todayCurves])
         let learntGain = source.learntGain
-        let correction = SolarCorrection(gain: learntGain ?? source.previousGain ?? 1, shading: source.shading)
+        let correction = SolarCorrection(gain: learntGain ?? source.previousGain ?? 1,
+                                         irradianceGain: source.learntIrradianceGain, shading: source.shading)
         var inputs: [Int: ProjectionInputs] = [:]
         for hours in horizons {
             inputs[hours] = Self.inputs(source, hours: hours, loadProfile: loadProfile, learnt: learnt,

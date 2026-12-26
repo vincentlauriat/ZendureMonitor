@@ -2,8 +2,11 @@ import Foundation
 
 /// Prévision de production solaire, en logique pure : productible ciel clair
 /// des champs de panneaux (`SolarGeometry`) à la position réelle du soleil
-/// (`SunCalc`), atténué par la nébulosité horaire prévue (Kasten–Czeplak,
-/// `EnergyMath.cloudFactor`).
+/// (`SunCalc`), avec le rayonnement direct et diffus prévu heure par heure ou,
+/// quand la météo ne le donne pas, atténué par la nébulosité (Kasten–Czeplak,
+/// `EnergyMath.cloudFactor`). La nébulosité seule compte un voile de cirrus
+/// comme un ciel bouché : sur trois semaines de décembre mesurées, un ciel
+/// annoncé couvert à 100 % a donné jusqu'à quatre fois la production prévue.
 public enum SolarForecast {
     public struct Point: Equatable {
         public var date: Date
@@ -15,14 +18,28 @@ public enum SolarForecast {
         }
     }
 
-    /// Nébulosité prévue (%) pour l'heure commençant à `hourStart`.
+    /// Ciel prévu pour l'heure commençant à `hourStart` : nébulosité (%) et,
+    /// quand la météo le donne, rayonnement moyen de cette heure.
     public struct CloudCover: Equatable {
         public var hourStart: Date
         public var percent: Double
+        public var irradiance: Irradiance?
 
-        public init(hourStart: Date, percent: Double) {
+        public init(hourStart: Date, percent: Double, irradiance: Irradiance? = nil) {
             self.hourStart = hourStart
             self.percent = percent
+            self.irradiance = irradiance
+        }
+    }
+
+    /// Rayonnement (W/m²) : direct face au soleil, diffus sur un plan horizontal.
+    public struct Irradiance: Equatable {
+        public var direct: Double
+        public var diffuse: Double
+
+        public init(direct: Double, diffuse: Double) {
+            self.direct = direct
+            self.diffuse = diffuse
         }
     }
 
@@ -39,17 +56,25 @@ public enum SolarForecast {
         var points: [Point] = []
         for index in 0..<steps {
             let date = start.addingTimeInterval(Double(index) * step)
-            guard let cover = cover(at: date, in: cloudCover) else { break }
+            guard let sky = sky(at: date, in: cloudCover) else { break }
             let sun = SunCalc.compute(at: date, latitude: latitude, longitude: longitude,
                                       calendar: calendar)
-            let clearSky = sun.elevation > 0
-                ? SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sun.elevation,
-                                              sunAzimuth: sun.azimuth, correction: correction)
-                : 0
-            points.append(Point(date: date,
-                                watts: clearSky * EnergyMath.cloudFactor(coverPercent: cover)))
+            points.append(Point(date: date, watts: sun.elevation > 0
+                                ? watts(sky, arrays: arrays, sunElevation: sun.elevation,
+                                        sunAzimuth: sun.azimuth, correction: correction) : 0))
         }
         return points
+    }
+
+    /// Production attendue sous ce ciel (W).
+    static func watts(_ sky: CloudCover, arrays: [PanelArray], sunElevation: Double, sunAzimuth: Double,
+                      correction: SolarCorrection) -> Double {
+        if let irradiance = sky.irradiance {
+            return SolarGeometry.watts(for: arrays, irradiance: irradiance, sunElevation: sunElevation,
+                                       sunAzimuth: sunAzimuth, correction: correction)
+        }
+        return SolarGeometry.clearSkyWatts(for: arrays, sunElevation: sunElevation, sunAzimuth: sunAzimuth,
+                                           correction: correction) * EnergyMath.cloudFactor(coverPercent: sky.percent)
     }
 
     /// Énergie de la courbe (Wh) : chaque point vaut pour le pas qui le suit.
@@ -61,6 +86,10 @@ public enum SolarForecast {
 
     /// Nébulosité prévue à un instant, nil hors de la météo connue.
     public static func cover(at date: Date, in hourly: [CloudCover]) -> Double? {
-        hourly.first { date >= $0.hourStart && date < $0.hourStart.addingTimeInterval(3600) }?.percent
+        sky(at: date, in: hourly)?.percent
+    }
+
+    private static func sky(at date: Date, in hourly: [CloudCover]) -> CloudCover? {
+        hourly.first { date >= $0.hourStart && date < $0.hourStart.addingTimeInterval(3600) }
     }
 }

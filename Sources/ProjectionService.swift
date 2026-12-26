@@ -167,9 +167,13 @@ final class ProjectionService: ObservableObject {
     func currentSource(now: Date = .now) -> Source {
         let arrays = PanelArrayStore.load(from: defaults)
         var battery = monitor.state.map { BatteryReading($0) }
-        // L'agrégat de plusieurs appareils n'a pas de limite de charge : on l'additionne ici.
+        // L'agrégat de plusieurs appareils ne porte aucun réglage : la limite de
+        // charge s'additionne, la réserve et le plafond se moyennent ici.
         if monitor.devices.count > 1 {
-            battery?.inputLimit = DeviceState.totalInputLimit(monitor.devices.compactMap(\.state))
+            let states = monitor.devices.compactMap(\.state)
+            battery?.inputLimit = DeviceState.totalInputLimit(states)
+            battery?.socMin = BatteryReading.sharedLimit(states.map { ($0.socMin, $0.packs.count) })
+            battery?.socMax = BatteryReading.sharedLimit(states.map { ($0.socMax, $0.packs.count) })
         }
         return Source(now: now, latitude: location.lat, longitude: location.lon,
                       arrays: arrays, hourlyCloud: weather.weather?.hourlyCloud ?? [],

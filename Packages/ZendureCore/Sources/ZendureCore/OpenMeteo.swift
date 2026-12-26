@@ -35,7 +35,7 @@ public enum OpenMeteo {
             .init(name: "longitude", value: String(format: "%.4f", longitude)),
             .init(name: "current", value: "temperature_2m,cloud_cover,weather_code"),
             .init(name: "daily", value: "sunshine_duration"),
-            .init(name: "hourly", value: "cloud_cover"),
+            .init(name: "hourly", value: "cloud_cover,direct_normal_irradiance,diffuse_radiation"),
             // Horodatage Unix : pas d'ambiguïté de fuseau sur les heures.
             .init(name: "timeformat", value: "unixtime"),
             .init(name: "forecast_days", value: "3"),
@@ -52,6 +52,8 @@ public enum OpenMeteo {
             struct Hourly: Decodable {
                 let time: [Double]
                 let cloud_cover: [Double?]
+                let direct_normal_irradiance: [Double?]?
+                let diffuse_radiation: [Double?]?
             }
             let current: Current
             let daily: Daily?
@@ -72,13 +74,25 @@ public enum OpenMeteo {
             weatherCode: decoded.current.weather_code,
             // Les jours passés viennent d'abord : aujourd'hui est à l'indice `pastDays`.
             sunshineForecastSec: decoded.daily?.sunshine_duration.dropFirst(pastDays).first ?? nil,
-            hourlyCloud: decoded.hourly.map { hourly in
-                zip(hourly.time, hourly.cloud_cover).compactMap { time, cover in
-                    cover.map { SolarForecast.CloudCover(hourStart: Date(timeIntervalSince1970: time),
-                                                          percent: $0) }
-                }
+            hourlyCloud: decoded.hourly.map {
+                hourlySky(time: $0.time, cloud: $0.cloud_cover, direct: $0.direct_normal_irradiance ?? [],
+                          diffuse: $0.diffuse_radiation ?? [])
             } ?? [],
             fetchedAt: .now
         )
+    }
+
+    /// Ciel heure par heure. Open-Meteo date le rayonnement de la **fin** de
+    /// l'heure qu'il moyenne : celui de l'heure qui commence à `time` se lit une
+    /// heure plus tard. Une valeur absente laisse la nébulosité seule.
+    static func hourlySky(time: [Double], cloud: [Double?], direct: [Double?],
+                          diffuse: [Double?]) -> [SolarForecast.CloudCover] {
+        var irradiance: [Double: SolarForecast.Irradiance] = [:]
+        for (end, (direct, diffuse)) in zip(time, zip(direct, diffuse)) {
+            if let direct, let diffuse { irradiance[end - 3600] = .init(direct: direct, diffuse: diffuse) }
+        }
+        return zip(time, cloud).compactMap { time, cover in
+            cover.map { .init(hourStart: Date(timeIntervalSince1970: time), percent: $0, irradiance: irradiance[time]) }
+        }
     }
 }
