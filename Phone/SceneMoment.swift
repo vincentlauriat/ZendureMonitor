@@ -15,10 +15,11 @@ struct SceneMoment: Equatable {
     /// Puissance batterie signée : décharge > 0.
     var battery: Double?
     var level: Double?
-    /// Réseau vers la maison, et sortie renvoyée au réseau (projection : surplus,
-    /// injecté ou perdu).
+    /// Réseau vers la maison, et sortie renvoyée au réseau.
     var grid: Double?
     var export: Double?
+    /// Soleil prévu sans usage, injecté ou perdu : une projection ne sait pas lequel.
+    var surplus: Double?
 
     /// En dessous, un flux est du bruit de mesure.
     static let threshold = 15.0
@@ -30,7 +31,8 @@ struct SceneMoment: Equatable {
         let sun = max(solar ?? 0, 0), charge = max(-(battery ?? 0), 0), discharge = max(battery ?? 0, 0)
         let stored = min(sun, charge)
         let values: [(Link, Double)] = [
-            (.solarToHome, min(sun - stored, home.map { $0 + max(export ?? 0, 0) } ?? sun)),
+            // Ce que la batterie et le réseau n'ont pas fourni à la maison.
+            (.solarToHome, min(sun - stored, home.map { max($0 + max(export ?? 0, 0) - discharge - max(grid ?? 0, 0), 0) } ?? sun)),
             (.solarToBattery, stored),
             // Production inconnue : l'origine de la charge l'est aussi.
             (.gridToBattery, solar == nil ? 0 : charge - stored),
@@ -97,7 +99,7 @@ extension SceneMoment {
         return SceneMoment(date: first.date.addingTimeInterval(position * 900), kind: .forecast,
                            solar: between(\.solarWatts), home: between(\.homeWatts), battery: between(\.batteryWatts),
                            level: levels[index].value + (levels[index + 1].value - levels[index].value) * part,
-                           grid: between(\.gridWatts), export: between(\.surplusWatts))
+                           grid: between(\.gridWatts), surplus: between(\.surplusWatts))
     }
 }
 

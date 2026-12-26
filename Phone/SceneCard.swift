@@ -45,9 +45,9 @@ struct SceneCard: View {
             // Coin étroit du schéma : l'heure seule.
             Text(verbatim: time(moment, short: wraps)).font(.subheadline.weight(.semibold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.7)
-            Text(verbatim: moment?.headline ?? String(localized: "En attente de mesures"))
+            Text(verbatim: (wraps ? prefix(moment) : "") + (moment?.headline ?? String(localized: "En attente de mesures")))
                 .font(.caption2).foregroundStyle(.secondary)
-                .lineLimit(wraps ? 2 : 1)
+                .lineLimit(wraps ? 3 : 1)
         }
         .fixedSize(horizontal: !wraps, vertical: true)
         .frame(maxWidth: wraps ? 92 : nil, alignment: .leading)
@@ -72,6 +72,15 @@ struct SceneCard: View {
         let clock = ProjectionsContent.clock(moment.date, from: Date())
         if short { return clock }
         return moment.kind == .forecast ? String(localized: "\(clock) · prévu") : String(localized: "\(clock) · mesuré")
+    }
+
+    /// Ce que l'heure seule ne dit pas, dans le coin étroit du schéma.
+    private func prefix(_ moment: SceneMoment?) -> String {
+        switch moment?.kind {
+        case .forecast: String(localized: "Prévu. ")
+        case .live where isStale: String(localized: "Dernière mesure. ")
+        default: ""
+        }
     }
 
     private func controls(_ style: SceneStyle) -> some View {

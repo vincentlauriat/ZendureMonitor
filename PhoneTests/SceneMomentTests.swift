@@ -47,6 +47,17 @@ final class SceneMomentTests: XCTestCase {
         XCTAssertNotNil(cursor.date)
     }
 
+    /// Batterie pleine et limite de sortie : surplus et soutirage ensemble.
+    func testSurplusDoesNotHideTheGrid() {
+        var full = moment(solar: 2000, home: 1500, battery: 0, grid: 700)
+        full.kind = .forecast
+        full.surplus = 1200
+        XCTAssertEqual(flows(full), [.solarToHome: 800, .gridToHome: 700])
+        let spoken = EnergyScene.spoken(full, wholeHome: true)
+        XCTAssertTrue(spoken.contains("du réseau 700 watts"), spoken)
+        XCTAssertTrue(spoken.contains("surplus 1,2 kilowatt"), spoken)
+    }
+
     func testExportLeavesForTheGrid() {
         XCTAssertEqual(flows(moment(solar: 1840, home: 520, battery: -1100, grid: 0, export: 220)),
                        [.solarToHome: 740, .solarToBattery: 1100, .homeToGrid: 220])

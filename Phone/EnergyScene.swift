@@ -104,8 +104,10 @@ struct EnergyScene: View {
 
     private var homeTitle: LocalizedStringKey { wholeHome ? "Maison" : "Fourni" }
     private var isExporting: Bool { (moment?.export ?? 0) > SceneMoment.threshold }
-    private var gridTitle: LocalizedStringKey { isExporting ? (moment?.kind == .forecast ? "Surplus" : "Vers le réseau") : "Du réseau" }
-    private var grid: String { power(isExporting ? moment?.export : moment?.grid) }
+    private var gridTitle: LocalizedStringKey { isExporting ? "Vers le réseau" : isSurplus ? "Surplus" : "Du réseau" }
+    /// Un soutirage au même moment compte davantage que le surplus.
+    private var isSurplus: Bool { (moment?.surplus ?? 0) > SceneMoment.threshold && (moment?.grid ?? 0) <= SceneMoment.threshold }
+    private var grid: String { power(isExporting ? moment?.export : isSurplus ? moment?.surplus : moment?.grid) }
     private var level: String { moment?.level.map { "\(Int($0.rounded())) %" } ?? "—" }
     private func power(_ watts: Double?) -> String { watts.map { Format.watts(max($0, 0)) } ?? "—" }
 
@@ -118,9 +120,9 @@ struct EnergyScene: View {
             moment.home.map { wholeHome ? String(localized: "maison \(Spoken.power($0))")
                 : String(localized: "fourni par la batterie et le solaire \(Spoken.power($0))") },
             moment.level.map { String(localized: "batterie \(Spoken.level($0))") },
-            export > SceneMoment.threshold
-                ? (moment.kind == .forecast ? String(localized: "surplus \(Spoken.power(export))") : String(localized: "vers le réseau \(Spoken.power(export))"))
+            export > SceneMoment.threshold ? String(localized: "vers le réseau \(Spoken.power(export))")
                 : moment.grid.map { String(localized: "du réseau \(Spoken.power($0))") },
+            moment.surplus.flatMap { $0 > SceneMoment.threshold ? String(localized: "surplus \(Spoken.power($0))") : nil },
         ]
         let forecast = moment.kind == .forecast ? String(localized: "Prévu. ") : ""
         return "\(forecast)\(moment.headline). \(parts.compactMap { $0 }.joined(separator: ", "))."

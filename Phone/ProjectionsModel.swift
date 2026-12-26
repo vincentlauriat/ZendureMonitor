@@ -108,7 +108,8 @@ final class ProjectionsModel {
     func run(source: NowModel, every seconds: Double = 60) async {
         while !Task.isCancelled {
             await update(source: source)
-            try? await Task.sleep(for: .seconds(seconds))
+            // Rien de calculé encore : nouvel essai dans la minute.
+            try? await Task.sleep(for: .seconds(result == nil ? min(seconds, 60) : seconds))
         }
     }
 

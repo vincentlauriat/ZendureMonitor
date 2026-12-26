@@ -124,8 +124,9 @@ struct NowScreen: View {
     /// La dernière mesure ne vaut plus « maintenant ».
     private var isStale: Bool {
         switch model.status {
-        case .live, .notConfigured: false
-        case .loading: model.now.map { Date().timeIntervalSince1970 - Double($0.ts) > 120 } ?? false
+        case .notConfigured: false
+        // Au retour dans l'app, l'état n'a pas encore changé : l'âge le dit.
+        case .live, .loading: !model.isDemo && (model.now.map { Date().timeIntervalSince1970 - Double($0.ts) > 120 } ?? false)
         case .stale, .unauthorized, .unreachable, .accountError: true
         }
     }
