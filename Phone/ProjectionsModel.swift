@@ -103,11 +103,12 @@ final class ProjectionsModel {
         return Self.liveBattery(source) != nil
     }
 
-    /// Boucle d'une minute, tant que l'écran est affiché.
-    func run(source: NowModel) async {
+    /// Boucle d'une minute, tant que l'écran est affiché ; plus lente là où la
+    /// projection ne sert qu'au décor.
+    func run(source: NowModel, every seconds: Double = 60) async {
         while !Task.isCancelled {
             await update(source: source)
-            try? await Task.sleep(for: .seconds(60))
+            try? await Task.sleep(for: .seconds(seconds))
         }
     }
 

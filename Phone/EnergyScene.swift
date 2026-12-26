@@ -23,16 +23,19 @@ struct EnergyScene: View {
     /// Nébulosité du décor (0…1).
     var clouds = 0.0
     var wholeHome = true
-    /// Image figée des rendus hors écran.
+    /// Rien ne bouge : rendu hors écran, ou dernière mesure trop ancienne.
     var frozen = false
+    @Environment(\.scenePaused) private var paused
 
     var body: some View {
         GeometryReader { proxy in
             let layout = SceneLayout(size: proxy.size, style: style, sun: sun, wholeHome: wholeHome)
-            let flows = moment?.flows ?? []
+            // Sans réseau dessiné, un flux n'en part pas : la tuile « Charge secteur » le dit.
+            let flows = (moment?.flows ?? []).filter { wholeHome || ![.gridToBattery, .gridToHome, .homeToGrid].contains($0.link) }
+            let still = frozen || paused || reduceMotion || (flows.isEmpty && (style == .flow || sun.daylight > 0))
             ZStack {
                 // Rien ne bouge sans énergie qui circule : l'animation s'arrête.
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: frozen || reduceMotion || (flows.isEmpty && sun.daylight > 0))) { context in
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { context in
                     let time = frozen || reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
                     Canvas { canvas, size in
                         if style == .sky { SkyPainter(layout: layout, sun: sun, clouds: clouds, level: moment?.level, time: time).draw(&canvas, size) }
@@ -101,7 +104,7 @@ struct EnergyScene: View {
 
     private var homeTitle: LocalizedStringKey { wholeHome ? "Maison" : "Fourni" }
     private var isExporting: Bool { (moment?.export ?? 0) > SceneMoment.threshold }
-    private var gridTitle: LocalizedStringKey { isExporting ? "Vers le réseau" : "Réseau" }
+    private var gridTitle: LocalizedStringKey { isExporting ? (moment?.kind == .forecast ? "Surplus" : "Vers le réseau") : "Du réseau" }
     private var grid: String { power(isExporting ? moment?.export : moment?.grid) }
     private var level: String { moment?.level.map { "\(Int($0.rounded())) %" } ?? "—" }
     private func power(_ watts: Double?) -> String { watts.map { Format.watts(max($0, 0)) } ?? "—" }
@@ -115,11 +118,18 @@ struct EnergyScene: View {
             moment.home.map { wholeHome ? String(localized: "maison \(Spoken.power($0))")
                 : String(localized: "fourni par la batterie et le solaire \(Spoken.power($0))") },
             moment.level.map { String(localized: "batterie \(Spoken.level($0))") },
-            export > SceneMoment.threshold ? String(localized: "vers le réseau \(Spoken.power(export))")
+            export > SceneMoment.threshold
+                ? (moment.kind == .forecast ? String(localized: "surplus \(Spoken.power(export))") : String(localized: "vers le réseau \(Spoken.power(export))"))
                 : moment.grid.map { String(localized: "du réseau \(Spoken.power($0))") },
         ]
-        return "\(moment.headline). \(parts.compactMap { $0 }.joined(separator: ", "))."
+        let forecast = moment.kind == .forecast ? String(localized: "Prévu. ") : ""
+        return "\(forecast)\(moment.headline). \(parts.compactMap { $0 }.joined(separator: ", "))."
     }
+}
+
+extension EnvironmentValues {
+    /// Scène recouverte (afficheur en tente) : inutile de l'animer.
+    @Entry var scenePaused = false
 }
 
 /// Valeur posée sur le décor : fond opaque, lisible sur tous les ciels.

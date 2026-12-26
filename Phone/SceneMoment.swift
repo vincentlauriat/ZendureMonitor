@@ -15,7 +15,8 @@ struct SceneMoment: Equatable {
     /// Puissance batterie signée : décharge > 0.
     var battery: Double?
     var level: Double?
-    /// Réseau vers la maison, et sortie renvoyée au réseau.
+    /// Réseau vers la maison, et sortie renvoyée au réseau (projection : surplus,
+    /// injecté ou perdu).
     var grid: Double?
     var export: Double?
 
@@ -31,9 +32,10 @@ struct SceneMoment: Equatable {
         let values: [(Link, Double)] = [
             (.solarToHome, min(sun - stored, home.map { $0 + max(export ?? 0, 0) } ?? sun)),
             (.solarToBattery, stored),
+            // Production inconnue : l'origine de la charge l'est aussi.
+            (.gridToBattery, solar == nil ? 0 : charge - stored),
             (.batteryToHome, discharge),
             (.gridToHome, max(grid ?? 0, 0)),
-            (.gridToBattery, charge - stored),
             (.homeToGrid, max(export ?? 0, 0)),
         ]
         return values.filter { $0.1 > Self.threshold }.map { (link: $0.0, watts: $0.1) }
@@ -41,9 +43,13 @@ struct SceneMoment: Equatable {
 
     /// L'essentiel de l'instant en une phrase.
     var headline: String {
+        if solar == nil, home == nil, battery == nil, grid == nil { return String(localized: "Pas de mesure") }
         let flows = Dictionary(uniqueKeysWithValues: flows.map { ($0.link, $0.watts) })
-        if flows[.solarToBattery] != nil { return String(localized: "Le soleil charge la batterie") }
-        if flows[.gridToBattery] != nil { return String(localized: "Le réseau charge la batterie") }
+        let sun = flows[.solarToBattery] ?? 0, mains = flows[.gridToBattery] ?? 0
+        if sun > 0 || mains > 0 {
+            return sun >= mains ? String(localized: "Le soleil charge la batterie") : String(localized: "Le réseau charge la batterie")
+        }
+        if -(battery ?? 0) > Self.threshold { return String(localized: "La batterie se charge") }
         let sources: [(Link, String)] = [
             (.solarToHome, String(localized: "Le soleil alimente la maison")),
             (.batteryToHome, String(localized: "La batterie alimente la maison")),
@@ -91,7 +97,7 @@ extension SceneMoment {
         return SceneMoment(date: first.date.addingTimeInterval(position * 900), kind: .forecast,
                            solar: between(\.solarWatts), home: between(\.homeWatts), battery: between(\.batteryWatts),
                            level: levels[index].value + (levels[index + 1].value - levels[index].value) * part,
-                           grid: between(\.gridWatts))
+                           grid: between(\.gridWatts), export: between(\.surplusWatts))
     }
 }
 
@@ -113,6 +119,11 @@ final class SceneCursor {
     func reset() {
         stop()
         date = nil
+    }
+
+    /// L'écran s'en va : une lecture interrompue ne laisse pas une heure au hasard.
+    func leave() {
+        if isPlaying { reset() }
     }
 
     func stop() {
@@ -162,7 +173,7 @@ struct SceneSun: Equatable {
         }
         daylight = min(max((sun.elevation + 6) / 14, 0), 1)
         glow = max(0, 1 - abs(sun.elevation - 1) / 9)
-        if progress == nil, (solar ?? 0) > 50 {
+        if progress == nil, (solar ?? 0) > SceneMoment.threshold {
             progress = date < sun.solarNoon ? 0.06 : 0.94
             daylight = max(daylight, 0.6)
         }

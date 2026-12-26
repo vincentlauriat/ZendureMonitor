@@ -308,6 +308,8 @@ struct ProjectionsContent: View {
         return days <= 1 ? String(localized: "\(time) demain") : String(localized: "\(time) après-demain")
     }
 
+    static func time(_ date: Date) -> String { hourFormatter.string(from: date) }
+
     private static let hourFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -442,6 +444,10 @@ private struct CursorReset: ViewModifier {
         content
             .onChange(of: model.horizonHours) { cursor.reset() }
             .onChange(of: model.pair == nil) { cursor.reset() }
+            // Le temps a passé : l'heure choisie n'est plus dans la projection.
+            .onChange(of: model.inputs?.start) { _, start in
+                if let start, let date = cursor.date, date < start { cursor.reset() }
+            }
     }
 }
 

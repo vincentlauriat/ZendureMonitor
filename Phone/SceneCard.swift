@@ -13,6 +13,9 @@ struct SceneCard: View {
     var longitude: Double?
     var clouds: (Date) -> Double = { _ in 0 }
     var wholeHome = true
+    /// Le relevé ne répond plus : la dernière mesure, à son heure et sans mouvement.
+    var isStale = false
+    @Environment(\.scenePaused) private var paused
     /// Heure du décor quand l'instant est « maintenant » (démonstration : midi).
     var decorNow: Date?
     /// Période que rejoue le bouton ; nil sans rien à rejouer.
@@ -26,14 +29,15 @@ struct SceneCard: View {
         let style = forcedStyle ?? style
         EnergyScene(moment: moment, sun: SceneSun(at: cursor.date == nil ? decorNow ?? date : date, latitude: latitude, longitude: longitude,
                                                   solar: moment?.solar), style: style,
-                    clouds: clouds(date), wholeHome: wholeHome, frozen: forcedStyle != nil)
+                    clouds: clouds(date), wholeHome: wholeHome, frozen: forcedStyle != nil || (isStale && moment?.kind == .live))
             // Le schéma a son soleil en haut : l'heure passe dans le coin libre du bas.
             .overlay(alignment: style == .sky ? .topLeading : .bottomLeading) {
                 caption(moment, wraps: style == .flow).padding(10)
             }
             .overlay(alignment: .topTrailing) { controls(style).padding(4) }
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: style)
-            .onDisappear { cursor.stop() }
+            .onDisappear { cursor.leave() }
+            .onChange(of: paused) { cursor.leave() }
     }
 
     private func caption(_ moment: SceneMoment?, wraps: Bool) -> some View {
@@ -56,7 +60,15 @@ struct SceneCard: View {
     }
 
     private func time(_ moment: SceneMoment?, short: Bool = false) -> String {
-        guard cursor.date != nil, let moment else { return String(localized: "Maintenant") }
+        guard let moment, cursor.date != nil || isStale || moment.kind == .forecast else { return String(localized: "Maintenant") }
+        if cursor.date == nil, moment.kind == .forecast {
+            return short ? String(localized: "Maintenant") : String(localized: "Maintenant · prévu")
+        }
+        if moment.kind == .live {
+            guard isStale else { return String(localized: "Maintenant") }
+            let last = ProjectionsContent.time(moment.date)
+            return short ? last : String(localized: "Dernière mesure · \(last)")
+        }
         let clock = ProjectionsContent.clock(moment.date, from: Date())
         if short { return clock }
         return moment.kind == .forecast ? String(localized: "\(clock) · prévu") : String(localized: "\(clock) · mesuré")
@@ -103,7 +115,7 @@ struct SceneCursorLine: View {
     var color = Color.primary
 
     var body: some View {
-        if let date = cursor.date, let x = x(date) {
+        if let date = cursor.date, let x = x(date), x >= 0, x <= plot.width {
             Path { $0.move(to: CGPoint(x: plot.minX + x, y: plot.minY)); $0.addLine(to: CGPoint(x: plot.minX + x, y: plot.maxY)) }
                 .stroke(Color.primary.opacity(0.7), lineWidth: 1.5)
             if let y = y(date) {

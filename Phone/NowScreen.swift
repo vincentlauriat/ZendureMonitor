@@ -26,9 +26,17 @@ struct NowScreen: View {
             // Position, nuages et prévision du décor viennent des projections.
             .task(id: scenePhase == .active && model.measuresWholeHome ? model.sourceID : nil) {
                 guard scenePhase == .active, model.measuresWholeHome else { return }
-                await projections.run(source: model)
+                await projections.run(source: model, every: 600)
+            }
+            .onChange(of: projections.canResume(model)) { _, resumes in
+                if resumes { projections.batteryChanged(source: model) }
             }
             .onChange(of: model.sourceID) { cursor.reset() }
+            // Un autre jour : l'heure choisie hier ne désigne plus rien.
+            .onChange(of: DayKey.string(from: Date())) { cursor.reset() }
+            .onChange(of: scenePhase) {
+                if let date = cursor.date, !Calendar.current.isDateInToday(date) { cursor.reset() }
+            }
             .navigationTitle("Maintenant")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -100,16 +108,26 @@ struct NowScreen: View {
     private var scene: some View {
         let wholeHome = model.measuresWholeHome
         return SceneCard(cursor: cursor, moment: { date in
-            if let date, Calendar.current.isDateInToday(date), let today = model.today {
+            if let date, Calendar.current.isDateInToday(date) {
                 let time = Calendar.current.dateComponents([.hour, .minute], from: date)
-                return SceneMoment.measured(today, minute: (time.hour ?? 0) * 60 + (time.minute ?? 0), wholeHome: wholeHome)
+                let minute = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+                return model.today.flatMap { SceneMoment.measured($0, minute: minute, wholeHome: wholeHome) }
                     ?? SceneMoment(date: date, kind: .measured)
             }
             return model.now.map { SceneMoment(live: $0, wholeHome: wholeHome) }
         }, latitude: projections.settings?.latitude, longitude: projections.settings?.longitude,
-                  clouds: { projections.clouds(at: $0, sky: .forecast) }, wholeHome: wholeHome,
+                  clouds: { projections.clouds(at: $0, sky: .forecast) }, wholeHome: wholeHome, isStale: isStale,
                   decorNow: model.isDemo ? Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) : nil,
                   replay: model.curves == nil ? nil : Calendar.current.startOfDay(for: Date())...Date())
+    }
+
+    /// La dernière mesure ne vaut plus « maintenant ».
+    private var isStale: Bool {
+        switch model.status {
+        case .live, .notConfigured: false
+        case .loading: model.now.map { Date().timeIntervalSince1970 - Double($0.ts) > 120 } ?? false
+        case .stale, .unauthorized, .unreachable, .accountError: true
+        }
     }
 
     /// Ce que la scène ne dit pas : à côté d'elle quand le Duo est ouvert.

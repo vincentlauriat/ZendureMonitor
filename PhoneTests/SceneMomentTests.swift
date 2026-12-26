@@ -28,6 +28,25 @@ final class SceneMomentTests: XCTestCase {
         XCTAssertEqual(flows(moment(solar: 0, home: 0, battery: -900)), [.gridToBattery: 900])
     }
 
+    /// À l'aube, 20 W de soleil ne cachent pas une charge sur secteur.
+    func testHeadlineNamesTheLargerCharge() {
+        XCTAssertEqual(moment(solar: 20, home: 0, battery: -1200).headline, "Le réseau charge la batterie")
+    }
+
+    @MainActor
+    func testInterruptedReplayReturnsToNow() {
+        let cursor = SceneCursor()
+        cursor.play(Date().addingTimeInterval(-7200)...Date(), seconds: 10)
+        cursor.date = Date().addingTimeInterval(-3600)
+        cursor.leave()
+        XCTAssertNil(cursor.date)
+        XCTAssertFalse(cursor.isPlaying)
+        // Une heure choisie au doigt, elle, reste.
+        cursor.pick(Date())
+        cursor.leave()
+        XCTAssertNotNil(cursor.date)
+    }
+
     func testExportLeavesForTheGrid() {
         XCTAssertEqual(flows(moment(solar: 1840, home: 520, battery: -1100, grid: 0, export: 220)),
                        [.solarToHome: 740, .solarToBattery: 1100, .homeToGrid: 220])
@@ -35,7 +54,8 @@ final class SceneMomentTests: XCTestCase {
 
     func testUnknownValuesDrawNothing() {
         XCTAssertTrue(moment().flows.isEmpty)
-        XCTAssertEqual(moment().headline, "Tout est calme")
+        XCTAssertEqual(moment().headline, "Pas de mesure")
+        XCTAssertEqual(moment(solar: 0, home: 5, battery: 0, grid: 5).headline, "Tout est calme")
         XCTAssertTrue(EnergyScene.spoken(nil, wholeHome: true).contains("pas encore"))
     }
 
@@ -46,6 +66,9 @@ final class SceneMomentTests: XCTestCase {
         let day = MeasuredDay(curves: curves, hidden: [.solar])
         let moment = try XCTUnwrap(SceneMoment.measured(day, minute: 602, wholeHome: true))
         XCTAssertNil(moment.solar)
+        // Charge d'origine inconnue : jamais attribuée au réseau.
+        XCTAssertTrue(moment.flows.isEmpty)
+        XCTAssertEqual(moment.headline, "La batterie se charge")
         XCTAssertEqual(moment.home, 400)
         XCTAssertEqual(moment.level, 60)
         XCTAssertNil(SceneMoment.measured(day, minute: 700, wholeHome: true))

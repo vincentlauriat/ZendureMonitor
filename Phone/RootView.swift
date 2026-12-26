@@ -40,6 +40,7 @@ struct RootView: View {
                 .tabViewStyle(.sidebarAdaptable)
                 // Recouverts par l'afficheur : VoiceOver ne doit pas les atteindre.
                 .accessibilityHidden(tent && !tentDismissed)
+                .environment(\.scenePaused, tent && !tentDismissed)
 
                 if tent && !tentDismissed {
                     TentView(now: model.now, status: model.status, wholeHome: model.measuresWholeHome,
